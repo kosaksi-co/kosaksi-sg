@@ -8,6 +8,8 @@ import time
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# the tests below move HOME to a temporary folder; keep finding the browser Playwright installed in the real one
+os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", os.path.join(os.path.expanduser("~"), ".cache", "ms-playwright"))
 import test_kosaksi as T                    # sets up temp folders + fake answers
 from playwright.sync_api import sync_playwright
 from http.server import ThreadingHTTPServer
