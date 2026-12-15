@@ -394,6 +394,37 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
 .g-run{animation:emRun 3.2s ease-in infinite}@keyframes emRun{0%,50%{stroke-dashoffset:10;opacity:0}55%{opacity:1}95%{stroke-dashoffset:-70;opacity:1}100%{opacity:0}}
 .y-trail{animation:emYT 3.4s ease-in-out infinite}@keyframes emYT{0%,55%{opacity:0}60%{opacity:.7}70%,100%{opacity:0}}
 .x-arc{stroke-dashoffset:0;animation:emArc 3.6s linear infinite}@keyframes emArc{0%{opacity:0}20%{opacity:.8}55%{opacity:.8;stroke-dashoffset:-40}70%,100%{opacity:0;stroke-dashoffset:-50}}
+.mr-coin{transform-origin:60px 56px;animation:mrCoin 1.6s ease-in-out infinite}
+@keyframes mrCoin{0%,100%{transform:translateY(0) scaleX(1)}25%{transform:translateY(-4px) scaleX(.12)}50%{transform:translateY(-8px) scaleX(1)}75%{transform:translateY(-4px) scaleX(.12)}}
+.mr-jump{animation:mrJump 1.6s linear infinite}@keyframes mrJump{to{stroke-dashoffset:-16}}
+.mr-brick rect:nth-of-type(2){animation:mrBump 1.6s ease-out infinite}
+@keyframes mrBump{0%,40%,60%,100%{transform:translateY(0)}48%{transform:translateY(-4px)}}
+.sn-ball{transform-origin:60px 60px;animation:emOrbit 1.4s cubic-bezier(.45,.05,.55,.95) infinite reverse}
+.sn-streak{animation:snStreak .5s linear infinite}@keyframes snStreak{0%{transform:translateX(8px);opacity:0}50%{opacity:1}100%{transform:translateX(-10px);opacity:0}}
+.lk-h{fill-opacity:0;animation:lkHeart 4s ease-in-out infinite}
+@keyframes lkHeart{0%,10%{fill-opacity:0}25%,75%{fill-opacity:.85}90%,100%{fill-opacity:0}}
+.pk-bolt{animation:pkBolt 2.2s steps(1) infinite}@keyframes pkBolt{0%,38%,44%,100%{opacity:1}40%,46%{opacity:.25}}
+.pk-ring{transform-origin:60px 60px;animation:pkRing 1.6s ease-out infinite}@keyframes pkRing{from{transform:scale(.4);opacity:1}to{transform:scale(2.4);opacity:0}}
+.pk-spark{animation:emTwinkle .7s ease-in-out infinite}
+.mc-shield{animation:mcShield 5s ease-in-out infinite}
+@keyframes mcShield{0%,30%{stroke-dashoffset:0}38%,50%{stroke-dashoffset:277}92%,100%{stroke-dashoffset:0}}
+.mc-flash{opacity:0;animation:mcFlash 5s steps(1) infinite}@keyframes mcFlash{0%,37%{opacity:0}38%,40%,44%,48%{opacity:1}39%,42%,46%,50%,100%{opacity:0}}
+.mc-core{transform-origin:60px 60px;animation:mcCore 2.5s ease-in-out infinite}@keyframes mcCore{0%,100%{transform:scale(1)}50%{transform:scale(.88)}}
+.cj-car{transform-origin:60px 92px;animation:cjHop 2.4s ease-out infinite}
+@keyframes cjHop{0%,40%{transform:translateY(0) rotate(0)}48%{transform:translateY(-12px) rotate(-7deg)}56%{transform:translateY(0) rotate(0)}63%{transform:translateY(-6px) rotate(4deg)}70%,100%{transform:translateY(0) rotate(0)}}
+.sp-swing{transform-origin:60px 6px;animation:spSwing 2.6s ease-in-out infinite alternate}@keyframes spSwing{from{transform:rotate(-36deg)}to{transform:rotate(36deg)}}
+.bt-beam{transform-origin:34px 104px;animation:btBeam 6s ease-in-out infinite alternate}@keyframes btBeam{from{transform:rotate(-14deg)}to{transform:rotate(20deg)}}
+.bt-line{animation:btLine 3s ease-out infinite}@keyframes btLine{0%,30%{stroke-dashoffset:70}50%,90%{stroke-dashoffset:0}100%{stroke-dashoffset:70}}
+.cl-orb{transform-origin:86px 52px;animation:clOrb 2.4s ease-in-out infinite}@keyframes clOrb{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+.cl-ring{transform-origin:86px 52px;animation:pkRing 2.4s ease-out infinite}
+.ln-beam{transform-origin:29px 96px;animation:lnBeam 4.5s ease-in-out infinite alternate}@keyframes lnBeam{from{transform:rotate(-12deg)}to{transform:rotate(16deg)}}
+.ln-door{animation:emNeon 3.3s steps(1) infinite}
+.jt-swirl{transform-origin:60px 60px;animation:emOrbit 3s linear infinite}
+.jt-k{animation:jtK 2.2s cubic-bezier(.3,0,.3,1) infinite}@keyframes jtK{0%{transform:translateX(-6px);opacity:0}15%{opacity:1}70%{transform:translateX(70px);opacity:1}85%,100%{transform:translateX(80px);opacity:0}}
+.pm-dot{animation:pmEat 3.6s steps(1) infinite}@keyframes pmEat{0%{opacity:1}1%,62%{opacity:0}63%,100%{opacity:1}}
+.pm-big{transform-origin:96px 60px}
+.ry-ball{transform-origin:34px 60px;animation:ryBall 2.8s ease-in infinite}
+@keyframes ryBall{0%{transform:translateX(0) scale(.2);opacity:0}30%{transform:translateX(0) scale(1);opacity:1}45%{transform:translateX(0) scale(1.12);opacity:1}75%{transform:translateX(58px) scale(1);opacity:1}86%,100%{transform:translateX(66px) scale(.9);opacity:0}}
 @media (prefers-reduced-motion:reduce){.em *{animation:none!important}}
 
 .dna-hero{display:grid;grid-template-columns:200px 1fr;gap:26px;align-items:center}
@@ -866,6 +897,76 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
       <circle cx="86" cy="30" r="8" ${C("c2")} stroke-width="1.6"/>
       <path d="M2 118 V82 L12 66 L22 82 V118 M20 118 V76 L32 56 L44 76 V118 M78 118 V80 L90 60 L102 80 V118 M98 118 V88 L108 72 L118 88" ${C("c2")} stroke-width="1.5" opacity=".75"/>
       ${[[50,96],[62,104],[72,92],[54,88],[66,100],[40,104]].map(([x,y],i)=>`<circle class="f-fly" cx="${x}" cy="${y}" r="1.8" fill="var(--c)" ${C("c")} stroke-width="1" style="animation-delay:${i*-1.1}s"/>`).join("")}`),
+    mario: frame("#ff4d4d", "#ffd23f", `
+      <g class="mr-brick">${[30,50,70].map(x=>`<rect x="${x}" y="20" width="20" height="13" ${C("c")} stroke-width="1.8"/><path d="M${x+10} 20 V26.5 M${x} 26.5 H${x+20}" ${C("c")} stroke-width="1"/>`).join("")}</g>
+      <path class="mr-jump" d="M26 96 Q40 40 60 38" ${C("c2")} stroke-width="1.4" stroke-dasharray="3 5" opacity=".7"/>
+      <g class="mr-coin"><ellipse cx="60" cy="56" rx="9" ry="11" ${C("c2")} stroke-width="2.2"/><ellipse cx="60" cy="56" rx="4" ry="6.5" ${C("c2")} stroke-width="1.4"/></g>
+      <path d="M10 96 H110" ${C("c")} stroke-width="1.8"/><path d="M84 96 V84 Q92 76 100 84 V96" ${C("c2")} stroke-width="1.4" opacity=".6"/>`),
+    sonic: frame("#3d8bff", "#ffd23f", `
+      <path d="M6 86 H40 M80 86 H114" ${C("c")} stroke-width="2"/>
+      <path d="M40 86 A26 26 0 1 1 80 86" ${C("c")} stroke-width="2.4"/>
+      ${[0,1,2].map(i=>`<path class="sn-streak" d="M${12+i*4} ${62+i*8} H${30+i*4}" ${C("c2")} stroke-width="1.4" style="animation-delay:${i*-.2}s"/>`).join("")}
+      <g class="sn-ball"><circle cx="60" cy="81" r="5" ${C("c2")} stroke-width="2"/><path d="M52 82 A22 22 0 0 1 44 74" ${C("c2")} stroke-width="1.4" opacity=".6"/></g>`),
+    link: frame("#5cff8d", "#ffd23f", `
+      ${[38,60,82].map((x,i)=>`<path class="lk-h" d="M${x} 30 C${x-7} 23 ${x-4} 16 ${x} 21 C${x+4} 16 ${x+7} 23 ${x} 30Z" stroke="#ff5c7a" stroke-width="1.6" fill="#ff5c7a" style="animation-delay:${i*.7}s"/>`).join("")}
+      <path d="M56 42 L60 37 L64 42 V82 H56Z" ${C("c")} stroke-width="1.8"/><path d="M46 84 Q60 80 74 84" ${C("c2")} stroke-width="2.4"/>
+      <path d="M60 86 V100" ${C("c2")} stroke-width="2.6"/>
+      <path d="M20 104 L24 96 L28 104 M88 104 L92 95 L96 104 M36 106 L39 100 L42 106" ${C("c")} stroke-width="1.3" opacity=".7"/>
+      <path class="g-run" d="M60 42 V82" stroke="#ffffff" stroke-width="1.8" stroke-dasharray="7 70"/>`),
+    pikachu: frame("#ffe14d", "#ff7a3d", `
+      <circle class="pk-ring" cx="60" cy="60" r="20" ${C("c")} stroke-width="1.4"/>
+      <circle class="pk-ring" cx="60" cy="60" r="20" ${C("c2")} stroke-width="1.2" style="animation-delay:-.8s"/>
+      <path class="pk-bolt" d="M68 16 L42 62 H58 L48 104 L80 52 H63 L76 16Z" ${C("c")} stroke-width="2.4"/>
+      ${[[24,40],[96,44],[28,84],[92,82]].map(([x,y],i)=>`<path class="pk-spark" d="M${x-4} ${y} L${x} ${y-4} L${x+1} ${y} L${x+5} ${y-4}" ${C("c2")} stroke-width="1.4" style="animation-delay:${i*-.35}s"/>`).join("")}`),
+    chief: frame("#7dff6a", "#ffb347", `
+      <circle class="mc-flash" cx="60" cy="60" r="44" stroke="#ff4d5e" stroke-width="2.6"/>
+      <circle class="mc-shield" cx="60" cy="60" r="44" ${C("c")} stroke-width="3" stroke-dasharray="277" transform="rotate(-90 60 60)"/>
+      <path d="M60 30 L86 45 V75 L60 90 L34 75 V45Z" ${C("c")} stroke-width="1.8"/>
+      <path class="mc-core" d="M60 44 L74 52 V68 L60 76 L46 68 V52Z" ${C("c2")} stroke-width="1.6"/>
+      <path d="M46 60 H74" ${C("c2")} stroke-width="2.2"/>`),
+    cj: frame("#ff4fa3", "#4dffd2", `
+      <path d="M22 98 Q20 70 28 54 M28 54 Q18 50 10 56 M28 54 Q22 44 14 44 M28 54 Q34 44 44 46 M28 54 Q38 52 42 60" ${C("c2")} stroke-width="1.6"/>
+      <path d="M100 98 Q102 74 96 60 M96 60 Q104 52 112 56 M96 60 Q90 50 82 52 M96 60 Q100 48 108 46" ${C("c2")} stroke-width="1.4" opacity=".8"/>
+      <path d="M4 98 H116" ${C("c")} stroke-width="1.4" opacity=".7"/>
+      <g class="cj-car"><path d="M24 88 L27 80 L44 78 L52 70 H72 L80 78 L96 80 L98 88Z" ${C("c")} stroke-width="2"/>
+        <path d="M54 72 H70 L76 78 H48Z" ${C("c")} stroke-width="1.2" opacity=".7"/>
+        <circle cx="40" cy="90" r="6" ${C("c")} stroke-width="2"/><circle cx="82" cy="90" r="6" ${C("c")} stroke-width="2"/></g>`),
+    spidey: frame("#ff3b4e", "#4d8bff", `
+      <path d="M8 118 V50 H30 V118 M14 62 H24 M14 76 H24 M14 90 H24" ${C("c2")} stroke-width="1.5"/>
+      <path d="M90 118 V40 H112 V118 M96 54 H106 M96 68 H106 M96 82 H106" ${C("c2")} stroke-width="1.5"/>
+      <path d="M8 8 L40 8 M8 8 L8 40 M8 8 L32 32 M14 8 Q14 14 8 14 M24 8 Q22 22 8 24" ${C("c")} stroke-width=".9" opacity=".6"/>
+      <g class="sp-swing"><path d="M60 6 V66" ${C("c")} stroke-width="1.6"/><circle cx="60" cy="70" r="4.5" ${C("c")} stroke-width="2"/></g>`),
+    batman: frame("#ffd23f", "#6b8bff", `
+      <g class="bt-beam"><path d="M34 104 L18 20 Q34 12 50 20Z" ${C("c")} stroke-width="1.4" opacity=".75"/><ellipse cx="34" cy="18" rx="16" ry="5" ${C("c")} stroke-width="1.6"/></g>
+      <path d="M2 118 V92 H16 V80 H28 V96 H44 V70 H58 V88 H72 V60 H90 V84 H104 V74 H118" ${C("c2")} stroke-width="1.6"/>
+      <path class="bt-line" d="M76 118 L84 60" ${C("c2")} stroke-width="1.4" stroke-dasharray="70"/>
+      <path d="M80 60 H88 M84 60 V64" ${C("c2")} stroke-width="1.4"/>`),
+    cloud: frame("#e6f0ff", "#5cff8d", `
+      <path d="M44 34 H62 V92 L53 104 L44 92Z" ${C("c")} stroke-width="2"/><path d="M48 40 V88" ${C("c")} stroke-width=".9" opacity=".6"/>
+      <path d="M38 34 H68" ${C("c")} stroke-width="2.4"/><path d="M53 34 V16" ${C("c")} stroke-width="3"/>
+      <circle cx="58" cy="62" r="2.6" ${C("c2")} stroke-width="1.6"/>
+      <g class="cl-orb"><circle cx="86" cy="52" r="9" ${C("c2")} stroke-width="2"/><circle cx="83" cy="49" r="2" ${C("c2")} stroke-width="1"/></g>
+      <circle class="cl-ring" cx="86" cy="52" r="9" ${C("c2")} stroke-width="1.2"/>
+      <path d="M14 104 H106" ${C("c")} stroke-width="1.2" opacity=".5"/>`),
+    leon: frame("#ffb347", "#5ee7ff", `
+      <path d="M20 20 L44 42 V86 L20 108 M100 20 L76 42 V86 L100 108 M44 42 H76 M44 86 H76" ${C("c2")} stroke-width="1.4" opacity=".75"/>
+      <path class="ln-door" d="M54 86 V58 H66 V86" ${C("c2")} stroke-width="1.4"/>
+      <g class="ln-beam"><path d="M30 96 L70 48 Q82 64 76 84Z" ${C("c")} stroke-width="1.4" opacity=".8"/>
+        <rect x="22" y="92" width="14" height="8" rx="2" ${C("c")} stroke-width="2" transform="rotate(-38 29 96)"/></g>`),
+    jett: frame("#5ee7ff", "#ffffff", `
+      <g class="jt-swirl"><path d="M60 60 m-28 0 a28 28 0 0 1 48 -18" ${C("c")} stroke-width="1.6"/><path d="M60 60 m28 0 a28 28 0 0 1 -48 18" ${C("c")} stroke-width="1.6"/>
+        <path d="M60 60 m-16 0 a16 16 0 0 1 28 -10" ${C("c")} stroke-width="1.2" opacity=".7"/><path d="M60 60 m16 0 a16 16 0 0 1 -28 10" ${C("c")} stroke-width="1.2" opacity=".7"/></g>
+      ${[-14,0,14].map((dy,i)=>`<g class="jt-k" style="animation-delay:${i*.18}s"><g transform="translate(20 ${60+dy}) rotate(${dy*.6})"><path d="M0 0 L14 -3 L22 0 L14 3Z" ${C("c2")} stroke-width="1.6"/><circle cx="-4" cy="0" r="3" ${C("c2")} stroke-width="1.2"/><path d="M-16 0 H-8" ${C("c")} stroke-width="1.2" opacity=".7"/></g></g>`).join("")}`),
+    pacman: frame("#ffe14d", "#4d6bff", `
+      <path d="M14 40 H106 M14 80 H106 M14 40 V52 M106 40 V52 M14 80 V68 M106 80 V68" ${C("c2")} stroke-width="2.2"/>
+      <path d="M14 26 H50 V30 M70 30 V26 H106 M14 94 H50 V90 M70 90 V94 H106" ${C("c2")} stroke-width="1.6" opacity=".7"/>
+      ${[22,34,46,58,70,82].map((x,i)=>`<circle class="pm-dot" cx="${x}" cy="60" r="2.2" fill="var(--c)" ${C("c")} stroke-width="1" style="animation-delay:${i*.3}s"/>`).join("")}
+      <circle class="pm-dot pm-big" cx="96" cy="60" r="4.5" ${C("c")} stroke-width="1.6" style="animation-delay:1.8s"/>`),
+    ryu: frame("#f5f5f5", "#5ee7ff", `
+      <path d="M10 98 H110" ${C("c")} stroke-width="1.4" opacity=".7"/>
+      <path d="M18 98 V64 M18 64 H34 M18 76 H30" ${C("c")} stroke-width="1.2" opacity=".4"/>
+      <g class="ry-ball"><circle cx="34" cy="60" r="12" ${C("c2")} stroke-width="2.4"/><circle cx="34" cy="60" r="6" ${C("c2")} stroke-width="1.4"/>
+        <path d="M22 60 Q12 54 6 58 M23 54 Q16 46 8 48 M23 66 Q16 72 8 70" ${C("c2")} stroke-width="1.4" opacity=".75"/></g>`),
   };
   window.EMBLEMS = E;
   window.emblem = id => E[id] || frame("#ff4fa3", "#ffb347", `<circle cx="60" cy="60" r="20" stroke="var(--c)" stroke-width="2"/>`);
@@ -1762,7 +1863,7 @@ async function loadDNA(){
   const c = d.character, first = c.name.split(" ")[0]==="Commander" ? "Shepard" : c.name.split(" ")[0];
   $("#dnaEm").innerHTML = emblem(c.id); $("#dnaStory").textContent = c.story;
   $("#dnaName").textContent = c.name; $("#dnaGame").textContent = c.game; $("#dnaMatch").textContent = d.match+"%";
-  $("#dnaThem").textContent = first;
+  $("#dnaThem").textContent = c.short || first;
   $("#dnaTraits").innerHTML = d.traits.map(t=>`<div class="dna-tr"><span>${esc(t.label)}</span><div class="bar"><i data-w="${t.you}"></i><u style="left:calc(${t.them}% - 1px)"></u></div><span>${t.you}</span></div>`).join("");
   requestAnimationFrame(()=>requestAnimationFrame(()=>$$("#dnaTraits .bar i").forEach(b=>b.style.width=b.dataset.w+"%")));
   $("#dnaWhyT").textContent = `Why you're ${c.name}`;

@@ -1321,6 +1321,20 @@ class TestCharacterDNA(unittest.TestCase):
             ([("God of War", "Action-adventure game, Hack and slash", 3)], False, "kratos"),
             ([("Assassin's Creed Unity", "Stealth game, Open world", 2)], False, "ezio"),
             ([("The Last of Us Part I", "Survival horror", 2)], False, "ellie"),
+            ([("Super Mario Odyssey", "Platform game", 1.2)], False, "mario"),
+            ([("The Legend of Zelda: Tears of the Kingdom", "Action-adventure game, Open world", 2.5)], False, "link"),
+            ([("Pokémon Scarlet", "Role-playing video game", 1.5)], False, "pikachu"),
+            ([("Halo Infinite", "First-person shooter", 3)], False, "chief"),
+            ([("GTA San Andreas", "Action-adventure game, Open world", 1.5)], True, "cj"),
+            ([("Marvel's Spider-Man 2", "Action-adventure game, Open world", 2)], True, "spidey"),
+            ([("Batman: Arkham Knight", "Action-adventure game, Stealth game", 3)], True, "batman"),
+            ([("Final Fantasy VII Rebirth", "Action role-playing game", 4)], False, "cloud"),
+            ([("Resident Evil 4", "Survival horror, Third-person shooter", 2)], True, "leon"),
+            ([("Valorant", "Tactical shooter, Hero shooter", .8)], True, "jett"),
+            ([("Street Fighter 6", "Fighting game", 2)], False, "ryu"),
+            ([("Tekken 8", "", 2)], False, "ryu"),                               # known by name
+            ([("Pac-Man 99", "Maze, Arcade", .4)], False, "pacman"),
+            ([("Sonic Frontiers", "Platform game", .6)], False, "sonic"),
         ]
         for games, night, who in cases:
             with self.subTest(who=who):
@@ -1345,6 +1359,17 @@ class TestCharacterDNA(unittest.TestCase):
             self.assertEqual([c["state"] for c in a["chapters"]].count("now"), 1)
         self.assertEqual(stages, sorted(stages))
         self.assertLess(stages[0], stages[-1])
+
+    def test_playing_their_own_games_shows_in_the_reasons(self):
+        d = dna.character_dna(play([("Halo Infinite", "First-person shooter", 3)]))
+        self.assertIn("Chief's own world: Halo", d["why"][0]["text"])
+
+    def test_the_cast_has_the_popular_ones(self):
+        names = {c["name"] for c in dna.CHARACTERS}
+        for n in ("Mario", "Sonic the Hedgehog", "Link", "Pikachu", "Master Chief", "CJ", "Spider-Man", "Batman",
+                  "Cloud Strife", "Leon S. Kennedy", "Jett", "Pac-Man", "Ryu", "Kratos", "Arthur Morgan"):
+            self.assertIn(n, names)
+        self.assertEqual(len({c["id"] for c in dna.CHARACTERS}), len(dna.CHARACTERS))
 
     def test_every_character_is_complete(self):
         for c in dna.CHARACTERS:

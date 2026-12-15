@@ -37,12 +37,15 @@ GENRE_WORDS = [
     ("stealth",   r"stealth"),
     ("survival",  r"survival|horror"),
     ("adventure", r"adventure"),
-    ("action",    r"action|hack and slash|fighting|beat 'em up"),
+    ("fighting",  r"fighting|beat 'em up"),
+    ("puzzle",    r"puzzle|arcade|maze|match-3|casual"),
+    ("action",    r"action|hack and slash"),
     ("platform",  r"platform"),
 ]
 GENRE_NAMES = {"open": "open-world", "sandbox": "sandbox", "rpg": "role-playing", "shooter": "shooter",
                "sports": "sports", "racing": "racing", "strategy": "strategy", "stealth": "stealth",
-               "survival": "survival", "adventure": "adventure", "action": "action", "platform": "platform"}
+               "survival": "survival", "adventure": "adventure", "action": "action", "platform": "platform",
+               "fighting": "fighting", "puzzle": "arcade and puzzle"}
 # games people often add without genres (custom games, mobile titles)
 KNOWN = [
     (r"bgmi|battlegrounds mobile|pubg|free ?fire|valorant|call of duty|\bcod\b|apex|fortnite|counter[- ]strike|\bcs2?\b|overwatch|rainbow six|warzone|halo", "shooter"),
@@ -52,12 +55,17 @@ KNOWN = [
     (r"gta|grand theft auto|red dead|cyberpunk|skyrim|elden ring|zelda", "open"),
     (r"clash|age of empires|civilization|starcraft", "strategy"),
     (r"resident evil|last of us|dead by daylight|outlast", "survival"),
+    (r"street fighter|tekken|mortal kombat|smash bros", "fighting"),
+    (r"pac-?man|candy crush|tetris|subway surfers|temple run|among us", "puzzle"),
+    (r"mario|sonic|celeste|hollow knight|crash bandicoot", "platform"),
+    (r"pok[eé]mon|final fantasy|genshin", "rpg"),
+    (r"spider-?man|batman|arkham", "action"),
 ]
 
 # -------------------------------------------------------------------------------------------------------------
 # The cast. "why" gives each character's side of a trait; "arc" is four chapters, unlocked by hours played.
 CHARACTERS = [
-    {"id": "arthur", "name": "Arthur Morgan", "game": "Red Dead Redemption 2",
+    {"id": "arthur", "plays": r"red dead", "name": "Arthur Morgan", "game": "Red Dead Redemption 2",
      "story": "Sunset to sunrise: an outlaw's road to redemption",
      "genres": {"open": 1.0, "adventure": 0.6, "shooter": 0.3, "action": 0.3},
      "traits": {"grit": 80, "loyalty": 90, "curiosity": 40, "night": 60, "dedication": 70},
@@ -70,7 +78,7 @@ CHARACTERS = [
              ("Questions on the trail", "The hours add up, and you start choosing your own way to play."),
              ("Your own code", "You know what you like and you stick to it, whatever anyone says."),
              ("Redemption", "The long road is behind you. This is the legend you've written.")]},
-    {"id": "kratos", "name": "Kratos", "game": "God of War",
+    {"id": "kratos", "plays": r"god of war", "name": "Kratos", "game": "God of War",
      "story": "The axe always comes back: power learning control",
      "genres": {"action": 1.0, "adventure": 0.5, "rpg": 0.3},
      "traits": {"grit": 95, "loyalty": 70, "curiosity": 30, "night": 40, "dedication": 75},
@@ -83,7 +91,7 @@ CHARACTERS = [
              ("The long journey", "You're in it for the long haul now, realm after realm."),
              ("Restraint", "You've learned when to swing and when to wait. That's real strength."),
              ("The wise warrior", "Power and patience, both mastered. Others learn from how you play.")]},
-    {"id": "lara", "name": "Lara Croft", "game": "Tomb Raider",
+    {"id": "lara", "plays": r"tomb raider", "name": "Lara Croft", "game": "Tomb Raider",
      "story": "Torchlight and a spinning compass: from survivor to explorer",
      "genres": {"adventure": 1.0, "action": 0.5, "platform": 0.4, "survival": 0.3},
      "traits": {"grit": 65, "loyalty": 35, "curiosity": 92, "night": 45, "dedication": 55},
@@ -96,7 +104,7 @@ CHARACTERS = [
              ("Survivor", "You've made it through the hard parts. Now you look for more."),
              ("Explorer", "New worlds call and you answer. Few corners stay unexplored for long."),
              ("Legend", "You've seen more worlds than most players ever will.")]},
-    {"id": "geralt", "name": "Geralt of Rivia", "game": "The Witcher 3",
+    {"id": "geralt", "plays": r"witcher", "name": "Geralt of Rivia", "game": "The Witcher 3",
      "story": "Silver under a changing moon: a hunter on the path",
      "genres": {"rpg": 1.0, "open": 0.8, "action": 0.4},
      "traits": {"grit": 80, "loyalty": 60, "curiosity": 60, "night": 88, "dedication": 95},
@@ -109,7 +117,7 @@ CHARACTERS = [
              ("On the path", "Town after town, game after game, you keep moving forward."),
              ("Master of the craft", "You know your games inside out. Hard fights don't scare you."),
              ("The White Wolf", "Your name carries weight now. The path made you who you are.")]},
-    {"id": "aloy", "name": "Aloy", "game": "Horizon Forbidden West",
+    {"id": "aloy", "plays": r"horizon (zero|forbidden)", "name": "Aloy", "game": "Horizon Forbidden West",
      "story": "Draw, aim, release: an outcast who sees what others miss",
      "genres": {"open": 0.9, "rpg": 0.6, "action": 0.5, "adventure": 0.5},
      "traits": {"grit": 60, "loyalty": 45, "curiosity": 88, "night": 35, "dedication": 60},
@@ -122,7 +130,7 @@ CHARACTERS = [
              ("The Proving", "You've shown what you can do. New lands open up."),
              ("Seeker", "You chase answers across every world you play."),
              ("Savior", "You know these worlds better than anyone. Others follow your lead.")]},
-    {"id": "ezio", "name": "Ezio Auditore", "game": "Assassin's Creed II",
+    {"id": "ezio", "plays": r"assassin'?s creed", "name": "Ezio Auditore", "game": "Assassin's Creed II",
      "story": "A falling feather: the leap of faith",
      "genres": {"stealth": 1.0, "open": 0.7, "adventure": 0.6, "action": 0.4},
      "traits": {"grit": 60, "loyalty": 75, "curiosity": 60, "night": 80, "dedication": 65},
@@ -135,7 +143,7 @@ CHARACTERS = [
              ("Apprentice", "You're picking up the skills that matter, one city at a time."),
              ("Master", "You move through your games like you own the rooftops."),
              ("Mentor", "You've done it all. Now your play style is the one to learn from.")]},
-    {"id": "shepard", "name": "Commander Shepard", "game": "Mass Effect",
+    {"id": "shepard", "plays": r"mass effect", "name": "Commander Shepard", "game": "Mass Effect",
      "story": "A ship in orbit: a commander charting the galaxy",
      "genres": {"strategy": 1.0, "rpg": 0.8, "shooter": 0.4},
      "traits": {"grit": 70, "loyalty": 70, "curiosity": 70, "night": 50, "dedication": 85},
@@ -148,7 +156,7 @@ CHARACTERS = [
              ("Commander", "You're calling the shots now, and you're good at it."),
              ("Leader of the crew", "Your games feel like a crew you know by heart."),
              ("Hero of the galaxy", "You've charted the whole map. Your story is told across the stars.")]},
-    {"id": "alex", "name": "Alex Hunter", "game": "FIFA 17: The Journey",
+    {"id": "alex", "plays": r"fifa|\bea (sports )?fc\b", "name": "Alex Hunter", "game": "FIFA 17: The Journey",
      "story": "The ball finds the net: from academy hopeful to star",
      "genres": {"sports": 1.0, "racing": 0.4},
      "traits": {"grit": 55, "loyalty": 85, "curiosity": 30, "night": 40, "dedication": 65},
@@ -161,7 +169,7 @@ CHARACTERS = [
              ("First-team debut", "You're getting game time and getting better every week."),
              ("Matchday star", "You're the one everyone watches when it counts."),
              ("Club legend", "Seasons of play behind you. Your name is on the wall.")]},
-    {"id": "price", "name": "Captain Price", "game": "Call of Duty: Modern Warfare",
+    {"id": "price", "plays": r"call of duty|\bcod\b|modern warfare|warzone", "name": "Captain Price", "game": "Call of Duty: Modern Warfare",
      "story": "A scope finding its mark: the veteran who never misses",
      "genres": {"shooter": 1.0, "action": 0.5, "strategy": 0.2},
      "traits": {"grit": 70, "loyalty": 80, "curiosity": 35, "night": 82, "dedication": 70},
@@ -174,7 +182,7 @@ CHARACTERS = [
              ("Squad leader", "Your squad knows they can count on you."),
              ("Veteran", "You read every match before it starts."),
              ("Task force legend", "Hundreds of drops later, you're the one people want on their team.")]},
-    {"id": "steve", "name": "Steve", "game": "Minecraft",
+    {"id": "steve", "plays": r"minecraft", "name": "Steve", "game": "Minecraft",
      "story": "Pickaxe meets block: one world, built piece by piece",
      "genres": {"sandbox": 1.0, "survival": 0.6, "adventure": 0.3},
      "traits": {"grit": 75, "loyalty": 88, "curiosity": 65, "night": 50, "dedication": 82},
@@ -187,7 +195,7 @@ CHARACTERS = [
              ("Builder", "Your world is taking shape, one block at a time."),
              ("Deep explorer", "You've been to the depths and back with stories to tell."),
              ("World shaper", "Whole worlds carry your mark now.")]},
-    {"id": "ellie", "name": "Ellie", "game": "The Last of Us",
+    {"id": "ellie", "plays": r"last of us", "name": "Ellie", "game": "The Last of Us",
      "story": "Fireflies in the dark: holding on to hope",
      "genres": {"survival": 1.0, "adventure": 0.7, "action": 0.4, "stealth": 0.3},
      "traits": {"grit": 72, "loyalty": 60, "curiosity": 55, "night": 75, "dedication": 55},
@@ -200,6 +208,176 @@ CHARACTERS = [
              ("Learning to survive", "You've found your rhythm in tough games."),
              ("Hardened", "Very little can surprise you now."),
              ("Holding on to hope", "A long road travelled, and you're still here, still playing.")]},
+    # ---- the popular ones
+    {"id": "mario", "plays": r"mario", "name": "Mario", "game": "Super Mario", "short": "Mario",
+     "story": "A spinning coin and a perfect jump: a hero who never gives up",
+     "genres": {"platform": 1.0, "racing": 0.4, "sports": 0.3, "puzzle": 0.3},
+     "traits": {"grit": 45, "loyalty": 75, "curiosity": 70, "night": 25, "dedication": 60},
+     "why": {"loyalty": "Mario has saved the same kingdom for decades and never thinks twice.",
+             "curiosity": "Mario will try anything: karts, tennis, parties, golf.",
+             "dedication": "Mario keeps coming back, game after game.",
+             "grit": "Mario gets straight back up after every missed jump.",
+             "night": "Even Mario has to get through the haunted houses."},
+     "arc": [("World 1-1", "The first jumps. Everything is bright and new."),
+             ("Through the castles", "You've cleared the early worlds and the levels are getting tougher."),
+             ("Star collector", "Secrets, shortcuts, hidden stars: you find them all."),
+             ("Hero of the kingdom", "Every world cleared. The kingdom knows your name.")]},
+    {"id": "sonic", "plays": r"sonic", "name": "Sonic the Hedgehog", "game": "Sonic", "short": "Sonic",
+     "story": "Round the loop at full speed: never standing still",
+     "genres": {"platform": 0.9, "racing": 1.0, "action": 0.3},
+     "traits": {"grit": 25, "loyalty": 45, "curiosity": 75, "night": 40, "dedication": 45},
+     "why": {"curiosity": "Sonic is always racing off to the next zone.",
+             "grit": "Sonic plays at full speed, every second counts.",
+             "loyalty": "Sonic always comes back for his friends.",
+             "night": "Sonic runs through night zones as fast as day ones.",
+             "dedication": "Sonic has been running for over thirty years."},
+     "arc": [("First dash", "You're off the line and picking up speed."),
+             ("Gotta go fast", "You've found your rhythm, zone after zone."),
+             ("Breaking the sound barrier", "Few can keep up with you now."),
+             ("Fastest thing alive", "Speed is your signature. Nobody catches you.")]},
+    {"id": "link", "plays": r"zelda", "name": "Link", "game": "The Legend of Zelda", "short": "Link",
+     "story": "Hearts filling one by one: a quiet hero who grows into a legend",
+     "genres": {"adventure": 1.0, "open": 0.9, "rpg": 0.5, "puzzle": 0.3},
+     "traits": {"grit": 65, "loyalty": 60, "curiosity": 95, "night": 35, "dedication": 75},
+     "why": {"curiosity": "Link climbs every mountain just to see what's on top.",
+             "dedication": "Link finds every shrine, every heart, every secret.",
+             "grit": "Link takes on the hardest dungeons alone.",
+             "loyalty": "Link returns to the same land and the same quest, again and again.",
+             "night": "Link knows the land changes after dark."},
+     "arc": [("The awakening", "You've just woken up in a big, open world."),
+             ("Into the wild", "You're cooking, climbing and exploring every corner."),
+             ("Hero of the land", "The dungeons fall one by one."),
+             ("Legend", "You've seen it all. Your story is told for ages.")]},
+    {"id": "pikachu", "plays": r"pok[eé]mon", "name": "Pikachu", "game": "Pokémon", "short": "Pikachu",
+     "story": "A spark that never runs out: the most loyal partner",
+     "genres": {"rpg": 1.0, "adventure": 0.4, "puzzle": 0.3},
+     "traits": {"grit": 40, "loyalty": 95, "curiosity": 55, "night": 25, "dedication": 70},
+     "why": {"loyalty": "Pikachu never leaves its trainer's side.",
+             "dedication": "Pikachu trains for every badge.",
+             "curiosity": "Pikachu is always ready for a new region.",
+             "grit": "Pikachu keeps battling even when the type matchup is bad.",
+             "night": "Pikachu lights up the dark."},
+     "arc": [("First partner", "Your journey has just started. Pick your path."),
+             ("Gym challenger", "Badges are adding up. You're getting stronger."),
+             ("Champion's partner", "You've beaten the best and earned your place."),
+             ("Legendary bond", "Partners like this are rare. This is yours.")]},
+    {"id": "chief", "plays": r"\bhalo\b", "name": "Master Chief", "game": "Halo", "short": "Chief",
+     "story": "Shields drop and recharge: the soldier who keeps standing",
+     "genres": {"shooter": 1.0, "action": 0.5, "strategy": 0.2},
+     "traits": {"grit": 82, "loyalty": 88, "curiosity": 35, "night": 50, "dedication": 85},
+     "why": {"loyalty": "Chief sticks with one mission until it's done.",
+             "grit": "Chief's shields go down, come back, and he keeps pushing.",
+             "dedication": "Chief has more hours in combat than anyone.",
+             "night": "Chief fights in any light.",
+             "curiosity": "Chief checks every corner of a new map."},
+     "arc": [("Out of cryo", "You've woken up and the fight is already on."),
+             ("Back in the fight", "You're learning every weapon and every map."),
+             ("Spartan", "Steady, precise, hard to put down."),
+             ("Legend of the war", "Your record speaks for itself.")]},
+    {"id": "cj", "plays": r"\bgta\b|grand theft auto", "name": "CJ", "game": "GTA: San Andreas", "short": "CJ",
+     "story": "A lowrider bouncing under the palms: back on the block",
+     "genres": {"open": 1.0, "action": 0.5, "racing": 0.4, "shooter": 0.3},
+     "traits": {"grit": 55, "loyalty": 78, "curiosity": 60, "night": 80, "dedication": 60},
+     "why": {"night": "CJ's city comes alive after dark.",
+             "loyalty": "CJ always rides for his family and his street.",
+             "curiosity": "CJ has driven every road in the state.",
+             "grit": "CJ keeps going, however many times it all goes wrong.",
+             "dedication": "CJ built his name from nothing, one job at a time."},
+     "arc": [("Back in the neighbourhood", "You've just got back. Time to find your feet."),
+             ("Respect earned", "People know your name around here now."),
+             ("Running the city", "Every road and every corner is yours."),
+             ("King of the streets", "From nothing to the top. The whole state knows you.")]},
+    {"id": "spidey", "plays": r"spider-?man", "name": "Spider-Man", "game": "Marvel's Spider-Man", "short": "Spider-Man",
+     "story": "A web line swinging between the towers: the city's guardian",
+     "genres": {"action": 1.0, "open": 0.9, "adventure": 0.4},
+     "traits": {"grit": 55, "loyalty": 70, "curiosity": 65, "night": 72, "dedication": 60},
+     "why": {"night": "Spider-Man patrols the city long after everyone's asleep.",
+             "loyalty": "Spider-Man looks after his city and his people.",
+             "curiosity": "Spider-Man swings to every corner of the map.",
+             "grit": "Spider-Man gets back up every single time.",
+             "dedication": "Spider-Man juggles everything and still shows up."},
+     "arc": [("Friendly neighbourhood", "Your first swings across the city."),
+             ("Swinging higher", "You're quicker, bolder and seeing more of the city."),
+             ("Protector of the city", "When trouble starts, people know you'll show up."),
+             ("Hero of New York", "The whole skyline is your home now.")]},
+    {"id": "batman", "plays": r"batman|arkham", "name": "Batman", "game": "Batman: Arkham", "short": "Batman",
+     "story": "A searchlight in the sky and a line to the rooftops: the watcher of the night",
+     "genres": {"action": 1.0, "stealth": 0.9, "adventure": 0.4, "open": 0.3},
+     "traits": {"grit": 78, "loyalty": 70, "curiosity": 55, "night": 95, "dedication": 78},
+     "why": {"night": "Batman does all his work at night.",
+             "grit": "Batman never stops until the case is closed.",
+             "dedication": "Batman has trained his whole life for this.",
+             "loyalty": "Batman guards one city, always.",
+             "curiosity": "Batman investigates every clue."},
+     "arc": [("First night out", "You're new to the rooftops. The city is watching."),
+             ("Protector of the streets", "You know the alleys and the rooftops now."),
+             ("World's greatest detective", "Nothing gets past you."),
+             ("Legend of the night", "The city sleeps better because of you.")]},
+    {"id": "cloud", "plays": r"final fantasy", "name": "Cloud Strife", "game": "Final Fantasy VII", "short": "Cloud",
+     "story": "A glowing orb beside a great blade: a soldier finding who he really is",
+     "genres": {"rpg": 1.0, "action": 0.6, "adventure": 0.3},
+     "traits": {"grit": 85, "loyalty": 65, "curiosity": 40, "night": 60, "dedication": 90},
+     "why": {"dedication": "Cloud sees the longest journeys all the way through.",
+             "grit": "Cloud never backs down from a boss fight.",
+             "loyalty": "Cloud always comes through for his party.",
+             "night": "Cloud's city never really sleeps.",
+             "curiosity": "Cloud keeps uncovering more of his own story."},
+     "arc": [("Mercenary for hire", "Your first jobs. Just getting started."),
+             ("Party assembled", "You've found your favourites and you stick with them."),
+             ("Limit break", "Your skill has hit a new level."),
+             ("True self", "You know who you are as a player. That's the real ending.")]},
+    {"id": "leon", "plays": r"resident evil", "name": "Leon S. Kennedy", "game": "Resident Evil 4", "short": "Leon",
+     "story": "A flashlight sweeping the dark: calm under pressure",
+     "genres": {"survival": 1.0, "shooter": 0.5, "action": 0.5},
+     "traits": {"grit": 75, "loyalty": 60, "curiosity": 50, "night": 88, "dedication": 60},
+     "why": {"night": "Leon goes into the dark when everyone else runs.",
+             "grit": "Leon keeps his cool however bad it gets.",
+             "loyalty": "Leon always gets his people out.",
+             "curiosity": "Leon checks every room, even the scary ones.",
+             "dedication": "Leon has survived every outbreak there is."},
+     "arc": [("Rookie's first day", "A rough start, but you're still standing."),
+             ("Survivor", "You've learned to handle whatever comes through the door."),
+             ("Agent", "Calm, quick and always prepared."),
+             ("Legend of survival", "Nothing scares you any more.")]},
+    {"id": "jett", "plays": r"valorant", "name": "Jett", "game": "Valorant", "short": "Jett",
+     "story": "A gust of wind and three blades: quick in, quick out",
+     "genres": {"shooter": 1.0, "action": 0.3},
+     "traits": {"grit": 35, "loyalty": 75, "curiosity": 40, "night": 72, "dedication": 55},
+     "why": {"loyalty": "Jett mains one game and gets better at it every round.",
+             "night": "Jett's best rounds happen late at night.",
+             "dedication": "Jett grinds rank after rank.",
+             "grit": "Jett plays sharp, quick matches and goes again.",
+             "curiosity": "Jett learns every new map the day it drops."},
+     "arc": [("Unrated", "You're learning the maps and the agents."),
+             ("Ranking up", "Your aim and timing are getting sharper."),
+             ("Duelist", "You take the first fight and you win it."),
+             ("Radiant", "Fast, sharp, feared. You're top tier.")]},
+    {"id": "pacman", "plays": r"pac-?man", "name": "Pac-Man", "game": "Pac-Man", "short": "Pac-Man",
+     "story": "Dot by dot through the maze: the original arcade hero",
+     "genres": {"puzzle": 1.0, "platform": 0.4},
+     "traits": {"grit": 25, "loyalty": 65, "curiosity": 50, "night": 40, "dedication": 40},
+     "why": {"loyalty": "Pac-Man has played the same maze for decades and still loves it.",
+             "grit": "Pac-Man plays quick rounds, one more go every time.",
+             "curiosity": "Pac-Man always wants to see the next level.",
+             "dedication": "Pac-Man has been chasing high scores since 1980.",
+             "night": "Pac-Man has been in the arcade lights for a long time."},
+     "arc": [("Insert coin", "You've started. The first dots are gone."),
+             ("Level up", "The maze is speeding up and so are you."),
+             ("High score", "Your name is at the top of the board."),
+             ("Arcade legend", "A true classic, just like you.")]},
+    {"id": "ryu", "plays": r"street fighter", "name": "Ryu", "game": "Street Fighter", "short": "Ryu",
+     "story": "Energy gathers, then flies: the endless road of training",
+     "genres": {"fighting": 1.0, "action": 0.5, "sports": 0.2},
+     "traits": {"grit": 70, "loyalty": 88, "curiosity": 30, "night": 55, "dedication": 82},
+     "why": {"loyalty": "Ryu has mastered one style and keeps polishing it.",
+             "dedication": "Ryu trains every day, for its own sake.",
+             "grit": "Ryu goes round after round without giving in.",
+             "night": "Ryu trains from sunrise to well after dark.",
+             "curiosity": "Ryu travels the world looking for strong opponents."},
+     "arc": [("White belt", "Learning the basics, one combo at a time."),
+             ("The wandering warrior", "You're testing yourself against tougher opponents."),
+             ("Master of the fight", "Your timing and reads are on another level."),
+             ("The road never ends", "Mastered, and still training. That's the way.")]},
 ]
 BY_ID = {c["id"]: c for c in CHARACTERS}
 
@@ -213,6 +391,10 @@ def kinds_of(name, genres):
         n = (name or "").lower()
         found = [k for rx, k in KNOWN if re.search(rx, n)]
     return found[:3]
+
+
+def short(char):
+    return char.get("short") or ("Shepard" if char["id"] == "shepard" else char["name"].split()[0])
 
 
 def _hours(secs):
@@ -260,7 +442,11 @@ def profile(sessions, local=time.localtime):
         "night": min(100, nights / total * 200),
         "dedication": min(100, math.log1p(_hours(total)) / math.log1p(200) * 100),
     }
+    per_name = {}
+    for s_ in sessions:
+        per_name[s_.get("name") or ""] = per_name.get(s_.get("name") or "", 0) + s_["secs"]
     return {
+        "per_name": per_name,
         "total": total, "sessions": len(sessions), "games": len(per_game), "avg": avg,
         "longest": {"name": longest.get("name"), "secs": longest["secs"]},
         "top": {"name": names[top_key], "secs": per_game[top_key], "share": per_game[top_key] / total},
@@ -271,8 +457,20 @@ def profile(sessions, local=time.localtime):
     }
 
 
+def franchise_share(char, prof):
+    """How much of your time goes to this character's own games."""
+    rx = char.get("plays")
+    if not rx:
+        return 0.0
+    return sum(v for n, v in prof["per_name"].items() if re.search(rx, n.lower())) / prof["total"]
+
+
 def score(char, prof):
-    """0-1: how well the character fits. Kinds of games count a little more than traits."""
+    """0-1: how well the character fits. Playing their own games counts most, then kinds of games, then traits."""
+    return min(0.98, _base_score(char, prof) + 0.22 * franchise_share(char, prof))
+
+
+def _base_score(char, prof):
     w = char["genres"]
     genre_fit = sum(prof["kinds"].get(k, 0) * v for k, v in w.items()) / max(w.values())
     gap = sum(abs(prof["traits"][t] - char["traits"][t]) for t in TRAITS) / (100.0 * len(TRAITS))
@@ -284,13 +482,17 @@ def score(char, prof):
 
 def _why(char, prof):
     lines = []
+    f = franchise_share(char, prof)
+    if f >= 0.1:
+        lines.append({"trait": "genre", "text": "%d%% of your playtime is in %s's own world: %s." % (
+            round(f * 100), short(char), char["game"])})
     kinds = sorted(prof["kinds"].items(), key=lambda kv: -kv[1])
     shared = [(k, v) for k, v in kinds if k in char["genres"]][:2]
     if shared:
         names = " and ".join(GENRE_NAMES[k] for k, _ in shared)
         pct = round(sum(v for _, v in shared) * 100)
         lines.append({"trait": "genre", "text": "%d%% of your playtime goes to %s games, the kind of world %s "
-                      "lives in." % (pct, names, char["name"].split()[0] if char["id"] != "shepard" else "Shepard")})
+                      "lives in." % (pct, names, short(char))})
     t = prof["traits"]
     # the traits that matter most for this character, where you're strong too
     ranked = sorted(TRAITS, key=lambda k: -(char["traits"][k] * (t[k] + 10)))
@@ -334,7 +536,8 @@ def character_dna(sessions, local=time.localtime):
     show = sorted(TRAITS, key=lambda k: -best["traits"][k])[:3]
     return {
         "ready": True,
-        "character": {"id": best["id"], "name": best["name"], "game": best["game"], "story": best["story"]},
+        "character": {"id": best["id"], "name": best["name"], "game": best["game"], "story": best["story"],
+                      "short": short(best)},
         "match": round(score(best, prof) * 100),
         "traits": [{"key": k, "label": TRAITS[k], "you": prof["traits"][k], "them": best["traits"][k]} for k in show],
         "why": _why(best, prof),
