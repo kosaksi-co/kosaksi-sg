@@ -1174,7 +1174,7 @@ class TestComingSoon(unittest.TestCase):
     def test_odd_fields_are_trimmed_and_dropped(self):
         r = updater.clean_roadmap({"items": [{"title": "  A  ", "text": "x" * 999, "icon": 5},
                                              {"text": "no title"}, "junk"] + [{"title": "t"}] * 20})
-        self.assertEqual(r["items"][0], {"icon": "", "title": "A", "text": "x" * 300})
+        self.assertEqual(r["items"][0], {"icon": "", "title": "A", "text": "x" * 300, "art": ""})
         self.assertEqual(len(r["items"]), 12)
         self.assertEqual(r["title"], "Coming soon")
 

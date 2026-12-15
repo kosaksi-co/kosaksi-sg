@@ -10,6 +10,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # the tests below move HOME to a temporary folder; keep finding the browser Playwright installed in the real one
 os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH", os.path.join(os.path.expanduser("~"), ".cache", "ms-playwright"))
+os.environ.setdefault("KOSAKSI_ROADMAP_URL", "http://127.0.0.1:9/roadmap.json")   # use the list built into the app
 import test_kosaksi as T                    # sets up temp folders + fake answers
 from playwright.sync_api import sync_playwright
 from http.server import ThreadingHTTPServer
@@ -436,7 +437,21 @@ with sync_playwright() as pw:
               pg.locator("#soonList .soon").count() == 4 and all(t in soon for t in ("Playtime stats", "Animated posters", "Poster rotation", "Shareable card")))
         if shots:
             pg.screenshot(path=os.path.join(shots, "12-updates.png"))
+            pg.wait_for_timeout(1200)
             pg.locator("#soonBox").screenshot(path=os.path.join(shots, "12b-coming-soon.png"))
+        check("each planned feature has its own moving preview",
+              all(pg.locator("#soonList " + c).count() == 1 for c in (".pv-stats", ".pv-anim", ".pv-rot", ".pv-share")))
+        pg.click("[data-page=library]")
+        check("My Games tells you features are coming", pg.is_visible("#soonStrip") and "4 new features" in pg.inner_text("#soonStrip"))
+        if shots:
+            pg.locator("#soonStrip").screenshot(path=os.path.join(shots, "12c-coming-soon-strip.png"))
+        pg.click("#soonStripGo")
+        check("the teaser opens the Coming soon list", pg.is_visible("#p-updates") and pg.is_visible("#soonBox"))
+        pg.click("[data-page=library]")
+        pg.click("#soonStripX")
+        pg.reload(); pg.wait_for_timeout(1500)
+        check("hiding the teaser keeps it hidden", not pg.is_visible("#soonStrip"))
+        pg.click("[data-page=updates]")
         pg.click("[data-page=library]")
         check("My Games shows the update banner", pg.is_visible("#uBanner") and "9.0.0" in pg.inner_text("#uBanner"))
         pg.click("#uBanGo")

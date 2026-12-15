@@ -1,26 +1,30 @@
 {
   "title": "Coming soon",
-  "note": "Features on the way. They'll arrive by themselves as updates.",
+  "note": "Here's what we're building next. Each one arrives by itself as an update, nothing to download.",
   "items": [
     {
       "icon": "📊",
       "title": "Playtime stats",
-      "text": "Hours for every game, a weekly chart, your longest session and your play streaks."
+      "text": "Hours for every game, a weekly chart, your longest session and your play streaks.",
+      "art": "stats"
     },
     {
       "icon": "🎞️",
       "title": "Animated posters",
-      "text": "Moving posters for your Discord profile, picked from SteamGridDB's animated art."
+      "text": "Moving posters for your Discord profile, picked from SteamGridDB's animated art.",
+      "art": "animated"
     },
     {
       "icon": "🔁",
       "title": "Poster rotation",
-      "text": "A different poster every session, or a new one every hour, chosen from the posters you like."
+      "text": "A different poster every session, or a new one every hour, chosen from the posters you like.",
+      "art": "rotation"
     },
     {
       "icon": "📸",
       "title": "Shareable card",
-      "text": "Turn your week of playtime or your favourite game into a good-looking image for Instagram or Discord."
+      "text": "Turn your week of playtime or your favourite game into a good-looking image for Instagram or Discord.",
+      "art": "share"
     }
   ]
 }

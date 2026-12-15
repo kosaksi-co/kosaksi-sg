@@ -63,8 +63,9 @@ def clean_roadmap(data):
         if len(items) == 12:
             break
         if isinstance(it, dict) and s(it.get("title"), 80):
+            art = s(it.get("art"), 20)
             items.append({"icon": s(it.get("icon"), 8), "title": s(it.get("title"), 80),
-                          "text": s(it.get("text"), 300)})
+                          "text": s(it.get("text"), 300), "art": art if re.fullmatch(r"[a-z-]*", art) else ""})
     if not items:
         return None
     return {"title": s(data.get("title"), 60) or "Coming soon", "note": s(data.get("note"), 200), "items": items}

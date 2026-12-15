@@ -4,8 +4,9 @@ Each version's notes appear in the app's **Updates** page and in the "What's new
 Write them for your users: short lines, what they can do now.
 
 ## 1.4.1
-- **Coming soon** on the Updates page: see what's next for kosaksi.co. Playtime stats, animated posters,
-  poster rotation and shareable cards are on the way.
+- **Coming soon**: a new roadmap on the Updates page shows what's next for kosaksi.co, with a moving preview
+  of each feature: playtime stats, animated posters, poster rotation and shareable cards.
+- My Games shows a small note when new features are on the way. Tap × to hide it.
 
 ## 1.4.0
 - **Community posters for everyone**: thousands of fan-made posters and banners from SteamGridDB now show up in
