@@ -66,6 +66,7 @@ IS_WINDOWS = sys.platform == "win32"
 # Create it once at https://discord.com/developers/applications (name it "kosaksi.co") and paste the ID here.
 KOSAKSI_APP_ID = "1582012219107975180"
 APP_VERSION = "1.4.4"   # a newer kosaksi.co replaces an older one that is still running
+EMBLEM_URL = "https://raw.githubusercontent.com/shanealvin1904/kosaksi.co/main/assets/emblems/%s.png"
 SLEEP_GAP = 90                 # seconds with no tick = the computer slept
 STILL_PLAYING_HOURS = 4        # hand-started sessions ask "Still playing?" and stop after this
 STILL_PLAYING_WARN = 15 * 60   # start asking this long before
@@ -623,6 +624,21 @@ class PresenceManager:
             return [poster] + [s for s in g.get("screenshots", []) if s]
         return [poster]
 
+    def dna_badge(self, now=None):
+        """{"image", "text"} for the Character DNA badge, if it's switched on and your DNA has formed."""
+        if not self.cfg.get("dna_badge"):
+            return None
+        now = time.time() if now is None else now
+        cached = getattr(self, "_dna_cache", None)
+        if not cached or now - cached[0] > 600:
+            d = dna.character_dna(self.journal.sessions(now))
+            cached = self._dna_cache = (now, d)
+        d = cached[1]
+        if not d.get("ready"):
+            return None
+        c = d["character"]
+        return {"image": EMBLEM_URL % c["id"], "text": "Character DNA: %s · %d%%" % (c["name"], d["match"])}
+
     def build_activity(self, g):
         frames = [f for f in self._frames(g) if f]
         image = frames[self.frame_index % len(frames)] if frames else None
@@ -643,9 +659,12 @@ class PresenceManager:
         if image:
             assets["large_image"] = image
             assets["large_text"] = _clip(g.get("large_text") or g.get("name"))
+        badge = self.dna_badge()
         if g.get("small_image"):
             assets["small_image"] = g["small_image"]
             assets["small_text"] = _clip(g.get("small_text") or "PC")
+        elif badge:                      # Character DNA in the corner of the poster, if switched on
+            assets["small_image"], assets["small_text"] = badge["image"], _clip(badge["text"])
         if assets:
             act["assets"] = assets
         buttons = []
@@ -779,7 +798,13 @@ class PresenceManager:
         lib = [g for g in self.cfg.get("library", []) if g.get("exe")]
         if not lib:
             return
-        procs = running_processes()
+        sample = [{"uid": "h", "name": "Halo Infinite", "genres": "First-person shooter", "start": 1765000000 + i * 86400,
+               "secs": 7200} for i in range(5)]
+    d = dna.character_dna(sample)
+    print("character dna:", d.get("character", {}).get("name"), "%s%%" % d.get("match"))
+    print("playtime stats:", stats.playtime(sample).get("total") == 5 * 7200 and "ok" or "WRONG")
+    ok = ok and d.get("ready") and d["character"]["id"] == "chief"
+    procs = running_processes()
         self.running_exes = sorted({g["exe"].strip().lower() for g in lib if g["exe"].strip().lower() in procs})
         if self.dismissed_exe and self.dismissed_exe not in procs:
             self.dismissed_exe = None                      # that game closed; next launch shows again
@@ -799,7 +824,8 @@ class PresenceManager:
     def state(self):
         with self.lock:
             return {
-                "config": {k: self.cfg.get(k) for k in ("client_id", "rawg_key", "sgdb_key", "auto_detect")},
+                "config": {k: self.cfg.get(k) for k in ("client_id", "rawg_key", "sgdb_key", "auto_detect", "dna_badge")},
+                "dna_badge": self.dna_badge(),
                 "community_posters": bool(games_db.sgdb_key_for(self.cfg.get("sgdb_key", ""))),
                 "account": self.cfg.get("account") if self.logged_in else None,
                 "auth_error": self.auth_error,
@@ -1045,10 +1071,16 @@ class Handler(BaseHTTPRequestHandler):
             except KeyError as e:
                 return self._json({"ok": False, "error": e.args[0]}, 404)
         if path == "/api/config":
-            for k in ("client_id", "rawg_key", "sgdb_key", "auto_detect"):
+            for k in ("client_id", "rawg_key", "sgdb_key", "auto_detect", "dna_badge"):
                 if k in data:
-                    manager.cfg[k] = data[k]
+                    manager.cfg[k] = bool(data[k]) if k == "dna_badge" else data[k]
             save_config(manager.cfg)
+            if "dna_badge" in data and manager.game:
+                try:
+                    with manager.lock:
+                        manager._push()          # show or hide the badge straight away
+                except Exception:
+                    pass
             self._json({"ok": True})
         elif path == "/api/library":
             game = data.get("game") or {}

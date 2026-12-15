@@ -658,7 +658,8 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
             <div class="dna-match"><b id="dnaMatch"></b><small>MATCH</small></div></div>
             <div class="dna-traits" id="dnaTraits"></div>
             <div class="dna-legend">Bar: you<i></i><span id="dnaThem"></span></div>
-            <div class="dna-share"><button class="btn sm primary" id="dnaShare">Share my DNA</button></div></div></div></div>
+            <div class="dna-share"><button class="btn sm primary" id="dnaShare">Share my DNA</button></div>
+            <div class="toggle" style="margin-top:12px"><div><b style="font-size:13.5px">Show on my Discord profile</b><div class="hint">Adds your character's emblem to the corner of your game poster. Hover it to see who you are.</div></div><button class="switch" id="s_dnabadge"></button></div></div></div></div>
         <div class="box"><label class="f" style="margin:0 0 10px" id="dnaWhyT"></label><div class="dna-why" id="dnaWhy"></div></div>
         <div class="box"><label class="f" style="margin:0" id="dnaArcT">Your arc</label><p class="hint" id="dnaBegan" style="margin:4px 0 0"></p>
           <div class="dna-arc" id="dnaArc"></div><div class="dna-prog" id="dnaArcProg"></div></div>
@@ -914,7 +915,7 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
       <path class="n-draw" d="M26 96 Q60 108 94 96 Q84 98 78 92 L74 74 Q60 66 46 74 L42 92 Q36 98 26 96Z" fill="#050407" ${C("c2")} stroke-width="2.2"/>
       <path d="M47 77 Q60 72 73 77" ${C("c")} stroke-width="1.6"/>`),
     kratos: frame("#5ee7ff", "#ff4d5e", `
-      <circle class="k-trail" opacity="0" cx="77" cy="46" r="26" ${C("c")} stroke-width="1.4" stroke-dasharray="20 150" opacity=".7"/>
+      <circle class="k-trail" opacity="0" cx="77" cy="46" r="26" ${C("c")} stroke-width="1.4" stroke-dasharray="20 150"/>
       <g class="k-frost">${[[22,32],[96,28],[92,94],[28,92],[58,18]].map(([x,y],i)=>`<path d="M${x} ${y-4}V${y+4}M${x-4} ${y}H${x+4}" ${C("c")} stroke-width="1.3" style="animation-delay:${i*-.5}s"/>`).join("")}</g>
       <g class="k-axe"><path d="M60 38 V92" ${C("c2")} stroke-width="2.4"/>
         <path d="M60 40 Q80 34 86 46 Q80 58 60 56" ${C("c")} stroke-width="2.4"/><path d="M60 43 Q48 40 45 48 Q50 54 60 52" ${C("c")} stroke-width="1.8"/></g>`),
@@ -1266,7 +1267,11 @@ function preview(){
   $("#backdrop").style.backgroundImage = g ? `url("${g.backdrop||g.artwork||img}")` : "";
   const bd = g && (g.backdrop||g.artwork||g.header);
   $("#pvBanner").style.backgroundImage = bd ? `linear-gradient(rgba(0,0,0,.1),rgba(0,0,0,.35)),url("${bd}")` : "";
-  const sm=$("#pvSmall"); if(g&&g.small_image){sm.src=g.small_image;sm.style.display=""}else sm.style.display="none";
+  const sm=$("#pvSmall"), dnab = S.dna_badge;
+  if(g&&g.small_image){sm.src=g.small_image;sm.title=g.small_text||"";sm.style.display=""}
+  else if(g&&dnab){ const id=(dnab.image.match(/emblems\/([a-z-]+)\.png/)||[])[1];
+    sm.src = id ? "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(emblem(id)) : dnab.image; sm.title=dnab.text; sm.style.display=""; }
+  else sm.style.display="none";
   $("#pvTime").style.display = g && g.timer!=="off" ? "" : "none";
   $("#pvBtns").innerHTML = (g?.buttons||[]).map(b=>`<div class="dc-btn">${esc(b.label)}</div>`).join("");
 }
@@ -2070,10 +2075,14 @@ async function loadStats(){
     $$("#stGames .bar span").forEach(b=>b.style.width = b.dataset.w+"%");
   }));
 }
+$("#s_dnabadge").onclick=async e=>{ const on=!e.currentTarget.classList.contains("on");
+  try{ await api("/api/config",{dna_badge:on}); e.currentTarget.classList.toggle("on",on);
+    toast(on?"Your Character DNA now shows on your Discord profile.":"Character DNA is no longer on your profile."); refresh(); }catch(err){ toast(err.message,true) } };
 async function loadDNA(){
   let d; try{ d = await (await fetch("/api/dna")).json(); }catch(e){ return; }
   if(d.error) return;
   DNA = d;
+  $("#s_dnabadge").classList.toggle("on", !!(S.config && S.config.dna_badge));
   $("#dnaWait").style.display = d.ready ? "none" : "";
   $("#dnaMain").style.display = d.ready ? "" : "none";
   if(!d.ready){

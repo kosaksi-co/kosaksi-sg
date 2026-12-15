@@ -591,6 +591,8 @@ with sync_playwright() as pw:
     check("it shows your arc, one chapter at a time", pg.locator("#dnaArc .dna-ch").count() == 4 and pg.locator("#dnaArc .now").count() == 1)
     check("the emblem is animated", pg.evaluate("document.querySelector('#dnaEm').getAnimations({subtree:true}).length") > 0)
     check("close matches have emblems too", pg.locator("#dnaClose .em svg").count() == 2)
+    bad = pg.evaluate("""async()=>{ const bad=[]; for(const id of Object.keys(EMBLEMS)){ try{ await svgImage(emblem(id)); }catch(e){ bad.push(id); } } return bad; }""")
+    check("every emblem also works as a picture (share card, Discord badge)", bad == [])
     pg.click("#dnaShare")
     pg.wait_for_function("document.querySelector('#shareImg').naturalWidth > 0", timeout=8000)
     check("Share my DNA makes a story-size card", pg.evaluate("[document.querySelector('#shareImg').naturalWidth, document.querySelector('#shareImg').naturalHeight]") == [1080, 1920])

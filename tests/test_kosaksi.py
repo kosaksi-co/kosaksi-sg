@@ -1521,6 +1521,46 @@ class TestPlaytimeStats(unittest.TestCase):
             TestAPI.tearDownClass.__func__(TestPlaytimeStats)
 
 
+
+class TestDNABadge(unittest.TestCase):
+    def setUp(self):
+        with mock.patch.object(threading.Thread, "start", lambda *a, **k: None):
+            self.m = app.PresenceManager()
+        self.dir = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, self.dir, True)
+        self.m.journal = journal.Journal(os.path.join(self.dir, "j.json"))
+        self.m.journal.data["sessions"] = play([("Halo Infinite", "First-person shooter", 3)])
+        self.m.started_at = time.time()
+
+    def test_off_by_default(self):
+        a = self.m.build_activity({"name": "Halo Infinite", "poster": "https://x/p.png"})
+        self.assertNotIn("small_image", a.get("assets", {}))
+
+    def test_on_shows_your_character(self):
+        self.m.cfg["dna_badge"] = True
+        a = self.m.build_activity({"name": "Halo Infinite", "poster": "https://x/p.png"})["assets"]
+        self.assertEqual(a["small_image"], app.EMBLEM_URL % "chief")
+        self.assertTrue(a["small_text"].startswith("Character DNA: Master Chief · "))
+        self.assertTrue(a["small_image"].startswith("https://"))
+
+    def test_a_games_own_small_image_wins(self):
+        self.m.cfg["dna_badge"] = True
+        a = self.m.build_activity({"name": "Halo", "small_image": "https://x/s.png", "small_text": "Ranked"})["assets"]
+        self.assertEqual((a["small_image"], a["small_text"]), ("https://x/s.png", "Ranked"))
+
+    def test_no_badge_before_dna_forms(self):
+        self.m.cfg["dna_badge"] = True
+        self.m.journal.data["sessions"] = []
+        self.assertIsNone(self.m.dna_badge())
+
+    def test_every_character_has_a_badge_image(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        for c in dna.CHARACTERS:
+            path = os.path.join(root, "assets", "emblems", c["id"] + ".png")
+            self.assertTrue(os.path.exists(path), c["id"])
+            with open(path, "rb") as f:
+                self.assertEqual(f.read(8), b"\x89PNG\r\n\x1a\n")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 
