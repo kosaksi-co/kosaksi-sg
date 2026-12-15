@@ -65,6 +65,9 @@ IS_WINDOWS = sys.platform == "win32"
 # Create it once at https://discord.com/developers/applications (name it "kosaksi.co") and paste the ID here.
 KOSAKSI_APP_ID = "1582012219107975180"
 APP_VERSION = "1.4.4"   # a newer kosaksi.co replaces an older one that is still running
+SLEEP_GAP = 90                 # seconds with no tick = the computer slept
+STILL_PLAYING_HOURS = 4        # hand-started sessions ask "Still playing?" and stop after this
+STILL_PLAYING_WARN = 15 * 60   # start asking this long before
 
 DEFAULT_CONFIG = {
     "client_id": "",          # Discord Application ID
@@ -363,9 +366,48 @@ def parse_ps(out):
     return {os.path.basename(l.strip()).lower() for l in out.splitlines() if l.strip()}
 
 
+def _win_processes():
+    """Program names straight from Windows (no tasklist window, much lighter). None if it can't."""
+    import ctypes
+    from ctypes import wintypes
+    psapi, k32 = ctypes.WinDLL("psapi"), ctypes.WinDLL("kernel32")
+    k32.OpenProcess.restype = wintypes.HANDLE
+    k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    k32.QueryFullProcessImageNameW.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
+    k32.CloseHandle.argtypes = [wintypes.HANDLE]
+    size = 2048
+    while True:
+        pids = (wintypes.DWORD * size)()
+        got = wintypes.DWORD()
+        if not psapi.EnumProcesses(pids, ctypes.sizeof(pids), ctypes.byref(got)):
+            return None
+        if got.value < ctypes.sizeof(pids):
+            break
+        size *= 2
+    names = set()
+    buf = ctypes.create_unicode_buffer(1024)
+    for pid in pids[:got.value // ctypes.sizeof(wintypes.DWORD)]:
+        h = k32.OpenProcess(0x1000, False, pid)          # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            continue
+        try:
+            n = wintypes.DWORD(len(buf))
+            if k32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(n)):
+                names.add(os.path.basename(buf.value).lower())
+        finally:
+            k32.CloseHandle(h)
+    return names or None
+
+
 def running_processes():
     try:
         if sys.platform == "win32":
+            try:
+                fast = _win_processes()
+                if fast:
+                    return fast
+            except Exception:
+                pass
             out = subprocess.run(["tasklist", "/fo", "csv", "/nh"], capture_output=True, text=True,
                                  creationflags=0x08000000).stdout
             return parse_tasklist(out)
@@ -413,6 +455,7 @@ class PresenceManager:
         self.frame_index = 0
         self.last_error = ""
         self.started_by_auto = False
+        self.manual_since = None      # when a hand-started session was last confirmed
         self.compat_mode = False      # set if this Discord version rejects newer fields
         self._auth = None
         self.auth_error = ""
@@ -629,6 +672,7 @@ class PresenceManager:
                 self.started_at = time.time()
             self.frame_index = 0
             self.started_by_auto = auto
+            self.manual_since = None if auto else time.time()
             if not auto:
                 self.dismissed_exe = None
             try:
@@ -664,10 +708,15 @@ class PresenceManager:
     def _loop(self):
         last_frame = last_detect = last_retry = last_hello = 0
         last_refresh = -10 ** 9
+        last_tick = time.time()
         while True:
             time.sleep(1)
             now = time.time()
+            if now - last_tick > SLEEP_GAP:                 # the computer was asleep
+                self.journal.gap(last_tick, now)
+            last_tick = now
             self.journal.checkpoint(now)
+            self.check_still_playing(now)
             with self.lock:
                 g = self.game
                 if g and g.get("style") == "slideshow":
@@ -692,9 +741,36 @@ class PresenceManager:
             if self.logged_in and now - last_refresh > 3600:
                 last_refresh = now
                 self.refresh_login()
-            if self.cfg.get("auto_detect") and self.logged_in and now - last_detect > 4:
+            # every 5 s when nothing's running; every 15 s while a detected game runs (only to see it close)
+            every = 14 if (self.game and self.started_by_auto) else 4
+            if self.cfg.get("auto_detect") and self.logged_in and now - last_detect > every:
                 last_detect = now
                 self._auto_detect()
+
+    # -- "Still playing?": a session started by hand (phone and console games) stops by itself after a while
+    def manual_limit(self):
+        return max(0.5, float(self.cfg.get("still_playing_hours") or STILL_PLAYING_HOURS)) * 3600
+
+    def check_still_playing(self, now=None):
+        now = time.time() if now is None else now
+        with self.lock:
+            if not self.game or self.started_by_auto or not self.manual_since:
+                return
+            if now - self.manual_since >= self.manual_limit():
+                self.stop()
+
+    def _still_playing_in(self):
+        """Seconds until a hand-started session stops by itself, once it's time to ask; else None."""
+        if not self.game or self.started_by_auto or not self.manual_since:
+            return None
+        left = self.manual_limit() - (time.time() - self.manual_since)
+        return int(max(0, left)) if left <= STILL_PLAYING_WARN else None
+
+    def still_playing(self):
+        """The player answered "Still playing": give them another full stretch."""
+        with self.lock:
+            if self.game and not self.started_by_auto:
+                self.manual_since = time.time()
 
     def _auto_detect(self):
         if not self.logged_in:
@@ -732,6 +808,7 @@ class PresenceManager:
                 "library": self.cfg.get("library", []),
                 "current": self.game,
                 "started_at": self.started_at,
+                "still_playing_in": self._still_playing_in(),
                 "auto": self.started_by_auto,
                 "connected": bool(self.ipc and self.ipc.connected),
                 "user": self.ipc.user if self.ipc else None,
@@ -1017,6 +1094,9 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/stop":
             manager.stop(user=True)
             self._json({"ok": True})
+        elif path == "/api/still_playing":
+            manager.still_playing()
+            self._json({"ok": True})
         else:
             self._json({"error": "not found"}, 404)
 
@@ -1155,6 +1235,14 @@ def selftest():
         code = getattr(e, "code", None)
         print("updates:", "no releases published yet (GitHub says 404)" if code == 404 else "FAILED %s" % e)
         ok = ok and code == 404
+    procs = running_processes()
+    me = os.path.basename(sys.executable).lower()
+    print("game detection: %d programs seen, this one %s" % (len(procs), "found" if me in procs else "NOT FOUND"))
+    ok = ok and me in procs
+    if sys.platform == "win32":
+        fast = _win_processes()
+        print("game detection (fast Windows way):", "%d programs" % len(fast) if fast else "FAILED")
+        ok = ok and bool(fast) and me in fast
     if games_db.BUILT_IN_SGDB_KEY:
         try:
             got = games_db.sgdb_art("Grand Theft Auto V", 271590, games_db.BUILT_IN_SGDB_KEY)

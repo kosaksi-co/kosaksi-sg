@@ -1401,6 +1401,72 @@ class TestCharacterDNA(unittest.TestCase):
             TestAPI.tearDownClass.__func__(TestCharacterDNA)
 
 
+
+class TestAccurateTracking(unittest.TestCase):
+    """Sleep isn't counted as play; hand-started sessions don't run forever; detection is light."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        with mock.patch.object(threading.Thread, "start", lambda *a, **k: None):
+            self.m = app.PresenceManager()
+        self.m.journal = journal.Journal(os.path.join(self.dir, "journal.json"))
+        self.send = mock.patch.object(self.m, "_send"); self.send.start(); self.addCleanup(self.send.stop)
+
+    def test_sleep_time_is_not_play_time(self):
+        j = self.m.journal
+        j.begin({"uid": "a", "name": "GTA V"}, now=1000)
+        j.gap(asleep_at=1000 + 3600, woke_at=1000 + 3600 + 8 * 3600)        # slept 8 hours with GTA open
+        j.end(now=1000 + 3600 + 8 * 3600 + 1800)                              # played 30 more minutes
+        self.assertEqual([s["secs"] for s in j.sessions()], [3600, 1800])
+
+    def test_the_loop_notices_sleep(self):
+        self.m.journal.begin({"uid": "a", "name": "GTA V"}, now=0)
+        ticks = iter([100.0, 101.0, 101.0 + 5 * 3600, 101.0 + 5 * 3600])     # 5 hours missing between ticks
+        def fake_time():
+            try:
+                return next(ticks)
+            except StopIteration:
+                raise KeyboardInterrupt
+        with mock.patch.object(app.time, "time", fake_time), mock.patch.object(app.time, "sleep", lambda s: None):
+            with self.assertRaises(KeyboardInterrupt):
+                self.m._loop()
+        self.assertEqual([s["secs"] for s in self.m.journal.data["sessions"]], [101])
+
+    def test_go_live_sessions_ask_then_stop(self):
+        self.m.cfg["still_playing_hours"] = 1
+        self.m.start({"uid": "b", "name": "BGMI", "client_id": GAME_ID})
+        t0 = self.m.manual_since
+        with mock.patch.object(app.time, "time", lambda: t0 + 30 * 60):
+            self.assertIsNone(self.m._still_playing_in())                    # too early to ask
+        with mock.patch.object(app.time, "time", lambda: t0 + 50 * 60):
+            self.assertEqual(self.m._still_playing_in(), 600)                # asks: 10 minutes left
+            self.m.still_playing()                                           # "Still playing"
+        self.m.check_still_playing(now=t0 + 70 * 60)
+        self.assertIsNotNone(self.m.game)                                    # got another hour
+        self.m.check_still_playing(now=t0 + 50 * 60 + 61 * 60)
+        self.assertIsNone(self.m.game)                                       # nobody answered: stopped
+
+    def test_detected_games_never_get_the_question(self):
+        self.m.start({"uid": "c", "name": "Elden Ring", "client_id": GAME_ID}, auto=True)
+        self.m.check_still_playing(now=time.time() + 24 * 3600)
+        self.assertIsNotNone(self.m.game)
+        self.assertIsNone(self.m._still_playing_in())
+
+    def test_windows_falls_back_to_tasklist(self):
+        out = '"GTA5.exe","1","Console","1","100 K"\n'
+        with mock.patch.object(app.sys, "platform", "win32"), \
+                mock.patch.object(app, "_win_processes", side_effect=OSError("no psapi")), \
+                mock.patch.object(app.subprocess, "run", return_value=mock.Mock(stdout=out)) as run:
+            self.assertEqual(app.running_processes(), {"gta5.exe"})
+        self.assertIn("tasklist", run.call_args[0][0])
+        with mock.patch.object(app.sys, "platform", "win32"), \
+                mock.patch.object(app, "_win_processes", return_value={"valorant.exe"}), \
+                mock.patch.object(app.subprocess, "run") as run:
+            self.assertEqual(app.running_processes(), {"valorant.exe"})
+        run.assert_not_called()                                              # the light way needs no tasklist
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 

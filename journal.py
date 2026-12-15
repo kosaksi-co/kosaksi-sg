@@ -82,6 +82,18 @@ class Journal:
             self.data["open"] = None
             self._save()
 
+    def gap(self, asleep_at, woke_at):
+        """The computer slept from asleep_at to woke_at: end the session when it fell asleep,
+        and if the game is still open after waking, carry on in a new session from now."""
+        with self.lock:
+            o = self.data.get("open")
+            if not o:
+                return
+            self._close(o, max(float(o["start"]), asleep_at))
+            self.data["open"] = dict(o, start=woke_at, saved=woke_at)
+            self._last_checkpoint = woke_at
+            self._save()
+
     def checkpoint(self, now=None):
         now = time.time() if now is None else now
         with self.lock:
