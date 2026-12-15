@@ -507,6 +507,11 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
 .st-when .wb span{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--accent),var(--accent2))}
 .st-when .fav{border-color:var(--accent)}
 @media (max-width:860px){.st-tiles,.st-when{grid-template-columns:1fr 1fr}}
+
+.dna-share{display:flex;gap:8px;margin-top:14px}
+.sharebox{display:grid;grid-template-columns:auto 1fr;gap:24px;align-items:start}
+.sharebox img{display:block;border-radius:14px;box-shadow:0 30px 60px -20px #000;max-height:68vh;max-width:min(380px,40vw)}
+.sharebox .opts{display:grid;gap:10px;align-content:start}
 </style>
 </head>
 <body>
@@ -652,7 +657,8 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
           <div><div class="dna-top"><div><div class="dna-k">YOU ARE</div><div class="dna-name" id="dnaName"></div><div class="dna-game" id="dnaGame"></div></div>
             <div class="dna-match"><b id="dnaMatch"></b><small>MATCH</small></div></div>
             <div class="dna-traits" id="dnaTraits"></div>
-            <div class="dna-legend">Bar: you<i></i><span id="dnaThem"></span></div></div></div></div>
+            <div class="dna-legend">Bar: you<i></i><span id="dnaThem"></span></div>
+            <div class="dna-share"><button class="btn sm primary" id="dnaShare">Share my DNA</button></div></div></div></div>
         <div class="box"><label class="f" style="margin:0 0 10px" id="dnaWhyT"></label><div class="dna-why" id="dnaWhy"></div></div>
         <div class="box"><label class="f" style="margin:0" id="dnaArcT">Your arc</label><p class="hint" id="dnaBegan" style="margin:4px 0 0"></p>
           <div class="dna-arc" id="dnaArc"></div><div class="dna-prog" id="dnaArcProg"></div></div>
@@ -878,6 +884,12 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
   <div class="notes" id="wnNotes"></div><div style="display:flex;justify-content:flex-end;margin-top:18px"><button class="btn primary" id="wnOk">Got it</button></div></div></div>
 <div class="toast" id="toast"></div>
 
+<div class="modal" id="shareM"><div class="sheet" style="width:min(760px,100%)">
+  <div class="sharebox"><img id="shareImg" alt="Your Character DNA card"><div class="opts">
+    <h2 style="font:700 22px 'Space Grotesk';margin:0">Share your DNA</h2><p class="hint" style="margin:0">Post it to your story, or drop it in a Discord chat.</p>
+    <div class="seg" id="shareFmt"><button data-f="story" class="on">Story (Instagram)</button><button data-f="square">Square (Discord)</button></div>
+    <button class="btn primary" id="shareSave">Save image</button><button class="btn" id="shareCopy">Copy image</button><button class="btn" id="shareClose">Close</button>
+  </div></div></div></div>
 <div class="stillbar" id="stillBar"><div><b id="stillQ">Still playing?</b><small id="stillT"></small></div><button class="btn sm primary" id="stillYes">Still playing</button><button class="btn sm" id="stillNo">Stop</button></div>
 <script>
 // Character DNA emblems: neon line art, one per character, telling a piece of their story with objects
@@ -885,14 +897,14 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
 (function () {
   let n = 0;
   // c = main neon colour, c2 = second colour
-  const frame = (c, c2, inner) => { const id = "ng" + (++n); return `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" style="--c:${c};--c2:${c2}">
+  const frame = (c, c2, inner) => { const id = "ng" + (++n); return (`<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" style="--c:${c};--c2:${c2}">
     <defs><filter id="${id}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.4" result="b"/>
       <feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
       <clipPath id="${id}c"><circle cx="60" cy="60" r="54"/></clipPath></defs>
     <circle cx="60" cy="60" r="57" fill="#050407"/>
     <g fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#${id})">
       <circle class="n-ring" cx="60" cy="60" r="55" stroke="var(--c)" stroke-width="1.6"/>
-      <g class="n-flicker" clip-path="url(#${id}c)">${inner}</g></g></svg>`; };
+      <g class="n-flicker" clip-path="url(#${id}c)">${inner}</g></g></svg>`).replace(/var\(--c2\)/g, c2).replace(/var\(--c\)/g, c); };
   const C = (k) => `stroke="var(--${k})"`;
   const E = {
     arthur: frame("#ff9f43", "#ff4fa3", `
@@ -902,7 +914,7 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
       <path class="n-draw" d="M26 96 Q60 108 94 96 Q84 98 78 92 L74 74 Q60 66 46 74 L42 92 Q36 98 26 96Z" fill="#050407" ${C("c2")} stroke-width="2.2"/>
       <path d="M47 77 Q60 72 73 77" ${C("c")} stroke-width="1.6"/>`),
     kratos: frame("#5ee7ff", "#ff4d5e", `
-      <circle class="k-trail" cx="77" cy="46" r="26" ${C("c")} stroke-width="1.4" stroke-dasharray="20 150" opacity=".7"/>
+      <circle class="k-trail" opacity="0" cx="77" cy="46" r="26" ${C("c")} stroke-width="1.4" stroke-dasharray="20 150" opacity=".7"/>
       <g class="k-frost">${[[22,32],[96,28],[92,94],[28,92],[58,18]].map(([x,y],i)=>`<path d="M${x} ${y-4}V${y+4}M${x-4} ${y}H${x+4}" ${C("c")} stroke-width="1.3" style="animation-delay:${i*-.5}s"/>`).join("")}</g>
       <g class="k-axe"><path d="M60 38 V92" ${C("c2")} stroke-width="2.4"/>
         <path d="M60 40 Q80 34 86 46 Q80 58 60 56" ${C("c")} stroke-width="2.4"/><path d="M60 43 Q48 40 45 48 Q50 54 60 52" ${C("c")} stroke-width="1.8"/></g>`),
@@ -915,8 +927,8 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
       <g class="l-needle"><path d="M80 62 L83.5 74 L80 86 L76.5 74Z" ${C("c2")} stroke-width="1.6"/><path d="M80 62 L83.5 74 H76.5Z" stroke="#ff4fa3" stroke-width="1.6"/></g>`),
     geralt: frame("#dfe7ff", "#b388ff", `
       <g class="g-moon"><circle class="g-ph g-p1" cx="84" cy="34" r="13" ${C("c2")} stroke-width="1.8"/>
-        <path class="g-ph g-p2" d="M84 21 A13 13 0 0 1 84 47 A6 13 0 0 0 84 21Z" ${C("c2")} stroke-width="1.8"/>
-        <path class="g-ph g-p3" d="M84 21 A13 13 0 0 1 84 47 A9 13 0 0 1 84 21Z" ${C("c2")} stroke-width="1.8"/></g>
+        <path class="g-ph g-p2" opacity="0" d="M84 21 A13 13 0 0 1 84 47 A6 13 0 0 0 84 21Z" ${C("c2")} stroke-width="1.8"/>
+        <path class="g-ph g-p3" opacity="0" d="M84 21 A13 13 0 0 1 84 47 A9 13 0 0 1 84 21Z" ${C("c2")} stroke-width="1.8"/></g>
       ${[[24,26],[34,46],[100,62]].map(([x,y],i)=>`<path class="s-star" d="M${x} ${y-2}V${y+2}M${x-2} ${y}H${x+2}" ${C("c2")} stroke-width="1.1" style="animation-delay:${i*-.9}s"/>`).join("")}
       <path d="M45 30 L49 26 L53 30 V84 L49 90 L45 84Z" ${C("c")} stroke-width="1.8"/>
       <path d="M33 86 H65" ${C("c2")} stroke-width="2.4"/><path d="M49 90 V106" ${C("c2")} stroke-width="2.6"/><circle cx="49" cy="108" r="2" ${C("c2")} stroke-width="1.6"/>
@@ -932,7 +944,7 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
       <path d="M26 118 V54 L34 44 L42 54 V118 M26 70 H42 M26 86 H42" ${C("c2")} stroke-width="1.8"/>
       <path d="M80 118 V72 H100 V118 M80 86 H100" ${C("c2")} stroke-width="1.4" opacity=".7"/>
       <path d="M70 118 Q85 102 106 118" ${C("c2")} stroke-width="1.4" opacity=".6"/>
-      <g class="e-feather"><path d="M0 -20 C9 -12 9 6 1 18 L-1 18 C-8 6 -8 -12 0 -20Z" ${C("c")} stroke-width="1.8"/>
+      <g class="e-feather" transform="translate(64 46) rotate(-15)"><path d="M0 -20 C9 -12 9 6 1 18 L-1 18 C-8 6 -8 -12 0 -20Z" ${C("c")} stroke-width="1.8"/>
         <path d="M0 -18 V24" ${C("c")} stroke-width="1.2"/><path d="M0 -8 L5 -12 M0 0 L6 -4 M0 8 L5 4 M0 -8 L-5 -12 M0 0 L-6 -4 M0 8 L-5 4" ${C("c")} stroke-width=".9" opacity=".7"/></g>`),
     shepard: frame("#4dabff", "#ff4fa3", `
       ${[[18,22],[100,30],[96,96],[22,92],[64,14],[40,104]].map(([x,y],i)=>`<path class="s-star" d="M${x} ${y-2}V${y+2}M${x-2} ${y}H${x+2}" ${C("c")} stroke-width="1.2" style="animation-delay:${i*-.7}s"/>`).join("")}
@@ -946,7 +958,7 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
         ${[42,54,66,78].map(x=>`<path d="M${x} 40 V92" ${C("c2")} stroke-width=".7" opacity=".35"/>`).join("")}
         ${[52,64,76].map(y=>`<path d="M30 ${y} H90" ${C("c2")} stroke-width=".7" opacity=".35"/>`).join("")}</g>
       <path class="x-arc" d="M18 106 Q40 40 80 50" ${C("c")} stroke-width="1.6" stroke-dasharray="4 6"/>
-      <g class="x-ball"><circle r="7" ${C("c")} stroke-width="2"/><path d="M0 -3 L3 0 L1 4 L-2 4 L-3 0Z" ${C("c")} stroke-width="1.1"/></g>`),
+      <g class="x-ball" transform="translate(52 66)"><circle r="7" ${C("c")} stroke-width="2"/><path d="M0 -3 L3 0 L1 4 L-2 4 L-3 0Z" ${C("c")} stroke-width="1.1"/></g>`),
     price: frame("#ff4d5e", "#9dff7a", `
       <g class="p-scope"><circle cx="60" cy="60" r="34" ${C("c")} stroke-width="1.8"/><circle cx="60" cy="60" r="24" ${C("c")} stroke-width=".8" opacity=".5"/>
         <g class="p-ticks">${Array.from({length:12},(_,i)=>`<path d="M60 22 V27" ${C("c")} stroke-width="1.6" transform="rotate(${i*30} 60 60)"/>`).join("")}</g>
@@ -983,7 +995,7 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
       <path class="pk-bolt" d="M68 16 L42 62 H58 L48 104 L80 52 H63 L76 16Z" ${C("c")} stroke-width="2.4"/>
       ${[[24,40],[96,44],[28,84],[92,82]].map(([x,y],i)=>`<path class="pk-spark" d="M${x-4} ${y} L${x} ${y-4} L${x+1} ${y} L${x+5} ${y-4}" ${C("c2")} stroke-width="1.4" style="animation-delay:${i*-.35}s"/>`).join("")}`),
     chief: frame("#7dff6a", "#ffb347", `
-      <circle class="mc-flash" cx="60" cy="60" r="44" stroke="#ff4d5e" stroke-width="2.6"/>
+      <circle class="mc-flash" opacity="0" cx="60" cy="60" r="44" stroke="#ff4d5e" stroke-width="2.6"/>
       <circle class="mc-shield" cx="60" cy="60" r="44" ${C("c")} stroke-width="3" stroke-dasharray="277" transform="rotate(-90 60 60)"/>
       <path d="M60 30 L86 45 V75 L60 90 L34 75 V45Z" ${C("c")} stroke-width="1.8"/>
       <path class="mc-core" d="M60 44 L74 52 V68 L60 76 L46 68 V52Z" ${C("c2")} stroke-width="1.6"/>
@@ -1029,7 +1041,7 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
     ryu: frame("#f5f5f5", "#5ee7ff", `
       <path d="M10 98 H110" ${C("c")} stroke-width="1.4" opacity=".7"/>
       <path d="M18 98 V64 M18 64 H34 M18 76 H30" ${C("c")} stroke-width="1.2" opacity=".4"/>
-      <g class="ry-ball"><circle cx="34" cy="60" r="12" ${C("c2")} stroke-width="2.4"/><circle cx="34" cy="60" r="6" ${C("c2")} stroke-width="1.4"/>
+      <g class="ry-ball" transform="translate(10 0)"><circle cx="34" cy="60" r="12" ${C("c2")} stroke-width="2.4"/><circle cx="34" cy="60" r="6" ${C("c2")} stroke-width="1.4"/>
         <path d="M22 60 Q12 54 6 58 M23 54 Q16 46 8 48 M23 66 Q16 72 8 70" ${C("c2")} stroke-width="1.4" opacity=".75"/></g>`),
     trevor: frame("#ff7a1a", "#ff3b4e", `
       <circle cx="84" cy="34" r="8" ${C("c")} stroke-width="1.6"/>
@@ -1060,7 +1072,7 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
       <circle cx="34" cy="34" r="11" ${C("c")} stroke-width="1.4" opacity=".8"/>
       <path d="M24 98 Q60 60 96 24" ${C("c")} stroke-width="2.2"/><path d="M24 98 Q60 62 96 24" stroke="#ffffff" stroke-width=".7" opacity=".6"/>
       <path d="M22 92 L30 100 M18 104 L28 94" ${C("c2")} stroke-width="2.6"/>
-      ${[0,1,2,3].map(i=>`<path class="jn-leaf" d="M0 0 C4 -4 9 -3 10 0 C9 3 4 4 0 0Z" ${C("c2")} stroke-width="1.3" style="animation-delay:${i*-1.4}s"/>`).join("")}`),
+      ${[[92,40],[70,58],[48,46],[30,70]].map(([x,y],i)=>`<path class="jn-leaf" transform="translate(${x} ${y}) rotate(${i*70})" d="M0 0 C4 -4 9 -3 10 0 C9 3 4 4 0 0Z" ${C("c2")} stroke-width="1.3" style="animation-delay:${i*-1.4}s"/>`).join("")}`),
     drake: frame("#ffb347", "#4dffd2", `
       <path d="M18 30 L42 24 L66 32 L100 24 V92 L66 100 L42 92 L18 98Z M42 24 V92 M66 32 V100" ${C("c2")} stroke-width="1.4" opacity=".7"/>
       <path class="dk-path" d="M26 86 Q36 70 50 76 T70 58 T84 44" ${C("c")} stroke-width="1.8" stroke-dasharray="3 4"/>
@@ -1954,6 +1966,82 @@ const DNA_ICONS = {genre:'<rect x="3" y="6" width="18" height="12" rx="3"/><path
 const dnaIcon = k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${DNA_ICONS[k]||DNA_ICONS.genre}</svg>`;
 $("#stillYes").onclick=async()=>{ try{ await api("/api/still_playing",{}); $("#stillBar").classList.remove("on"); toast("Got it, keep playing."); refresh(); }catch(e){ toast(e.message,true) } };
 $("#stillNo").onclick=async()=>{ try{ await api("/api/stop",{}); $("#stillBar").classList.remove("on"); refresh(); }catch(e){ toast(e.message,true) } };
+// ---------------- shareable Character DNA card ----------------
+let DNA = null, shareFmt = "story", shareBlob = null;
+function svgImage(svg){
+  return new Promise((ok, bad)=>{ const im = new Image();
+    im.onload = ()=>ok(im); im.onerror = bad;
+    im.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg); });
+}
+function rr(ctx,x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+function fitText(ctx, text, font, size, maxW){ let s=size; do{ ctx.font = font.replace("{s}", s); s-=2; } while(ctx.measureText(text).width > maxW && s > 20); }
+async function drawCard(d, fmt){
+  try{ await document.fonts.ready; }catch(e){}
+  const W = 1080, H = fmt==="story" ? 1920 : 1080, cv = document.createElement("canvas"); cv.width=W; cv.height=H;
+  const x = cv.getContext("2d"), A = "#ff4fa3", B = "#ffb347";
+  x.fillStyle = "#07070b"; x.fillRect(0,0,W,H);
+  let g = x.createRadialGradient(0,0,0,0,0,W); g.addColorStop(0,"rgba(255,79,163,.35)"); g.addColorStop(1,"rgba(255,79,163,0)"); x.fillStyle=g; x.fillRect(0,0,W,H);
+  g = x.createRadialGradient(W,H,0,W,H,W); g.addColorStop(0,"rgba(255,179,71,.25)"); g.addColorStop(1,"rgba(255,179,71,0)"); x.fillStyle=g; x.fillRect(0,0,W,H);
+  const c = d.character, story = fmt==="story";
+  const em = await svgImage(emblem(c.id));
+  const grad = (x0,x1)=>{ const q=x.createLinearGradient(x0,0,x1,0); q.addColorStop(0,A); q.addColorStop(1,B); return q; };
+  x.textBaseline = "alphabetic";
+  // header
+  x.fillStyle = "#ecebf3"; x.font = "700 40px 'Space Grotesk', Inter, sans-serif"; x.fillText("kosaksi", 72, 110);
+  const kw = x.measureText("kosaksi").width; x.fillStyle = A; x.fillText(".co", 72+kw, 110);
+  x.fillStyle = "#8d8ca3"; x.font = "800 24px Inter, sans-serif"; x.textAlign = "right"; x.fillText("CHARACTER DNA", W-72, 108); x.textAlign = "left";
+  // emblem
+  const es = story ? 640 : 430, ex = story ? (W-es)/2 : 72, ey = story ? 200 : 210;
+  x.drawImage(em, ex, ey, es, es);
+  // text block
+  const tx = story ? 90 : 560, tw = story ? W-180 : W-560-72;
+  let y = story ? 990 : 300;
+  x.fillStyle = "#8d8ca3"; x.font = "800 26px Inter, sans-serif"; x.fillText("I'M", tx, y);
+  y += story ? 100 : 78;
+  fitText(x, c.name, "800 {s}px 'Space Grotesk', Inter, sans-serif", story ? 104 : 72, tw);
+  x.fillStyle = grad(tx, tx+tw); x.fillText(c.name, tx, y);
+  y += story ? 58 : 48; x.fillStyle = "#b9b8c9"; x.font = `500 ${story?36:28}px Inter, sans-serif`; x.fillText(c.game, tx, y);
+  // match pill
+  y += story ? 60 : 44; const pill = `${d.match}% MATCH`; x.font = `800 ${story?30:24}px Inter, sans-serif`;
+  const pw = x.measureText(pill).width + 48, ph = story ? 62 : 50;
+  rr(x, tx, y, pw, ph, ph/2); x.fillStyle = grad(tx, tx+pw); x.fill();
+  x.fillStyle = "#120a10"; x.fillText(pill, tx+24, y + ph/2 + (story?11:9));
+  // traits
+  y += ph + (story ? 70 : 52);
+  for(const t of d.traits){
+    x.fillStyle = "#ecebf3"; x.font = `600 ${story?30:24}px Inter, sans-serif`; x.fillText(t.label, tx, y);
+    x.textAlign = "right"; x.fillStyle = "#8d8ca3"; x.fillText(String(t.you), tx+tw, y); x.textAlign = "left";
+    const by = y + (story?18:14), bh = story ? 14 : 11;
+    rr(x, tx, by, tw, bh, bh/2); x.fillStyle = "rgba(255,255,255,.08)"; x.fill();
+    rr(x, tx, by, Math.max(bh, tw*t.you/100), bh, bh/2); x.fillStyle = grad(tx, tx+tw); x.fill();
+    y += story ? 86 : 66;
+  }
+  // arc + stats
+  const arc = d.arc.chapters[d.arc.stage-1];
+  x.fillStyle = "#8d8ca3"; x.font = `800 ${story?22:18}px Inter, sans-serif`; x.fillText(`MY ARC · CHAPTER ${d.arc.stage} OF 4`, tx, y + (story?10:0));
+  x.fillStyle = "#ecebf3"; x.font = `700 ${story?44:32}px 'Space Grotesk', Inter, sans-serif`; x.fillText(arc.title, tx, y + (story?66:42));
+  x.fillStyle = "#b9b8c9"; x.font = `500 ${story?28:22}px Inter, sans-serif`;
+  x.fillText(`${d.stats.total} played · ${d.stats.sessions} sessions · ${d.stats.games} game${d.stats.games===1?"":"s"}`, tx, y + (story?116:80));
+  // footer
+  x.fillStyle = "#8d8ca3"; x.font = "600 26px Inter, sans-serif";
+  const me = S && (S.user || S.account), who = me && me.username ? "@" + me.username : "";
+  x.fillText("Which character are you? Find out on kosaksi.co", 72, H-72);
+  if(who){ x.textAlign = "right"; x.fillStyle = "#ecebf3"; x.fillText(who, W-72, H-72); x.textAlign = "left"; }
+  return new Promise(ok=>cv.toBlob(ok, "image/png"));
+}
+async function openShare(){
+  if(!DNA || !DNA.ready) return;
+  shareBlob = await drawCard(DNA, shareFmt);
+  $("#shareImg").src = URL.createObjectURL(shareBlob);
+  $("#shareM").classList.add("on");
+}
+$("#dnaShare").onclick = openShare;
+$("#shareClose").onclick = ()=>$("#shareM").classList.remove("on");
+$$("#shareFmt button").forEach(b=>b.onclick = ()=>{ shareFmt = b.dataset.f; $$("#shareFmt button").forEach(o=>o.classList.toggle("on", o===b)); openShare(); });
+$("#shareSave").onclick = ()=>{ if(!shareBlob) return; const a = document.createElement("a");
+  a.href = URL.createObjectURL(shareBlob); a.download = `my-character-dna-${shareFmt}.png`; document.body.appendChild(a); a.click(); a.remove(); toast("Saved to your Downloads folder."); };
+$("#shareCopy").onclick = async()=>{ try{ await navigator.clipboard.write([new ClipboardItem({"image/png": shareBlob})]); toast("Copied. Paste it into Discord or anywhere else."); }
+  catch(e){ toast("Couldn't copy here. Use Save image instead.", true); } };
 // ---------------- Playtime stats ----------------
 function hm(secs){ const m=Math.round(secs/60); if(m<60) return m+"m"; const h=Math.floor(m/60), r=m%60; return r? `${h}h ${r}m` : `${h}h`; }
 async function loadStats(){
@@ -1985,6 +2073,7 @@ async function loadStats(){
 async function loadDNA(){
   let d; try{ d = await (await fetch("/api/dna")).json(); }catch(e){ return; }
   if(d.error) return;
+  DNA = d;
   $("#dnaWait").style.display = d.ready ? "none" : "";
   $("#dnaMain").style.display = d.ready ? "" : "none";
   if(!d.ready){
