@@ -434,16 +434,18 @@ with sync_playwright() as pw:
         pg.wait_for_selector("#soonBox .soon", timeout=12000)
         soon = pg.inner_text("#soonList")
         check("Coming soon lists the four planned features",
-              pg.locator("#soonList .soon").count() == 4 and all(t in soon for t in ("Playtime stats", "Animated posters", "Poster rotation", "Shareable card")))
+              pg.locator("#soonList .soon").count() == 5 and all(t in soon for t in ("Character DNA", "Playtime stats", "Animated posters", "Poster rotation", "Shareable card")))
         if shots:
             pg.screenshot(path=os.path.join(shots, "12-updates.png"))
             pg.wait_for_timeout(1200)
             pg.locator("#soonBox").screenshot(path=os.path.join(shots, "12b-coming-soon.png"))
         check("each planned feature has its own moving preview",
-              all(pg.locator("#soonList " + c).count() == 1 for c in (".pv-stats", ".pv-anim", ".pv-rot", ".pv-share")))
+              all(pg.locator("#soonList " + c).count() == 1 for c in (".pv-dna", ".pv-stats", ".pv-anim", ".pv-rot", ".pv-share")))
+        check("no emojis anywhere in Coming soon", not __import__("re").search("[\U0001F000-\U0001FAFF\u2600-\u27BF]", pg.inner_text("#soonBox") + pg.inner_text("#soonStrip")))
         pg.click("[data-page=library]")
-        check("My Games tells you features are coming", pg.is_visible("#soonStrip") and "4 new features" in pg.inner_text("#soonStrip"))
+        check("My Games tells you features are coming", pg.is_visible("#soonStrip") and "coming soon" in pg.inner_text("#soonStrip").lower() and "and 4 more" in pg.inner_text("#soonStrip"))
         if shots:
+            pg.wait_for_timeout(600)
             pg.locator("#soonStrip").screenshot(path=os.path.join(shots, "12c-coming-soon-strip.png"))
         pg.click("#soonStripGo")
         check("the teaser opens the Coming soon list", pg.is_visible("#p-updates") and pg.is_visible("#soonBox"))

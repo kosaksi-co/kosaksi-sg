@@ -114,7 +114,7 @@ label.f input:focus,label.f select:focus{border-color:color-mix(in srgb,var(--ac
 .soon .pv{height:150px;position:relative;overflow:hidden;background:linear-gradient(160deg,#15121d,#0b0a10);border-bottom:1px solid var(--line);display:grid;place-items:center}
 .soon .bd{padding:14px 15px 15px}.soon .bd b{display:flex;align-items:center;gap:8px;font-size:15px;margin-bottom:5px}.soon .bd p{margin:0;color:var(--muted);font-size:12.5px;line-height:1.5}
 .soon .sb{position:absolute;top:10px;right:10px;z-index:3;font:800 9.5px Inter,sans-serif;letter-spacing:.08em;padding:4px 8px;border-radius:99px;color:#120a10;background:linear-gradient(135deg,var(--accent),var(--accent2))}
-.soon .si{font-size:44px}
+.soon .si{width:56px;height:56px;color:var(--accent)}.soon .si svg{width:100%;height:100%}
 /* playtime stats */
 .pv-stats{width:82%;display:flex;flex-direction:column;gap:8px}
 .pv-stats .bars{display:flex;align-items:flex-end;gap:7px;height:70px}
@@ -129,21 +129,49 @@ label.f input:focus,label.f select:focus{border-color:color-mix(in srgb,var(--ac
 .pv-rot{width:160px;height:120px;position:relative}
 .pv-rot .pst{position:absolute;left:50%;top:50%;width:70px;height:105px;margin:-52px 0 0 -35px;border-radius:8px;background-size:cover;background-position:center;box-shadow:0 12px 26px -8px #000;animation:soonCycle 6s ease-in-out infinite}
 .pv-rot .pst:nth-child(2){animation-delay:-2s}.pv-rot .pst:nth-child(3){animation-delay:-4s}
-.pv-rot .ar{position:absolute;right:2px;bottom:4px;font-size:16px;animation:soonSpin 3s linear infinite}
+.pv-rot .ar{position:absolute;right:0;bottom:2px;width:18px;height:18px;color:var(--accent2);animation:soonSpin 3s linear infinite}
 /* shareable card */
 .pv-share .story{width:84px;height:130px;border-radius:12px;padding:9px 8px;display:flex;flex-direction:column;gap:4px;color:#fff;background:linear-gradient(160deg,var(--accent),#6b2bd9 70%,#1b0f2e);box-shadow:0 16px 30px -10px #000;animation:soonFloat 3.6s ease-in-out infinite;transform:rotate(-4deg)}
 .pv-share .story small{font:800 7px Inter,sans-serif;letter-spacing:.14em;opacity:.8}.pv-share .story b{font:900 20px Inter,sans-serif;line-height:1}
 .pv-share .story .mini{margin-top:auto;display:flex;gap:4px;align-items:center;font:700 7.5px Inter,sans-serif}.pv-share .story .mini i{width:16px;height:22px;border-radius:3px;background-size:cover}
-.pv-share .send{position:absolute;left:calc(50% + 40px);top:calc(50% - 50px);font-size:18px;animation:soonFloat 2.4s ease-in-out infinite reverse}
+.pv-share .send{position:absolute;left:calc(50% + 40px);top:calc(50% - 50px);width:22px;height:22px;color:var(--accent2);animation:soonFloat 2.4s ease-in-out infinite reverse}
 @keyframes soonGrow{from{transform:scaleY(.35)}to{transform:scaleY(1)}}
 @keyframes soonShine{0%,30%{transform:translateX(-120%)}70%,100%{transform:translateX(120%)}}
 @keyframes soonFloat{0%,100%{translate:0 0}50%{translate:0 -6px}}
 @keyframes soonSpin{to{transform:rotate(360deg)}}
 @keyframes soonCycle{0%,28%{transform:translateX(0) scale(1) rotate(0);z-index:3;opacity:1}33%,61%{transform:translateX(44px) scale(.82) rotate(8deg);z-index:2;opacity:.75}66%,94%{transform:translateX(-44px) scale(.82) rotate(-8deg);z-index:1;opacity:.75}100%{transform:translateX(0) scale(1) rotate(0);z-index:3;opacity:1}}
 @media (prefers-reduced-motion:reduce){.soon *,.soon *:after,.soonhero:after{animation:none!important}}
-.soonstrip{display:flex;align-items:center;gap:12px;margin:0 0 16px;padding:11px 14px;border-radius:14px;border:1px solid var(--line);background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 14%,transparent),transparent 70%),var(--panel);font-size:13px}
-.soonstrip .sicons{display:flex}.soonstrip .sicons span{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-size:14px;background:var(--panel2);border:1px solid var(--line);margin-left:-6px}.soonstrip .sicons span:first-child{margin-left:0}
-.soonstrip .t{flex:1}.soonstrip .x{background:none;border:0;color:var(--muted);cursor:pointer;font-size:16px;padding:2px 6px}
+.soonstrip{position:relative;overflow:hidden;display:flex;align-items:center;gap:14px;margin:0 0 16px;padding:10px 12px 10px 14px;border-radius:14px;border:1px solid color-mix(in srgb,var(--accent) 22%,var(--line));background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 16%,transparent),transparent 65%),var(--panel);font-size:13px}
+.soonstrip:before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 40%,rgba(255,255,255,.06) 50%,transparent 60%);transform:translateX(-100%);animation:soonSweep 5s ease-in-out infinite;pointer-events:none}
+.soonstrip .sicons{display:flex}.soonstrip .sicons span{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;margin-left:-7px;color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2));border:2px solid #15131c;box-shadow:0 4px 12px -4px var(--accent)}
+.soonstrip .sicons span:first-child{margin-left:0}.soonstrip .sicons svg{width:14px;height:14px}
+.soonstrip .t{flex:1;display:flex;flex-direction:column;gap:1px;min-width:0}
+.soonstrip .lbl{display:flex;align-items:center;gap:7px;font:800 9.5px Inter,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+.soonstrip .lbl i{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 0 var(--accent);animation:soonPulse 1.8s ease-out infinite}
+.soonstrip .tick{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:opacity .35s,transform .35s}
+.soonstrip .tick.out{opacity:0;transform:translateY(6px)}
+.soonstrip .tick em{font-style:normal;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.soonstrip .tick small{color:var(--muted);font-weight:500;font-size:12.5px}
+.soonstrip .x{background:none;border:0;color:var(--muted);cursor:pointer;padding:4px;display:grid;place-items:center;border-radius:8px}.soonstrip .x:hover{color:var(--text);background:rgba(255,255,255,.06)}
+.soon .ic{width:26px;height:26px;flex:none;border-radius:8px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2))}.soon .ic svg{width:15px;height:15px}
+.soon .sb.res{background:transparent;color:var(--accent2);border:1px solid color-mix(in srgb,var(--accent2) 60%,transparent)}
+.soon.wide{grid-column:1/-1}.soon.wide .pv{height:190px}
+.pv svg.g{width:12px;height:12px;vertical-align:-2px;margin-right:4px}
+/* character dna */
+.pv-dna{display:flex;align-items:center;gap:26px;width:90%}
+.pv-dna .helix{display:flex;gap:9px;height:120px;align-items:center}
+.pv-dna .helix i{position:relative;width:2px;height:100px;background:linear-gradient(180deg,transparent,rgba(255,255,255,.18),transparent);animation:soonHelix 2.8s ease-in-out infinite}
+.pv-dna .helix i:before,.pv-dna .helix i:after{content:"";position:absolute;left:-4px;width:10px;height:10px;border-radius:50%}
+.pv-dna .helix i:before{top:0;background:var(--accent);box-shadow:0 0 12px var(--accent)}.pv-dna .helix i:after{bottom:0;background:var(--accent2);box-shadow:0 0 12px var(--accent2)}
+.pv-dna .who{flex:1;min-width:0;border:1px solid var(--line);border-radius:14px;padding:13px 14px;background:rgba(0,0,0,.3)}
+.pv-dna .who small{font:800 9px Inter,sans-serif;letter-spacing:.16em;color:var(--muted)}
+.pv-dna .who b{display:block;font-size:17px;margin:3px 0 9px;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent;transition:opacity .4s}
+.pv-dna .tr{display:grid;grid-template-columns:62px 1fr;align-items:center;gap:8px;font:600 10px Inter,sans-serif;color:var(--muted);margin-top:5px}
+.pv-dna .tr span{height:5px;border-radius:9px;background:rgba(255,255,255,.08);overflow:hidden}.pv-dna .tr span i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .9s cubic-bezier(.3,.8,.3,1)}
+@keyframes soonHelix{0%,100%{transform:scaleY(1)}50%{transform:scaleY(-1)}}
+@keyframes soonPulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 70%,transparent)}100%{box-shadow:0 0 0 8px transparent}}
+@keyframes soonSweep{0%,40%{transform:translateX(-100%)}80%,100%{transform:translateX(100%)}}
+@media (prefers-reduced-motion:reduce){.soonstrip:before,.soonstrip .lbl i{animation:none!important}}
 .ubadge{font:700 10px Inter,sans-serif;letter-spacing:.04em;padding:3px 8px;border-radius:99px;background:rgba(59,165,93,.18);color:#5fd48a;margin-left:8px;vertical-align:middle}
 .ubanner{display:none;align-items:center;gap:12px;margin:-4px 0 18px;padding:12px 16px;border-radius:14px;background:linear-gradient(135deg,rgba(255,79,163,.16),rgba(255,179,71,.12));border:1px solid rgba(255,79,163,.35);font-size:13.5px}.ubanner.on{display:flex}.ubanner b{color:#fff}.ubanner .btn{margin-left:auto}
 .switch{position:relative;width:46px;height:26px;border-radius:99px;background:rgba(255,255,255,.12);cursor:pointer;flex:none;transition:.2s;border:0}
@@ -402,7 +430,7 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
     <section class="page on" id="p-library">
       <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap">
         <div><div class="ubanner" id="uBanner"><span>✨ <b>kosaksi.co <span id="uBanVer"></span></b> is available.</span><button class="btn sm primary" id="uBanGo">See what's new</button></div>
-        <div class="soonstrip" id="soonStrip" style="display:none"><div class="sicons" id="soonDots"></div><div class="t"><b id="soonStripN"></b> coming to kosaksi.co</div><button class="btn sm" id="soonStripGo">See what's next</button><button class="x" id="soonStripX" title="Hide">×</button></div>
+        <div class="soonstrip" id="soonStrip" style="display:none"><div class="sicons" id="soonDots"></div><div class="t"><div class="lbl"><i></i>Coming soon to kosaksi.co</div><div class="tick" id="soonTick"></div></div><button class="btn sm" id="soonStripGo">See what's next</button><button class="x" id="soonStripX" title="Hide" aria-label="Hide"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       <h1>My <span>games</span></h1>
         <p class="sub" style="margin-bottom:0" id="libSub">Link a game's .exe once. Every time you open it, it shows on your Discord profile with its poster and timer.</p></div>
         <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="addCustom" style="padding:14px 18px;font-size:15px">✎ Add custom game</button>
@@ -1412,39 +1440,71 @@ $("#uAction").onclick=async()=>{
 $("#uBanGo").onclick=()=>go("updates");
 $("#wnOk").onclick=async()=>{ $("#wn").classList.remove("on"); try{ await api("/api/updates/seen",{}); }catch(e){} U.whats_new=null; };
 const SOON_POSTERS = ["neon-city","synthwave","dark-fantasy","tactical","nebula","full-throttle"];
+const SOON_SVG = p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const SOON_ICONS = {
+  stats:    '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  animated: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M10 9l5 3-5 3z"/>',
+  rotation: '<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/>',
+  share:    '<path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>',
+  dna:      '<path d="M7 2c0 5 10 5 10 10S7 17 7 22M17 2c0 5-10 5-10 10s10 5 10 10"/><path d="M8.5 5h7M10 9h4M10 15h4M8.5 19h7"/>',
+  timer:    '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/>',
+  flame:    '<path d="M12 22c4 0 7-3 7-7 0-5-5-7-5-12-3 2-5 5-5 8-1-1-2-2-2-4-2 2-2 4-2 8 0 4 3 7 7 7z"/>',
+  spark:    '<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/>'
+};
+const soonIcon = k=>SOON_SVG(SOON_ICONS[k]||SOON_ICONS.spark);
+const DNA_TYPES = [["The Strategist",[86,58,44]],["The Night Owl",[62,91,55]],["The Completionist",[74,80,38]],["The Explorer",[48,52,93]]];
+let dnaTimer = null, tickTimer = null;
 function soonPreview(it, i){
   const p = n=>`background-image:url('/posters/${SOON_POSTERS[(i+n)%SOON_POSTERS.length]}.png')`;
   switch(it.art){
+    case "dna": {
+      const t = DNA_TYPES[0];
+      return `<div class="pv-dna"><div class="helix">${Array.from({length:11},(_,k)=>`<i style="animation-delay:${k*-.22}s"></i>`).join("")}</div>
+        <div class="who"><small>YOUR CHARACTER</small><b id="dnaName">${t[0]}</b>
+        ${["Focus","Stamina","Curiosity"].map((n,k)=>`<div class="tr">${n}<span><i class="dnaBar" style="width:${t[1][k]}%"></i></span></div>`).join("")}</div></div>`;
+    }
     case "stats": {
       const h=[45,70,38,92,60,100,78], d=["M","T","W","T","F","S","S"];
       return `<div class="pv-stats"><div class="bars">${h.map((v,k)=>`<i style="height:${v}%;animation-delay:${k*-.3}s"></i>`).join("")}</div>
-        <div class="days">${d.map(x=>`<span>${x}</span>`).join("")}</div><div class="chips"><span>⏱ 18h this week</span><span>🔥 5-day streak</span></div></div>`;
+        <div class="days">${d.map(x=>`<span>${x}</span>`).join("")}</div><div class="chips"><span>${soonIcon("timer").replace("<svg",'<svg class="g"')}18h this week</span><span>${soonIcon("flame").replace("<svg",'<svg class="g"')}5-day streak</span></div></div>`;
     }
     case "animated": return `<div class="pv-anim"><div class="pst" style="${p(0)}"></div><span class="gif">GIF</span></div>`;
-    case "rotation": return `<div class="pv-rot"><div class="pst" style="${p(1)}"></div><div class="pst" style="${p(2)}"></div><div class="pst" style="${p(3)}"></div><span class="ar">↻</span></div>`;
-    case "share": return `<div class="pv-share"><div class="story"><small>MY WEEK</small><b>18h</b><small>PLAYED</small><div class="mini"><i style="${p(4)}"></i>Top game</div></div><span class="send">📤</span></div>`;
-    default: return `<div class="si">${esc(it.icon||"✨")}</div>`;
+    case "rotation": return `<div class="pv-rot"><div class="pst" style="${p(1)}"></div><div class="pst" style="${p(2)}"></div><div class="pst" style="${p(3)}"></div><span class="ar">${soonIcon("rotation")}</span></div>`;
+    case "share": return `<div class="pv-share"><div class="story"><small>MY WEEK</small><b>18h</b><small>PLAYED</small><div class="mini"><i style="${p(4)}"></i>Top game</div></div><span class="send">${soonIcon("share")}</span></div>`;
+    default: return `<div class="si">${soonIcon(it.art)}</div>`;
   }
 }
 function soonHidden(){ try{ return localStorage.getItem("kosaksiSoonHidden")||""; }catch(e){ return ""; } }
+const calm = ()=>window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 async function loadRoadmap(){
   try{
     const r = await (await fetch("/api/roadmap")).json();
     const items = r.items||[]; if(!items.length) return;
-    const t = (r.title||"Coming soon").split(" ");
-    $("#soonTitle").innerHTML = `<span>${esc(t.join(" "))}</span>`;
+    $("#soonTitle").innerHTML = `<span>${esc(r.title||"Coming soon")}</span>`;
     $("#soonNote").textContent = r.note || "";
     $("#soonCnt").textContent = items.length + (items.length===1?" feature":" features") + " on the way";
-    $("#soonList").innerHTML = items.map((it,i)=>`<div class="soon"><span class="sb">SOON</span><div class="pv">${soonPreview(it,i)}</div>
-      <div class="bd"><b><span>${esc(it.icon||"✨")}</span>${esc(it.title)}</b><p>${esc(it.text||"")}</p></div></div>`).join("");
+    $("#soonList").innerHTML = items.map((it,i)=>`<div class="soon${it.wide?" wide":""}"><span class="sb${it.status?" res":""}">${esc((it.status||"Soon").toUpperCase())}</span><div class="pv">${soonPreview(it,i)}</div>
+      <div class="bd"><b><span class="ic">${soonIcon(it.art)}</span>${esc(it.title)}</b><p>${esc(it.text||"")}</p></div></div>`).join("");
     $("#soonBox").style.display = "";
+    clearInterval(dnaTimer);
+    if($("#dnaName") && !calm()){
+      let k = 0;
+      dnaTimer = setInterval(()=>{
+        k = (k+1) % DNA_TYPES.length; const t = DNA_TYPES[k], n = $("#dnaName"); if(!n) return;
+        n.style.opacity = 0;
+        setTimeout(()=>{ n.textContent = t[0]; n.style.opacity = 1; $$(".dnaBar").forEach((b,j)=>b.style.width = t[1][j]+"%"); }, 380);
+      }, 2800);
+    }
     const sig = items.map(x=>x.title).join("|");
     if(soonHidden()!==sig){
-      $("#soonDots").innerHTML = items.slice(0,4).map(x=>`<span>${esc(x.icon||"✨")}</span>`).join("");
-      $("#soonStripN").textContent = items.length===1 ? "1 new feature" : items.length+" new features";
+      $("#soonDots").innerHTML = items.slice(0,5).map(x=>`<span>${soonIcon(x.art)}</span>`).join("");
+      const tick = $("#soonTick"), more = items.length-1;
+      const show = j=>{ tick.innerHTML = `<em>${esc(items[j].title)}</em> <small>${more? "and "+more+" more":""}</small>`; };
+      let j = 0; show(0); clearInterval(tickTimer);
+      if(!calm() && items.length>1) tickTimer = setInterval(()=>{ tick.classList.add("out"); setTimeout(()=>{ j=(j+1)%items.length; show(j); tick.classList.remove("out"); }, 350); }, 3000);
       $("#soonStrip").style.display = "";
       $("#soonStripGo").onclick = ()=>document.querySelector("[data-page=updates]").click();
-      $("#soonStripX").onclick = ()=>{ $("#soonStrip").style.display="none"; try{ localStorage.setItem("kosaksiSoonHidden", sig); }catch(e){} };
+      $("#soonStripX").onclick = ()=>{ $("#soonStrip").style.display="none"; clearInterval(tickTimer); try{ localStorage.setItem("kosaksiSoonHidden", sig); }catch(e){} };
     }
   }catch(e){}
 }

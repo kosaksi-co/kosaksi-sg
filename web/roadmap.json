@@ -3,28 +3,36 @@
   "note": "Here's what we're building next. Each one arrives by itself as an update, nothing to download.",
   "items": [
     {
-      "icon": "📊",
+      "art": "dna",
+      "title": "Character DNA",
+      "status": "In research",
+      "wide": true,
+      "text": "Your gamer identity, decoded. kosaksi.co looks at the games you play, how many hours you put in, which ones you keep coming back to and how you play, then gives you a character: a class, traits and a story arc that grows the more you play.",
+      "icon": ""
+    },
+    {
+      "art": "stats",
       "title": "Playtime stats",
       "text": "Hours for every game, a weekly chart, your longest session and your play streaks.",
-      "art": "stats"
+      "icon": ""
     },
     {
-      "icon": "🎞️",
+      "art": "animated",
       "title": "Animated posters",
       "text": "Moving posters for your Discord profile, picked from SteamGridDB's animated art.",
-      "art": "animated"
+      "icon": ""
     },
     {
-      "icon": "🔁",
+      "art": "rotation",
       "title": "Poster rotation",
       "text": "A different poster every session, or a new one every hour, chosen from the posters you like.",
-      "art": "rotation"
+      "icon": ""
     },
     {
-      "icon": "📸",
+      "art": "share",
       "title": "Shareable card",
       "text": "Turn your week of playtime or your favourite game into a good-looking image for Instagram or Discord.",
-      "art": "share"
+      "icon": ""
     }
   ]
 }

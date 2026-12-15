@@ -3,6 +3,11 @@
 Each version's notes appear in the app's **Updates** page and in the "What's new" note after updating.
 Write them for your users: short lines, what they can do now.
 
+## 1.4.2
+- **Character DNA** joins the Coming soon list: a character, traits and a story arc built from how you play.
+- Coming soon has a fresh look, with drawn icons in place of emojis and a note on My Games that cycles through
+  what's on the way.
+
 ## 1.4.1
 - **Coming soon**: a new roadmap on the Updates page shows what's next for kosaksi.co, with a moving preview
   of each feature: playtime stats, animated posters, poster rotation and shareable cards.

@@ -1144,7 +1144,8 @@ class TestComingSoon(unittest.TestCase):
         with open(self.BUNDLED, encoding="utf-8") as f:
             r = updater.clean_roadmap(json.load(f))
         self.assertEqual([i["title"] for i in r["items"]],
-                         ["Playtime stats", "Animated posters", "Poster rotation", "Shareable card"])
+                         ["Character DNA", "Playtime stats", "Animated posters", "Poster rotation", "Shareable card"])
+        self.assertTrue(r["items"][0]["wide"] and r["items"][0]["status"] == "In research")
 
     def test_online_copy_wins_and_is_cached(self):
         calls = []
@@ -1165,7 +1166,7 @@ class TestComingSoon(unittest.TestCase):
             updater._roadmap_cache.update(at=0.0, data=None)
             r = updater.roadmap(self.BUNDLED, fetch=fetch, now=5)
             self.assertEqual(r["source"], "built-in")
-            self.assertEqual(len(r["items"]), 4)
+            self.assertEqual(len(r["items"]), 5)
 
     def test_nothing_anywhere_gives_an_empty_list(self):
         r = updater.roadmap("/nonexistent/roadmap.json", fetch=lambda url: b"{}", now=5)
@@ -1174,9 +1175,16 @@ class TestComingSoon(unittest.TestCase):
     def test_odd_fields_are_trimmed_and_dropped(self):
         r = updater.clean_roadmap({"items": [{"title": "  A  ", "text": "x" * 999, "icon": 5},
                                              {"text": "no title"}, "junk"] + [{"title": "t"}] * 20})
-        self.assertEqual(r["items"][0], {"icon": "", "title": "A", "text": "x" * 300, "art": ""})
+        self.assertEqual(r["items"][0], {"icon": "", "title": "A", "text": "x" * 400, "art": "",
+                                             "status": "", "wide": False})
         self.assertEqual(len(r["items"]), 12)
         self.assertEqual(r["title"], "Coming soon")
+
+    def test_no_emojis_in_the_list(self):
+        import re as _re
+        with open(self.BUNDLED, encoding="utf-8") as f:
+            raw = f.read()
+        self.assertIsNone(_re.search("[\U0001F000-\U0001FAFF\u2600-\u27BF]", raw))
 
     def test_api_works_without_login(self):
         TestAPI.setUpClass.__func__(TestComingSoon)
@@ -1185,7 +1193,7 @@ class TestComingSoon(unittest.TestCase):
             with mock.patch.object(updater, "ROADMAP_URL", "http://127.0.0.1:9/none"):
                 code, j = TestAPI.call(self, "/api/roadmap")
             self.assertEqual(code, 200)
-            self.assertEqual(j["items"][0]["title"], "Playtime stats")
+            self.assertEqual(j["items"][0]["title"], "Character DNA")
         finally:
             TestAPI.tearDownClass.__func__(TestComingSoon)
 
