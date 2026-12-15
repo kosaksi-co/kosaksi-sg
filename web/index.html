@@ -425,6 +425,20 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
 .pm-big{transform-origin:96px 60px}
 .ry-ball{transform-origin:34px 60px;animation:ryBall 2.8s ease-in infinite}
 @keyframes ryBall{0%{transform:translateX(0) scale(.2);opacity:0}30%{transform:translateX(0) scale(1);opacity:1}45%{transform:translateX(0) scale(1.12);opacity:1}75%{transform:translateX(58px) scale(1);opacity:1}86%,100%{transform:translateX(66px) scale(.9);opacity:0}}
+.tv-plane{transform-origin:56px 50px;animation:emOrbit 4.5s linear infinite}
+.fr-lane{animation:frLane .6s linear infinite}@keyframes frLane{to{stroke-dashoffset:20}}
+.fr-lamp{animation:frLamp 1.8s linear infinite}@keyframes frLamp{from{transform:translateX(30px)}to{transform:translateX(-110px)}}
+.fr-car{animation:frCar .5s ease-in-out infinite alternate}@keyframes frCar{from{transform:translateY(0)}to{transform:translateY(-1.2px)}}
+.kr-hp{transform-origin:30px 107px;animation:krHp 4s ease-in-out infinite}
+@keyframes krHp{0%,15%{transform:scaleX(1)}25%{transform:scaleX(.62)}35%{transform:scaleX(.62)}45%{transform:scaleX(.3)}60%{transform:scaleX(.3)}95%,100%{transform:scaleX(1)}}
+.kl-chute{animation:klDrop 5s ease-in-out infinite}
+@keyframes klDrop{0%{transform:translate(-8px,-34px) rotate(-6deg);opacity:0}10%{opacity:1}50%{transform:translate(6px,4px) rotate(5deg)}85%{transform:translate(0,22px) rotate(-2deg);opacity:1}100%{transform:translate(0,26px);opacity:0}}
+.kl-zone{transform-origin:60px 84px;animation:klZone 5s ease-in-out infinite}@keyframes klZone{0%{transform:scale(1.25);opacity:.4}100%{transform:scale(.55);opacity:1}}
+.jn-leaf{animation:jnLeaf 5.6s linear infinite}
+@keyframes jnLeaf{0%{transform:translate(118px,20px) rotate(0);opacity:0}10%{opacity:1}50%{transform:translate(62px,52px) rotate(200deg)}90%{opacity:1}100%{transform:translate(4px,70px) rotate(420deg);opacity:0}}
+.dk-path{stroke-dashoffset:0;animation:dkPath 4s linear infinite}
+@keyframes dkPath{0%{opacity:0;clip-path:inset(0 100% 0 0)}10%{opacity:1}70%,100%{clip-path:inset(0 0 0 0);opacity:1}}
+.dk-x{transform-origin:85px 43px;animation:dkX 4s ease-out infinite}@keyframes dkX{0%,65%{transform:scale(0);opacity:0}75%{transform:scale(1.4);opacity:1}85%,100%{transform:scale(1);opacity:1}}
 @media (prefers-reduced-motion:reduce){.em *{animation:none!important}}
 
 .dna-hero{display:grid;grid-template-columns:200px 1fr;gap:26px;align-items:center}
@@ -1017,6 +1031,41 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
       <path d="M18 98 V64 M18 64 H34 M18 76 H30" ${C("c")} stroke-width="1.2" opacity=".4"/>
       <g class="ry-ball"><circle cx="34" cy="60" r="12" ${C("c2")} stroke-width="2.4"/><circle cx="34" cy="60" r="6" ${C("c2")} stroke-width="1.4"/>
         <path d="M22 60 Q12 54 6 58 M23 54 Q16 46 8 48 M23 66 Q16 72 8 70" ${C("c2")} stroke-width="1.4" opacity=".75"/></g>`),
+    trevor: frame("#ff7a1a", "#ff3b4e", `
+      <circle cx="84" cy="34" r="8" ${C("c")} stroke-width="1.6"/>
+      <path d="M2 96 L22 74 L36 86 L56 60 L76 84 L90 72 L118 96" ${C("c2")} stroke-width="1.8"/><path d="M2 104 H118" ${C("c2")} stroke-width="1" opacity=".5"/>
+      <circle cx="56" cy="50" r="26" ${C("c")} stroke-width=".8" stroke-dasharray="2 5" opacity=".45"/>
+      <g class="tv-plane"><path d="M56 24 h10 l4 -3 v6 l-4 -3 M60 24 l-3 -6 h3 l4 6 M60 24 l-3 6 h3 l4 -6" ${C("c")} stroke-width="1.6"/>
+        <path d="M54 24 A26 26 0 0 0 36 32" ${C("c")} stroke-width="1.2" opacity=".55"/></g>`),
+    franklin: frame("#5cff8d", "#ffffff", `
+      <path d="M4 50 V40 H14 V30 H24 V44 H34 V24 H44 V48 M76 48 V28 H88 V38 H98 V22 H108 V44 H116" ${C("c")} stroke-width="1.2" opacity=".55"/>
+      <path d="M2 92 H118 M2 108 H118" ${C("c2")} stroke-width="1.4" opacity=".7"/>
+      <path class="fr-lane" d="M2 100 H118" ${C("c")} stroke-width="1.8" stroke-dasharray="10 10"/>
+      ${[0,1,2].map(i=>`<g class="fr-lamp" style="animation-delay:${i*-0.6}s"><path d="M100 92 V64 H92" ${C("c2")} stroke-width="1.2"/><circle cx="92" cy="66" r="2" fill="var(--c)" ${C("c")} stroke-width="1"/></g>`).join("")}
+      <g class="fr-car"><path d="M30 88 L34 80 L46 78 L52 72 H70 L76 78 L88 80 L90 88Z" ${C("c")} stroke-width="2"/>
+        <circle cx="42" cy="89" r="5" ${C("c")} stroke-width="1.8"/><circle cx="78" cy="89" r="5" ${C("c")} stroke-width="1.8"/>
+        <path d="M14 80 H26 M8 85 H24" ${C("c")} stroke-width="1.2" opacity=".6"/></g>`),
+    kirito: frame("#5ee7ff", "#b388ff", `
+      <path d="M30 96 L84 30 M84 30 L88 22 L80 26Z M36 84 L44 92 M30 96 L26 100" ${C("c")} stroke-width="2.2"/>
+      <path d="M90 96 L36 30 M36 30 L32 22 L40 26Z M84 84 L76 92 M90 96 L94 100" ${C("c2")} stroke-width="2.2"/>
+      <path class="g-run" d="M84 30 L36 89" stroke="#ffffff" stroke-width="1.6" stroke-dasharray="7 90"/>
+      <rect x="28" y="104" width="64" height="7" rx="2" stroke="#ececf2" stroke-width="1.2" opacity=".8"/>
+      <rect class="kr-hp" x="30" y="106" width="60" height="3" rx="1" fill="#7dff6a" stroke="#7dff6a" stroke-width=".6"/>`),
+    kelly: frame("#ffb347", "#5ee7ff", `
+      <circle class="kl-zone" cx="60" cy="84" r="30" ${C("c2")} stroke-width="1.6" stroke-dasharray="4 4"/>
+      <path d="M22 96 Q30 80 48 82 Q60 72 76 80 Q96 78 100 94 Q80 104 60 100 Q36 106 22 96Z" ${C("c2")} stroke-width="1.4" opacity=".75"/>
+      <g class="kl-chute"><path d="M40 34 Q60 6 80 34 Q74 30 70 34 Q65 29 60 34 Q55 29 50 34 Q46 30 40 34Z" ${C("c")} stroke-width="2"/>
+        <path d="M40 34 L58 54 M80 34 L62 54 M50 34 L59 54 M70 34 L61 54" ${C("c")} stroke-width="1"/><rect x="56" y="54" width="8" height="8" rx="2" ${C("c")} stroke-width="1.6"/></g>`),
+    jin: frame("#f5f5f5", "#ff3b4e", `
+      <circle cx="34" cy="34" r="11" ${C("c")} stroke-width="1.4" opacity=".8"/>
+      <path d="M24 98 Q60 60 96 24" ${C("c")} stroke-width="2.2"/><path d="M24 98 Q60 62 96 24" stroke="#ffffff" stroke-width=".7" opacity=".6"/>
+      <path d="M22 92 L30 100 M18 104 L28 94" ${C("c2")} stroke-width="2.6"/>
+      ${[0,1,2,3].map(i=>`<path class="jn-leaf" d="M0 0 C4 -4 9 -3 10 0 C9 3 4 4 0 0Z" ${C("c2")} stroke-width="1.3" style="animation-delay:${i*-1.4}s"/>`).join("")}`),
+    drake: frame("#ffb347", "#4dffd2", `
+      <path d="M18 30 L42 24 L66 32 L100 24 V92 L66 100 L42 92 L18 98Z M42 24 V92 M66 32 V100" ${C("c2")} stroke-width="1.4" opacity=".7"/>
+      <path class="dk-path" d="M26 86 Q36 70 50 76 T70 58 T84 44" ${C("c")} stroke-width="1.8" stroke-dasharray="3 4"/>
+      <path class="dk-x" d="M80 38 L90 48 M90 38 L80 48" ${C("c")} stroke-width="2.6"/>
+      <circle cx="26" cy="86" r="2.4" ${C("c")} stroke-width="1.4"/>`),
   };
   window.EMBLEMS = E;
   window.emblem = id => E[id] || frame("#ff4fa3", "#ffb347", `<circle cx="60" cy="60" r="20" stroke="var(--c)" stroke-width="2"/>`);
