@@ -50,8 +50,8 @@ jobs:
       - name: Build kosaksi.co.exe
         run: |
           python -c "import tkinter"
-          pip install pyinstaller certifi
-          pyinstaller --onefile --collect-data certifi --hidden-import _bundled --noconsole --name kosaksi.co --icon assets/icon.ico --add-data "web;web" --add-data "assets/posters;assets/posters" --hidden-import tkinter --hidden-import tkinter.filedialog app.py
+          pip install pyinstaller certifi pystray pillow
+          pyinstaller --onefile --collect-data certifi --hidden-import _bundled --noconsole --name kosaksi.co --icon assets/icon.ico --add-data "web;web" --add-data "assets/posters;assets/posters" --add-data "assets/icon.png;assets" --hidden-import pystray._win32 --hidden-import tkinter --hidden-import tkinter.filedialog app.py
       - name: The packaged app can reach the internet (search + updates)
         shell: pwsh
         run: |
@@ -84,8 +84,8 @@ jobs:
         run: python tools/bundle_key.py
       - name: Build kosaksi.co.app
         run: |
-          pip install pyinstaller certifi
-          pyinstaller --windowed --collect-data certifi --hidden-import _bundled --name kosaksi.co --icon assets/icon.icns --add-data "web:web" --add-data "assets/posters:assets/posters" \
+          pip install pyinstaller certifi pystray pillow
+          pyinstaller --windowed --collect-data certifi --hidden-import _bundled --name kosaksi.co --icon assets/icon.icns --add-data "web:web" --add-data "assets/posters:assets/posters" --add-data "assets/icon.png:assets" --hidden-import pystray._darwin \
             --osx-bundle-identifier co.kosaksi.app app.py
           # run as a background helper (no Dock icon); the panel opens in its own window
           plutil -insert LSUIElement -bool true dist/kosaksi.co.app/Contents/Info.plist

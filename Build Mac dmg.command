@@ -7,15 +7,15 @@ exec > >(tee "$LOG") 2>&1
 set -e
 echo "kosaksi.co: building the Mac app ($(uname -m))..."
 WORK="$(mktemp -d /tmp/kosaksi-build.XXXX)"
-cp -R "$HERE/app.py" "$HERE/discord_ipc.py" "$HERE/discord_auth.py" "$HERE/games_db.py" "$HERE/updater.py" "$HERE/dna.py" "$HERE/journal.py" "$HERE/stats.py" "$HERE/web" "$HERE/assets" "$WORK/"
+cp -R "$HERE/app.py" "$HERE/discord_ipc.py" "$HERE/discord_auth.py" "$HERE/games_db.py" "$HERE/updater.py" "$HERE/dna.py" "$HERE/journal.py" "$HERE/stats.py" "$HERE/tray.py" "$HERE/web" "$HERE/assets" "$WORK/"
 cd "$WORK"
 PY=$(command -v python3)
 echo "Using $PY ($($PY --version))"
 $PY -m venv venv
 source venv/bin/activate
-pip install --quiet --upgrade pip pyinstaller certifi
+pip install --quiet --upgrade pip pyinstaller certifi pystray pillow
 pyinstaller --noconfirm --windowed --name kosaksi.co --icon assets/icon.icns \
-  --add-data "web:web" --add-data "assets/posters:assets/posters" \
+  --add-data "web:web" --add-data "assets/posters:assets/posters" --add-data "assets/icon.png:assets" --hidden-import pystray._darwin \
   --osx-bundle-identifier co.kosaksi.app --collect-data certifi app.py
 plutil -insert LSUIElement -bool true dist/kosaksi.co.app/Contents/Info.plist
 codesign --force --deep --sign - dist/kosaksi.co.app

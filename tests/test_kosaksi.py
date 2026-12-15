@@ -30,6 +30,7 @@ import dna                                   # noqa: E402
 import games_db                              # noqa: E402
 import journal                               # noqa: E402
 import stats                                 # noqa: E402
+import tray                                  # noqa: E402
 import updater                               # noqa: E402
 from discord_ipc import DiscordIPC, DiscordIPCError   # noqa: E402
 from fake_discord import FakeDiscord, FakeDiscordLogin   # noqa: E402
@@ -1630,6 +1631,61 @@ class TestAnimatedPosters(unittest.TestCase):
             games_db._SGDB_CACHE.clear()
             items = games_db.sgdb_art("Grand Theft Auto V", 271590, "sgdbkey")
         self.assertTrue(items and not any(i["kind"] == "animated" for i in items))
+
+
+
+class TestTrayIcon(unittest.TestCase):
+    def setUp(self):
+        self.server = mock.Mock()
+        self.started = []
+        real = threading.Thread
+        def fake_thread(target=None, args=(), daemon=None, **k):
+            t = mock.Mock(); t.start = lambda: self.started.append((target, args)); return t
+        p = mock.patch.object(app.threading, "Thread", side_effect=fake_thread); p.start(); self.addCleanup(p.stop)
+
+    def test_from_source_code_no_icon(self):
+        with mock.patch.object(app, "FROZEN", False):
+            app.serve_with_tray(self.server, "http://x")
+        self.server.serve_forever.assert_called_once()
+        self.assertEqual(self.started, [])
+
+    def test_windows_icon_beside_the_server(self):
+        with mock.patch.object(app, "FROZEN", True), mock.patch.object(app.sys, "platform", "win32"), \
+                mock.patch.object(tray, "available", return_value=True):
+            app.serve_with_tray(self.server, "http://x")
+        self.server.serve_forever.assert_called_once()                     # main thread keeps serving
+        self.assertEqual(self.started[0][0], tray.run)
+
+    def test_mac_icon_owns_the_main_thread(self):
+        with mock.patch.object(app, "FROZEN", True), mock.patch.object(app.sys, "platform", "darwin"), \
+                mock.patch.object(tray, "available", return_value=True), \
+                mock.patch.object(tray, "run", return_value=True) as run:
+            app.serve_with_tray(self.server, "http://x")
+        run.assert_called_once()
+        self.assertEqual(self.started[0][0], self.server.serve_forever)   # server on a helper thread
+
+    def test_mac_without_an_icon_keeps_running(self):
+        def stop(_):
+            raise KeyboardInterrupt
+        with mock.patch.object(app, "FROZEN", True), mock.patch.object(app.sys, "platform", "darwin"), \
+                mock.patch.object(tray, "available", return_value=True), \
+                mock.patch.object(tray, "run", return_value=False), mock.patch.object(app.time, "sleep", stop):
+            with self.assertRaises(KeyboardInterrupt):                     # i.e. it stays up, serving
+                app.serve_with_tray(self.server, "http://x")
+        self.assertEqual(self.started[0][0], self.server.serve_forever)
+
+    def test_no_library_no_icon(self):
+        with mock.patch.object(app, "FROZEN", True), mock.patch.object(app.sys, "platform", "win32"), \
+                mock.patch.object(tray, "available", return_value=False):
+            app.serve_with_tray(self.server, "http://x")
+        self.server.serve_forever.assert_called_once()
+        self.assertEqual(self.started, [])
+
+    def test_status_line(self):
+        with mock.patch.object(app, "manager", mock.Mock(game={"name": "BGMI"})):
+            self.assertEqual(app.tray_status(), "On your profile: BGMI")
+        with mock.patch.object(app, "manager", mock.Mock(game=None)):
+            self.assertEqual(app.tray_status(), "Ready. Waiting for a game")
 
 
 if __name__ == "__main__":

@@ -30,6 +30,7 @@ import dna
 import games_db
 import journal
 import stats
+import tray
 import updater
 from discord_auth import AuthError, DiscordAuth
 from discord_ipc import DiscordIPC, DiscordIPCError
@@ -1326,6 +1327,16 @@ def selftest():
     print("character dna:", d.get("character", {}).get("name"), "%s%%" % d.get("match"))
     print("playtime stats:", stats.playtime(sample).get("total") == 5 * 7200 and "ok" or "WRONG")
     ok = ok and d.get("ready") and d["character"]["id"] == "chief"
+    if FROZEN and sys.platform in ("win32", "darwin"):
+        has_tray = tray.available()
+        print("tray icon:", "ok" if has_tray else "MISSING")
+        ok = ok and has_tray
+        if has_tray:
+            try:
+                tray.build(RES, lambda: None, lambda: None, lambda: "test")
+                print("tray icon builds: ok")
+            except Exception as e:                 # build machines may have no screen: report only
+                print("tray icon builds: not here (%s)" % e)
     procs = running_processes()
     me = os.path.basename(sys.executable).lower()
     print("game detection: %d programs seen, this one %s" % (len(procs), "found" if me in procs else "NOT FOUND"))
@@ -1371,11 +1382,35 @@ def main():
     if "--no-browser" not in sys.argv and "--background" not in sys.argv:
         threading.Timer(0.8, lambda: open_window(url)).start()
     try:
-        server.serve_forever()
+        serve_with_tray(server, url)
     except KeyboardInterrupt:
         pass
     finally:
         manager.stop()
+
+
+def tray_status():
+    g = manager.game if manager else None
+    if g:
+        return "On your profile: %s" % (g.get("name") or "a game")[:40]
+    return "Ready. Waiting for a game"
+
+
+def serve_with_tray(server, url):
+    """Runs the panel's server, with the tray / menu-bar icon when the computer can show one."""
+    wanted = FROZEN and "--no-tray" not in sys.argv and sys.platform in ("win32", "darwin") and tray.available()
+    if not wanted:
+        return server.serve_forever()
+    args = (RES, lambda: open_window(url), quit_app, tray_status)
+    if sys.platform == "darwin":
+        # a Mac menu-bar icon has to own the main thread, so the server moves to a helper thread
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        if not tray.run(*args):
+            while True:                            # no icon: carry on exactly as before
+                time.sleep(3600)
+        return
+    threading.Thread(target=tray.run, args=args, daemon=True).start()
+    server.serve_forever()
 
 
 if __name__ == "__main__":

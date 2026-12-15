@@ -1,0 +1,54 @@
+"""The kosaksi.co icon in the Windows system tray / Mac menu bar: shows what's on your profile, Open, Quit.
+
+Optional: if the icon can't be shown (missing library, no desktop), kosaksi.co runs exactly as before.
+On a Mac the icon must run on the main thread, so app.main() hands the main thread to run() there.
+"""
+import os
+import sys
+
+
+def available():
+    try:
+        import pystray  # noqa: F401
+        from PIL import Image  # noqa: F401
+        return True
+    except Exception:
+        return False
+
+
+def _image(res_dir):
+    from PIL import Image
+    for name in ("tray.png", "icon.png"):
+        path = os.path.join(res_dir, "assets", name)
+        if os.path.exists(path):
+            img = Image.open(path).convert("RGBA")
+            return img.resize((64, 64))
+    img = Image.new("RGBA", (64, 64), (255, 79, 163, 255))
+    return img
+
+
+def build(res_dir, open_window, quit_app, status):
+    """The icon object (not running yet). status() -> one line about what's on your profile."""
+    import pystray
+    menu = pystray.Menu(
+        pystray.MenuItem("Open kosaksi.co", lambda icon, item: open_window(), default=True),
+        pystray.MenuItem(lambda item: status(), None, enabled=False),
+        pystray.Menu.SEPARATOR,
+        pystray.MenuItem("Quit kosaksi.co", lambda icon, item: (icon.stop(), quit_app())),
+    )
+    return pystray.Icon("kosaksi.co", _image(res_dir), "kosaksi.co", menu)
+
+
+def run(res_dir, open_window, quit_app, status):
+    """Shows the icon and blocks until it's closed. False if it couldn't be shown at all."""
+    try:
+        icon = build(res_dir, open_window, quit_app, status)
+    except Exception as e:
+        print("tray icon unavailable:", e, file=sys.stderr)
+        return False
+    try:
+        icon.run()
+        return True
+    except Exception as e:
+        print("tray icon stopped:", e, file=sys.stderr)
+        return False
