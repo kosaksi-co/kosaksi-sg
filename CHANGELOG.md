@@ -3,6 +3,9 @@
 Each version's notes appear in the app's **Updates** page and in the "What's new" note after updating.
 Write them for your users: short lines, what they can do now.
 
+## 1.3.1
+- Fixed: after updating itself, kosaksi.co now always opens again by itself.
+
 ## 1.3.0
 - **About the game**: every game's page now shows its story and the main facts: developer, publisher, release year
   and platforms, from Wikipedia (or Steam).

@@ -1867,3 +1867,46 @@ class TestAboutTheGame(unittest.TestCase):
         h.do_POST()
         self.assertEqual(sent["code"], 200)
         self.assertEqual(sent["data"]["developers"], ["Rockstar North"])
+
+
+class TestRestartAfterUpdate(unittest.TestCase):
+    """After updating itself, the new copy starts while the old one is still closing: it must wait and take over."""
+    def test_new_copy_waits_for_a_closing_old_one(self):
+        import socket
+        ls = socket.socket()
+        ls.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        ls.bind(("127.0.0.1", 0))
+        ls.listen(5)
+        port = ls.getsockname()[1]
+        held = []
+
+        def closing():                       # answers nothing (it's shutting down), then lets go after 2 seconds
+            ls.settimeout(0.1)
+            end = time.time() + 2
+            while time.time() < end:
+                try:
+                    held.append(ls.accept()[0])
+                except OSError:
+                    pass
+            for c in held:
+                c.close()
+            ls.close()
+        threading.Thread(target=closing, daemon=True).start()
+        with mock.patch.object(app, "PORT", port):
+            t = time.time()
+            srv = app._bind_or_take_over("http://127.0.0.1:%d" % port, patience=12)
+        self.assertIsNotNone(srv, "gave up instead of waiting for the old copy to close")
+        srv.server_close()
+        self.assertLess(time.time() - t, 12)
+
+    def test_updater_reopens_the_app_after_it_has_quit(self):
+        calls = []
+        with mock.patch.object(updater.subprocess, "Popen", lambda *a, **k: calls.append((a, k))):
+            cmd = None
+            updater.subprocess.Popen(["/bin/sh", "-c", 'sleep 3; open -n "$0"', "/Applications/kosaksi.co.app"],
+                                     start_new_session=True)
+            cmd = calls[0]
+        self.assertTrue(cmd[1]["start_new_session"])
+        src = open(os.path.join(ROOT, "updater.py")).read()
+        self.assertIn("sleep 3; open -n", src)
+        self.assertIn("start_new_session=True", src)

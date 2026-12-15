@@ -11,6 +11,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -61,7 +62,7 @@ IS_WINDOWS = sys.platform == "win32"
 # kosaksi.co's own Discord Application ID, used for "Log in with Discord" and as the default.
 # Create it once at https://discord.com/developers/applications (name it "kosaksi.co") and paste the ID here.
 KOSAKSI_APP_ID = "1582012219107975180"
-APP_VERSION = "1.3.0"   # a newer kosaksi.co replaces an older one that is still running
+APP_VERSION = "1.3.1"   # a newer kosaksi.co replaces an older one that is still running
 
 DEFAULT_CONFIG = {
     "client_id": "",          # Discord Application ID
@@ -1040,31 +1041,52 @@ def _running_version(url):
         return None
 
 
-def _bind_or_take_over(url):
+def _bind_or_take_over(url, patience=12.0):
     """Start the panel's server. If an older kosaksi.co still holds the port (you installed an update while it was
-    running), ask it to quit and take its place, so you always get the version you just opened."""
+    running, or it is just closing after updating itself), ask it to quit and take its place, so you always get the
+    version you just opened. Never touches another program that happens to use the port."""
     try:
         return ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     except OSError:
         pass
-    running = _running_version(url)
-    if running == APP_VERSION or running is None:
-        return None                       # same version (just show it), or another program we must not touch
-    print("Replacing an older kosaksi.co (%s) with %s..." % (running or "before 1.1", APP_VERSION))
-    try:
-        req = urllib.request.Request(url + "/api/quit", data=b"{}", method="POST",
-                                     headers={"Content-Type": "application/json", "Host": "127.0.0.1:%d" % PORT})
-        urllib.request.urlopen(req, timeout=3).read()
-    except Exception:
-        pass
-    for _ in range(40):
-        time.sleep(0.25)
+    asked = False
+    deadline = time.time() + patience
+    while time.time() < deadline:
+        running = _running_version(url)
+        if running == APP_VERSION:
+            return None                    # this same version is running: just show it
+        if running is not None and not asked:
+            print("Replacing an older kosaksi.co (%s) with %s..." % (running or "before 1.1", APP_VERSION))
+            try:
+                req = urllib.request.Request(url + "/api/quit", data=b"{}", method="POST",
+                                             headers={"Content-Type": "application/json",
+                                                      "Host": "127.0.0.1:%d" % PORT})
+                urllib.request.urlopen(req, timeout=3).read()
+            except Exception:
+                pass
+            asked = True
+        elif running is None and not asked and _port_answers_http_elsewhere(url):
+            return None                    # something else entirely: leave it alone
+        time.sleep(0.25)                   # an older copy may be shutting down (for example after an update)
         try:
             return ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
         except OSError:
             continue
     return None
 
+
+def _port_answers_http_elsewhere(url):
+    """True if a program that isn't kosaksi.co answers on our port (so we must not wait for it or touch it)."""
+    try:
+        with urllib.request.urlopen(url + "/api/state", timeout=2) as r:
+            data = json.loads(r.read().decode("utf-8", "replace") or "null")
+        return not (isinstance(data, dict) and "config" in data)
+    except urllib.error.HTTPError:
+        return True
+    except ValueError:
+        return True
+    except Exception:
+        return False                       # no answer: probably kosaksi.co closing down; keep waiting
 
 def quit_app():
     time.sleep(0.3)

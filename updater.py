@@ -229,8 +229,10 @@ def install_mac(dmg, bundle, relaunch=True):
         raise
     shutil.rmtree(old, ignore_errors=True)
     if relaunch:
-        # the new app sees this older one still running, asks it to quit and takes its place
-        subprocess.Popen(["open", "-n", bundle])
+        # open the new app a moment after this one has quit (a helper that outlives this process); the new app
+        # also waits for this one to let go, and asks it to quit if it is still running
+        subprocess.Popen(["/bin/sh", "-c", 'sleep 3; open -n "$0"', bundle], start_new_session=True,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return bundle
 
 
