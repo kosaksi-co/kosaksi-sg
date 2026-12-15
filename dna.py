@@ -507,6 +507,11 @@ def _why(char, prof):
         "dedication": "You've put in %s across %d session%s." % (
             fmt_time(prof["total"]), prof["sessions"], "" if prof["sessions"] == 1 else "s"),
     }
+    # if their own world is mostly your top game, the loyalty line would only repeat it
+    rx = char.get("plays")
+    if f >= 0.1 and rx and re.search(rx, (prof["top"]["name"] or "").lower()):
+        ranked = [k for k in ranked if k != "loyalty"]
+        lines[0]["text"] += " " + char["why"]["loyalty"]
     for k in ranked[:2]:
         lines.append({"trait": k, "text": facts[k] + " " + char["why"][k]})
     return lines
