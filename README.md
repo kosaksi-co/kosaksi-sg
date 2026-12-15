@@ -54,6 +54,8 @@ For posters of console and unreleased games, add a free RAWG key (https://rawg.i
   the official cover, plus Steam (and RAWG with a key) for PC art. Nothing found? Add it as a custom game.
 - **Customize**: status line presets; poster, wide art, slideshow (rotates through screenshots) or your own image;
   a badge icon; an elapsed timer, a countdown or no timer; up to 2 buttons (Get on Steam, Watch trailer, Twitch, and more).
+- **About the game**: each game's page shows its synopsis, developer, publisher, year and platforms (Wikipedia,
+  then Steam), plus a row of poster choices, including covers from other countries' Wikipedias.
 - **Live preview** of your profile card and member-list line, in the Discord style.
 - **Library**: save styled games. If you add the program name (e.g. `GTA6.exe`), it goes live when the game
   starts and clears when it closes.

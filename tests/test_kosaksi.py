@@ -1741,3 +1741,129 @@ class TestUpdatesWithoutAPI(unittest.TestCase):
             path = updater.download({"url": "https://github.com/x/releases/download/v1.3.0/kosaksi.co.exe",
                                      "name": "kosaksi.co.exe", "size": 0}, d)
         self.assertEqual(open_bytes(path), UPD_BYTES)
+
+
+# ---------------------------------------------------------------- about the game + covers from other countries
+GTA5_WD = {"id": "Q17452", "labels": {"en": {"value": "Grand Theft Auto V"}},
+           "descriptions": {"en": {"value": "2013 video game"}},
+           "claims": {"P31": [{"mainsnak": {"datavalue": {"value": {"id": "Q7889"}}}}],
+                      "P1733": [{"mainsnak": {"datavalue": {"value": "271590"}}}],
+                      "P178": [{"mainsnak": {"datavalue": {"value": {"id": "Q1153225"}}}}],
+                      "P123": [{"mainsnak": {"datavalue": {"value": {"id": "Q1194138"}}}}],
+                      "P400": [{"mainsnak": {"datavalue": {"value": {"id": q}}}} for q in ("Q1406", "Q63184502", "Q5014725")],
+                      "P577": [{"mainsnak": {"datavalue": {"value": {"time": "+2013-09-17T00:00:00Z"}}}}]},
+           "sitelinks": {"enwiki": {"title": "Grand Theft Auto V"}, "jawiki": {"title": "グランド・セフト・オートV"},
+                         "itwiki": {"title": "Grand Theft Auto V"}, "dewiki": {"title": "Grand Theft Auto V"},
+                         "ruwiki": {"title": "Grand Theft Auto V"}, "frwiki": {"title": "Grand Theft Auto V"}}}
+GTA5_INTRO = ("Grand Theft Auto V is a 2013 action-adventure game developed by Rockstar North and published by "
+              "Rockstar Games. It is the seventh main entry in the Grand Theft Auto series.\n\n"
+              "Set within the fictional state of San Andreas, the story follows three criminals.")
+LANG_IMAGES = {
+    "ja": {"source": "https://upload.wikimedia.org/wikipedia/ja/1/1a/GTAV_JP_cover.jpg", "width": 300, "height": 420},
+    "it": {"source": "https://upload.wikimedia.org/wikipedia/it/a/a5/Grand_Theft_Auto_V.png", "width": 300, "height": 420},
+    "de": {"source": "https://upload.wikimedia.org/wikipedia/commons/9/9e/GTA_V_logo.svg", "width": 600, "height": 300},
+    "ru": {"source": "https://upload.wikimedia.org/wikipedia/ru/b/b2/GTA_V_Los_Santos.jpg", "width": 1200, "height": 600},
+    "fr": {"source": "https://upload.wikimedia.org/wikipedia/fr/c/cc/Icon.png", "width": 400, "height": 400},
+}
+
+
+def fake_info(url, timeout=10, headers=None):
+    q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(url).query).items()}
+    host = urllib.parse.urlparse(url).netloc
+    if host == "www.wikidata.org" and q.get("action") == "wbgetentities":
+        if q["props"] == "labels":
+            names = {"Q1153225": "Rockstar North", "Q1194138": "Rockstar Games"}
+            return {"entities": {i: {"labels": {"en": {"value": names.get(i, "")}}} for i in q["ids"].split("|")}}
+        return {"entities": {"Q17452": GTA5_WD}}
+    if host == "en.wikipedia.org" and q.get("prop") == "extracts":
+        assert q.get("explaintext") and q.get("exintro")
+        return {"query": {"pages": [{"title": q["titles"], "extract": GTA5_INTRO}]}}
+    if host == "en.wikipedia.org" and q.get("prop") == "pageprops":
+        return {"query": {"pages": [{"title": q["titles"], "pageprops": {"wikibase_item": "Q17452"}}]}}
+    if host.endswith(".wikipedia.org") and q.get("prop") == "pageimages" and host != "en.wikipedia.org":
+        assert q.get("pilicense") == "any"
+        o = LANG_IMAGES.get(host.split(".")[0])
+        return {"query": {"pages": [{"title": q["titles"], **({"original": o, "thumbnail": {"source": o["source"]}} if o else {})}]}}
+    return fake_get_json(url, timeout, headers)
+
+
+class TestAboutTheGame(unittest.TestCase):
+    def setUp(self):
+        games_db._INFO_CACHE.clear()
+        games_db._WD_CACHE.clear()
+        p = mock.patch.object(games_db, "_get_json", fake_info)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_synopsis_and_facts_from_wikipedia_and_wikidata(self):
+        i = games_db.game_info({"name": "Grand Theft Auto V", "wikidata_id": "Q17452", "steam_id": 271590})
+        self.assertEqual(i["source"], "Wikipedia")
+        self.assertTrue(i["synopsis"].startswith("Grand Theft Auto V is a 2013 action-adventure game"))
+        self.assertIn("San Andreas", i["synopsis"])
+        self.assertEqual((i["developers"], i["publishers"]), (["Rockstar North"], ["Rockstar Games"]))
+        self.assertEqual(i["platforms"], ["PC", "PS5", "PS4"])
+        self.assertEqual(i["year"], "2013")
+        self.assertIn("en.wikipedia.org/wiki/Grand_Theft_Auto_V", i["url"])
+
+    def test_finds_the_game_from_its_article_name(self):
+        i = games_db.game_info({"name": "Grand Theft Auto V", "wiki_title": "Grand Theft Auto V"})
+        self.assertEqual(i["developers"], ["Rockstar North"])
+
+    def test_steam_text_when_there_is_no_article(self):
+        def no_wiki(url, timeout=10, headers=None):
+            if "wikipedia.org" in url or "wikidata.org" in url:
+                raise urllib.error.URLError("offline")
+            if "appdetails" in url:
+                return {"999": {"data": {"short_description": "A <b>cozy</b> farming game &amp; more.",
+                                         "developers": ["Tiny Studio"], "publishers": ["Tiny Studio"]}}}
+            return fake_get_json(url, timeout, headers)
+        with mock.patch.object(games_db, "_get_json", no_wiki):
+            i = games_db.game_info({"name": "Tiny Farm", "steam_id": 999})
+        self.assertEqual((i["synopsis"], i["source"]), ("A cozy farming game & more.", "Steam"))
+        self.assertEqual(i["developers"], ["Tiny Studio"])
+
+    def test_long_intros_end_at_a_sentence(self):
+        text = ("This is a sentence about the game. " * 80).strip()
+        out = games_db._trim(text)
+        self.assertLessEqual(len(out), 1400)
+        self.assertTrue(out.endswith("."))
+
+    def test_nothing_known(self):
+        def nothing(url, timeout=10, headers=None):
+            raise urllib.error.URLError("offline")
+        with mock.patch.object(games_db, "_get_json", nothing):
+            i = games_db.game_info({"name": "Our SMP", "source": "Custom"})
+        self.assertEqual(i["synopsis"], "")
+
+    def test_covers_from_other_countries(self):
+        items = games_db.regional_covers({"name": "Grand Theft Auto V", "wikidata_id": "Q17452"})
+        by = {i["url"].rsplit("/", 1)[-1]: i for i in items}
+        self.assertEqual(by["GTAV_JP_cover.jpg"]["kind"], "official")
+        self.assertEqual(by["GTAV_JP_cover.jpg"]["source"], "Japan cover")
+        self.assertEqual(by["GTA_V_Los_Santos.jpg"]["kind"], "wide")          # wide art becomes a backdrop choice
+        self.assertNotIn("GTA_V_logo.svg", by)                                  # logos skipped
+        self.assertNotIn("Icon.png", by)                                        # square icons skipped
+
+    def test_art_for_adds_them_without_repeating_the_english_cover(self):
+        g = {"name": "Grand Theft Auto V", "source": "Steam", "steam_id": 271590, "wikidata_id": "Q17452",
+             "wiki_title": "Grand Theft Auto V"}
+        with mock.patch.object(games_db, "wiki_cover", return_value={
+                "poster": "https://upload.wikimedia.org/wikipedia/en/a/a5/Grand_Theft_Auto_V.png", "thumb": ""}):
+            items, errors = games_db.art_for(g)
+        names = [i["url"].split("?")[0].rsplit("/", 1)[-1] for i in items]
+        self.assertEqual(names.count("Grand_Theft_Auto_V.png"), 1)               # Italian = English cover: once
+        self.assertIn("GTAV_JP_cover.jpg", names)
+        self.assertLess(names.index("Grand_Theft_Auto_V.png"), names.index("GTAV_JP_cover.jpg"))
+
+    def test_info_api(self):
+        app.manager = getattr(app, "manager", None) or app.PresenceManager.__new__(app.PresenceManager)
+        h = app.Handler.__new__(app.Handler)
+        sent = {}
+        h._json = lambda data, code=200: sent.update(data=data, code=code)
+        h._local_only = lambda: True
+        h._need_login = lambda path: False
+        h._body = lambda: {"game": {"name": "Grand Theft Auto V", "wikidata_id": "Q17452"}}
+        h.path = "/api/info"
+        h.do_POST()
+        self.assertEqual(sent["code"], 200)
+        self.assertEqual(sent["data"]["developers"], ["Rockstar North"])

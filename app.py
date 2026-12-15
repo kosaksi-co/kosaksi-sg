@@ -61,7 +61,7 @@ IS_WINDOWS = sys.platform == "win32"
 # kosaksi.co's own Discord Application ID, used for "Log in with Discord" and as the default.
 # Create it once at https://discord.com/developers/applications (name it "kosaksi.co") and paste the ID here.
 KOSAKSI_APP_ID = "1582012219107975180"
-APP_VERSION = "1.2.0"   # a newer kosaksi.co replaces an older one that is still running
+APP_VERSION = "1.3.0"   # a newer kosaksi.co replaces an older one that is still running
 
 DEFAULT_CONFIG = {
     "client_id": "",          # Discord Application ID
@@ -921,6 +921,8 @@ class Handler(BaseHTTPRequestHandler):
             items, errors = games_db.art_for(data.get("game") or {}, manager.cfg.get("rawg_key", ""),
                                              manager.cfg.get("sgdb_key", ""))
             return self._json({"items": items, "errors": errors})
+        if path == "/api/info":
+            return self._json(games_db.game_info(data.get("game") or {}))
         if path == "/api/upload":
             try:
                 raw = base64.b64decode((data.get("data") or "").split(",")[-1], validate=True)

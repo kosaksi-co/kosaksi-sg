@@ -205,6 +205,13 @@ a.btn{text-decoration:none;color:inherit}
 .gpage .gfade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,7,11,.1),rgba(7,7,11,.55) 55%,rgba(7,7,11,.96))}
 .ginfo{position:relative;display:flex;gap:20px;align-items:flex-end;padding:90px 24px 22px}
 .gposter{width:112px;aspect-ratio:2/3;border-radius:10px;background:#1e1f22 center/cover no-repeat;box-shadow:0 18px 40px -12px #000;flex:none;cursor:pointer;border:2px solid rgba(255,255,255,.08)}
+.gabout .gfacts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.gfacts span{font-size:12px;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.07);color:#d8d6e6}.gfacts b{color:#fff;font-weight:600}
+.gsyn{font-size:14px;line-height:1.65;color:#d8d6e6;margin:0;white-space:pre-line;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.gsyn.open{display:block}
+.gsrc{display:flex;gap:14px;align-items:center;margin-top:10px;font-size:12px}.gsrc a{color:var(--muted)}.linkbtn{background:none;border:0;padding:0;color:var(--accent);font:600 12px Inter,sans-serif;cursor:pointer}
+.gvar{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x mandatory}.gvar .gv{flex:none;width:92px;aspect-ratio:2/3;border-radius:10px;overflow:hidden;position:relative;cursor:pointer;border:2px solid transparent;background:#1e1f22;scroll-snap-align:start}
+.gvar .gv img{width:100%;height:100%;object-fit:cover;display:block}.gvar .gv.on{border-color:var(--accent)}.gvar .gv span{position:absolute;left:0;right:0;bottom:0;padding:14px 6px 5px;font-size:10px;line-height:1.2;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.85))}
+.lbsyn{font-size:12.5px;line-height:1.5;color:#bdbbcf;margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:640px}
+.sgdbcta{margin-top:14px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.sgdbcta input{min-width:260px}
 .ginfo h2{font:700 30px 'Space Grotesk';letter-spacing:-.03em;line-height:1.05}
 .gbtns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .sh{font:600 11px Inter;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:16px 0 10px}
@@ -286,6 +293,18 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
             <div style="min-width:0"><div class="hint" id="gMeta"></div><h2 id="gTitle"></h2>
               <div class="gbtns"><button class="btn sm" id="gChangePoster" type="button">Change poster…</button><button class="btn sm" id="gChangeBackdrop" type="button">Change backdrop…</button>
               <button class="btn sm" id="gReset" type="button" style="display:none">↺ Reset</button></div></div></div></div>
+        <div class="box gabout" id="gAbout" style="display:none">
+          <label class="f" style="margin:0 0 10px">About the game</label>
+          <div class="gfacts" id="gFacts"></div>
+          <p class="gsyn" id="gSyn"></p>
+          <div class="gsrc"><button class="linkbtn" id="gMore" type="button">Read more</button><a id="gSrc" target="_blank" rel="noopener"></a></div>
+        </div>
+        <div class="box" id="gVariety" style="display:none">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><label class="f" style="margin:0;flex:1">Poster choices <span class="hint" id="gVarCount"></span></label>
+            <button class="btn sm" id="gVarAll" type="button">See all posters…</button></div>
+          <div class="gvar" id="gVar"></div>
+          <p class="hint" style="margin:10px 0 0">Click one to use it on your Discord card.</p>
+        </div>
         <div class="box" id="titleBox">
           <label class="f">Game name (the bold title on your card)<input id="c_name"></label>
           <p class="hint">This is exactly what your Discord card shows in bold.</p>
@@ -497,7 +516,7 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
     <div style="flex:1;min-width:0">
       <div class="lbkicker" id="lbKicker">Select your preferred poster</div>
       <h2 id="lbTitle"></h2>
-      <div class="hint" id="lbMeta"></div>
+      <div class="hint" id="lbMeta"></div><div class="lbsyn" id="lbSyn"></div>
     </div>
     <button class="btn sm" id="ppClose">✕</button>
   </header>
@@ -885,6 +904,7 @@ async function openArt(game, mode, onSave){
   $("#lbKicker").textContent=m.kicker; $("#lbTitle").textContent=game.name||"Your game";
   $("#lbMeta").textContent=[game.year, game.genres, game.source&&game.source!=="Custom"?"art from "+game.source+" and more":""].filter(Boolean).join(" · ");
   $("#lbThumb").classList.toggle("wide",mode==="backdrop");
+  $("#lbSyn").textContent=""; if(game.source!=="Custom") gameInfo(game).then(i=>{ if(PP.game===game&&i) $("#lbSyn").textContent=i.synopsis||""; });
   $("#ppTabs").innerHTML=m.tabs.map(([k,l])=>`<button data-k="${k}">${l}</button>`).join("");
   $("#ppPrevPoster").style.display=mode==="poster"?"":"none"; $("#ppPrevBack").style.display=mode==="backdrop"?"":"none";
   $("#ppDropHint").textContent = mode==="poster" ? "PNG, JPG, GIF or WebP · up to 8 MB · 2:3 or square looks best" : "PNG, JPG, GIF or WebP · up to 8 MB · wide (16:9) looks best";
@@ -892,7 +912,7 @@ async function openArt(game, mode, onSave){
   $("#ppLink").value=""; $("#ppMsg").textContent="";
   $("#pp").classList.add("on"); ppTab("all"); ppPreview();
   if(mode==="poster") api("/api/builtin?genres="+encodeURIComponent(game.genres||"")+"&name="+encodeURIComponent(game.name||"")).then(j=>{ BUILTIN=j.posters; if(PP.kind==="designs") ppRender(); }).catch(()=>{});
-  try{ const j=await api("/api/art",{game}); PP.items=j.items;
+  try{ const j=await api("/api/art",{game}); PP.items=j.items; ARTS[gameKey(game)]=Promise.resolve(j.items);
     if(j.errors.length) $("#ppMsg").textContent="Some sources didn't answer: "+j.errors.join(" · ");
     if(!S.config?.sgdb_key) $("#ppMsg").textContent+=(($("#ppMsg").textContent?" ":"")+"Add a free SteamGridDB key in Settings for many more community "+(mode==="poster"?"posters.":"backdrops."));
   }catch(e){ $("#ppMsg").textContent=e.message; }
@@ -941,10 +961,18 @@ function ppRender(){
   if(!PP.artReady && !PP.cur){ g.innerHTML='<div class="empty"><span class="spin"></span> Finding this game\'s '+(P?"posters":"backdrops")+'…</div>'; return ppFoot(); }
   const pool=ppPool();
   g.innerHTML = (pool.length ? `<div class="lbgrid ${P?"":"wide"}">${pool.map(cardFor).join("")}</div>` :
-    `<div class="empty">No ${PP.kind==="community"?"community ":""}${P?"posters":"backdrops"} found for “${esc(PP.game.name||"")}”.${PP.kind==="community"&&!S.config?.sgdb_key?"<br>Add a free SteamGridDB key in Settings to see them.":""}<br><a href="#" onclick="ppTab('yours');return false">Use your own image</a></div>`)
+    `<div class="empty">No ${PP.kind==="community"?"community ":""}${P?"posters":"backdrops"} found for “${esc(PP.game.name||"")}”.${PP.kind==="community"&&!S.config?.sgdb_key?`<br>Thousands of fan-made ${P?"posters":"backdrops"} come from SteamGridDB. Get a free key at <a href="https://www.steamgriddb.com/profile/preferences/api" target="_blank" rel="noopener">steamgriddb.com</a> (log in, then API), paste it here:<div class="sgdbcta"><input id="ppSgdb" placeholder="Paste your SteamGridDB key" autocomplete="off"><button class="btn sm primary" id="ppSgdbGo" type="button">Turn on</button></div>`:""}<br><a href="#" onclick="ppTab('yours');return false">Use your own image</a></div>`)
     + (!PP.artReady ? '<p class="hint" style="margin-top:10px"><span class="spin"></span> Finding more…</p>' : "");
   ppFoot();
 }
+document.addEventListener("click", async e=>{
+  if(e.target.id!=="ppSgdbGo") return;
+  const key=($("#ppSgdb").value||"").trim(); if(key.length<10) return toast("Paste the whole key.",true);
+  try{ await api("/api/config",{sgdb_key:key}); S.config={...(S.config||{}), sgdb_key:key}; $("#s_sgdb")&&($("#s_sgdb").value=key);
+    for(const k in ARTS) delete ARTS[k];
+    const {game,mode,onSave}=PP; await openArt(game,mode,onSave); ppTab("community"); toast("Community posters are on.");
+  }catch(err){ toast(err.message,true); }
+});
 function ppSelUrl(){ const s=PP.sel; return s.type==="url"?s.url : s.type==="made"?(PP.made[s.i]||{}).thumb : s.type==="builtin"?(s.titled||s.preview) : s.type==="file"?s.data : ""; }
 function ppFoot(){
   const changed = !(PP.sel.type==="url" && PP.sel.url===PP.cur);
@@ -1056,7 +1084,7 @@ function drawTitle(x,name,styleKey,baseY,maxW=540,band=true){
   lines.forEach((l,i)=>{ x.shadowColor=st.glow||"rgba(0,0,0,.65)"; x.shadowBlur=st.glow?26:14; x.fillText(l,300,y0+i*lh); x.shadowBlur=0; });
 }
 
-/* ---- the six layouts, each using the game's own art ---- */
+/* ---- the twelve layouts, each using the game's own art ---- */
 const LAYOUTS=[
   {id:"cinematic", name:"Cinematic", needs:a=>a.wide[0]||a.shot[0], draw:async(x,a,t)=>{
     const img=await loadImg(a.wide[0]||a.shot[0]); x.fillStyle="#000"; x.fillRect(0,0,600,900); cover(x,img,0,0,600,900,.45);
@@ -1090,6 +1118,50 @@ const LAYOUTS=[
     const X=70,Y=t?160:200,w=460,h=460; x.save(); rr(x,X,Y,w,h,28); x.clip(); cover(x,img,X,Y,w,h); x.restore();
     x.save(); x.shadowColor=rgb(glowC); x.shadowBlur=36; x.strokeStyle=rgb(glowC); x.lineWidth=6; rr(x,X,Y,w,h,28); x.stroke(); x.restore();
     if(t) drawTitle(x,t.name,t.font,735,520,false); }},
+  {id:"minimal", name:"Minimal", needs:a=>a.poster[0]||a.wide[0], draw:async(x,a,t)=>{
+    const img=await loadImg(a.poster[0]||a.wide[0]); const c=tone(img), dark=shade(c,.22);
+    x.fillStyle=rgb(dark); x.fillRect(0,0,600,900); cover(x,img,0,0,600,600,.35);
+    const g=x.createLinearGradient(0,470,0,600); g.addColorStop(0,rgb(dark,0)); g.addColorStop(1,rgb(dark,1)); x.fillStyle=g; x.fillRect(0,470,600,131);
+    x.fillStyle=rgb(c); x.fillRect(270,620,60,4); if(t) drawTitle(x,t.name,t.font,720,500,false); }},
+  {id:"polaroid", name:"Polaroid", needs:a=>a.shot[0]||a.wide[0]||a.poster[0], draw:async(x,a,t)=>{
+    const img=await loadImg(a.shot[0]||a.wide[0]||a.poster[0]); const c=tone(img);
+    x.filter="blur(30px) brightness(.5)"; cover(x,img,-60,-60,720,1020); x.filter="none";
+    x.save(); x.translate(300,400); x.rotate(-.05); x.shadowColor="rgba(0,0,0,.6)"; x.shadowBlur=40; x.shadowOffsetY=16;
+    x.fillStyle="#f4f1ea"; x.fillRect(-215,-250,430,500); x.shadowBlur=0; x.shadowOffsetY=0;
+    x.save(); x.beginPath(); x.rect(-190,-225,380,380); x.clip(); cover(x,img,-190,-225,380,380); x.restore();
+    if(t){ x.fillStyle="#22201c"; x.textAlign="center"; let s=40; do{ x.font=`700 ${s}px 'Space Grotesk', Inter, sans-serif`; s-=2; }while(x.measureText(t.name).width>380&&s>18); x.fillText(t.name,0,212); }
+    x.restore(); x.fillStyle=rgb(c,.9); x.fillRect(0,880,600,20); }},
+  {id:"magazine", name:"Magazine", needs:a=>a.poster[0]||a.wide[0], draw:async(x,a,t)=>{
+    const img=await loadImg(a.poster[0]||a.wide[0]); const c=tone(img);
+    cover(x,img,0,0,600,900,.4);
+    const g=x.createLinearGradient(0,150,0,420); g.addColorStop(0,"rgba(0,0,0,.7)"); g.addColorStop(1,"rgba(0,0,0,0)"); x.fillStyle=g; x.fillRect(0,0,600,420);
+    x.strokeStyle="rgba(255,255,255,.85)"; x.lineWidth=4; x.strokeRect(26,26,548,848);
+    x.fillStyle=rgb(c); x.fillRect(250,166,100,6); if(t) drawTitle(x,t.name,t.font,268,520,false); }},
+  {id:"vhs", name:"VHS", needs:a=>a.shot[0]||a.wide[0]||a.poster[0], draw:async(x,a,t)=>{
+    const img=await loadImg(a.shot[0]||a.wide[0]||a.poster[0]);
+    x.fillStyle="#000"; x.fillRect(0,0,600,900);
+    x.globalCompositeOperation="lighter";
+    for(const [dx,col] of [[-7,"rgba(255,0,60,.9)"],[0,"rgba(0,255,120,.9)"],[7,"rgba(40,90,255,.9)"]]){
+      const [cc,cx]=canvas(); cover(cx,img,0,0,600,900,.5); cx.globalCompositeOperation="multiply"; cx.fillStyle=col; cx.fillRect(0,0,600,900);
+      x.drawImage(cc,dx,0); }
+    x.globalCompositeOperation="source-over";
+    x.fillStyle="rgba(0,0,0,.28)"; for(let y=0;y<900;y+=4) x.fillRect(0,y,600,2);
+    x.fillStyle="rgba(255,255,255,.08)"; x.fillRect(0,610,600,18); x.fillRect(0,300,600,6);
+    if(t) drawTitle(x,t.name,t.font,735,520,true); }},
+  {id:"mosaic", name:"Mosaic", needs:a=>a.shot.length+a.wide.length>=2, draw:async(x,a,t)=>{
+    const src=[...a.shot,...a.wide].slice(0,4); const imgs=await Promise.all(src.map(loadImg)); const c=tone(imgs[0]);
+    x.fillStyle=rgb(shade(c,.14)); x.fillRect(0,0,600,900);
+    const cells=imgs.length>=4?[[24,24,270,300],[306,24,270,300],[24,336,270,300],[306,336,270,300]]:[[24,24,552,300],[24,336,552,300]];
+    cells.forEach((r,i)=>{ const im=imgs[i%imgs.length]; x.save(); rr(x,...r,14); x.clip(); cover(x,im,...r); x.restore(); });
+    x.fillStyle=rgb(c); x.fillRect(24,660,80,6); if(t) drawTitle(x,t.name,t.font,760,540,false); }},
+  {id:"halftone", name:"Halftone", needs:a=>a.poster[0]||a.wide[0]||a.shot[0], draw:async(x,a,t)=>{
+    const img=await loadImg(a.poster[0]||a.wide[0]||a.shot[0]); const c=tone(img), hi=c.map(v=>Math.min(255,v+90));
+    const [sc,sx]=canvas(); cover(sx,img,0,0,600,900,.45); const d=sx.getImageData(0,0,600,900).data;
+    x.fillStyle=rgb(shade(c,.12)); x.fillRect(0,0,600,900); x.fillStyle=rgb(hi);
+    const step=10;
+    for(let y=step/2;y<900;y+=step) for(let X=step/2;X<600;X+=step){ const i=((y|0)*600+(X|0))*4; const l=(d[i]*.3+d[i+1]*.59+d[i+2]*.11)/255;
+      const r=l*step*.62; if(r>.6){ x.beginPath(); x.arc(X,y,r,0,6.283); x.fill(); } }
+    if(t) drawTitle(x,t.name,t.font,735,520,true); }},
 ];
 function artSets(){
   const by=k=>PP.items.filter(i=>i.kind===k).map(i=>i.url);
@@ -1113,12 +1185,48 @@ async function ppMake(){
 }
 
 /* ---------- the game's page (Customize) ---------- */
+/* about the game (synopsis) and its poster choices, fetched once per game */
+const INFO={}, ARTS={}; let aboutFor="", varFor="";
+function gameKey(g){ return g.uid||g.name||""; }
+async function gameInfo(g){ const k=gameKey(g); if(!INFO[k]) INFO[k]=api("/api/info",{game:g}).catch(()=>null); return INFO[k]; }
+async function gameArt(g){ const k=gameKey(g); if(!ARTS[k]) ARTS[k]=api("/api/art",{game:g}).then(j=>j.items||[]).catch(()=>{ delete ARTS[k]; return []; }); return ARTS[k]; }
+async function showAbout(){
+  const g=sel; if(!g || g.source==="Custom"){ $("#gAbout").style.display="none"; return; }
+  const k=gameKey(g); if(aboutFor===k) return; aboutFor=k;
+  $("#gAbout").style.display=""; $("#gFacts").innerHTML=""; $("#gSyn").innerHTML='<span class="spin"></span>'; $("#gMore").style.display="none"; $("#gSrc").textContent="";
+  const i=await gameInfo(g); if(aboutFor!==k) return;
+  if(!i || !(i.synopsis||i.developers?.length||i.platforms?.length)){ $("#gAbout").style.display="none"; return; }
+  const facts=[["Developer",i.developers?.join(", ")],["Publisher",i.publishers?.join(", ")],["Released",i.year],["On",(i.platforms||[]).slice(0,6).join(", ")]].filter(f=>f[1]);
+  $("#gFacts").innerHTML=facts.map(([a,b])=>`<span>${a} <b>${esc(b)}</b></span>`).join("");
+  const syn=$("#gSyn"); syn.textContent=i.synopsis||""; syn.classList.remove("open");
+  requestAnimationFrame(()=>{ $("#gMore").style.display = syn.scrollHeight>syn.clientHeight+4 ? "" : "none"; });
+  $("#gMore").textContent="Read more";
+  $("#gSrc").textContent=i.source?"From "+i.source+" ↗":""; $("#gSrc").href=i.url||"#";
+}
+$("#gMore").onclick=()=>{ const o=$("#gSyn").classList.toggle("open"); $("#gMore").textContent=o?"Show less":"Read more"; };
+async function showVariety(){
+  const g=sel; if(!g){ $("#gVariety").style.display="none"; return; }
+  const k=gameKey(g)+"|"+(g.custom_image||g.poster||""); if(varFor===k) return; varFor=k;
+  $("#gVariety").style.display=""; $("#gVar").innerHTML='<span class="spin"></span>'; $("#gVarCount").textContent="";
+  const items=(await gameArt(g)).filter(i=>["official","poster","community","custom"].includes(i.kind));
+  if(varFor!==k) return;
+  const cur=g.custom_image||g.poster, list=[...(cur&&!items.some(i=>i.url===cur)?[{url:cur,thumb:cur,source:"Current"}]:[]), ...items];
+  if(list.length<2){ $("#gVariety").style.display="none"; return; }
+  $("#gVarCount").textContent="· "+list.length+" found";
+  $("#gVar").innerHTML=list.slice(0,14).map(i=>`<div class="gv ${i.url===cur?"on":""}" data-u="${esc(i.url)}" title="${esc(i.source+(i.label?" · "+i.label:""))}"><img src="${esc(i.thumb||i.url)}" loading="lazy" onerror="this.closest('.gv').remove()"><span>${esc(i.source||"")}</span></div>`).join("");
+}
+$("#gVar").onclick=async e=>{ const c=e.target.closest(".gv"); if(!c||!sel) return; const url=c.dataset.u;
+  const inLib=(S.library||[]).some(x=>x.uid===sel.uid);
+  if(inLib) await saveLibPoster(sel.uid,url); else { sel.custom_image=url; sel.style="poster"; fillForm(); preview(); toast("Poster set. Save to library to keep it."); }
+  varFor=""; showVariety(); };
+$("#gVarAll").onclick=()=>{ if(sel){ readForm(); changeArt(sel,"poster"); } };
 function gpage(){
   if(!sel) return;
   const p=sel.custom_image||sel.poster, bd=sel.backdrop||sel.artwork||sel.header||"";
   $("#gpage").style.backgroundImage=bd?`url("${bd}")`:""; $("#gPoster").style.backgroundImage=p?`url("${p}")`:"";
   $("#gTitle").textContent=sel.name||""; $("#gMeta").textContent=[sel.year,sel.genres,sel.source].filter(Boolean).join(" · ");
   $("#gReset").style.display=isCustom(sel)?"":"none";
+  showAbout(); showVariety();
 }
 $("#gChangePoster").onclick=()=>{ if(sel){ readForm(); changeArt(sel,"poster"); } };
 $("#gPoster").onclick=$("#gChangePoster").onclick;

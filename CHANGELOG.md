@@ -3,6 +3,14 @@
 Each version's notes appear in the app's **Updates** page and in the "What's new" note after updating.
 Write them for your users: short lines, what they can do now.
 
+## 1.3.0
+- **About the game**: every game's page now shows its story and the main facts: developer, publisher, release year
+  and platforms, from Wikipedia (or Steam).
+- **More posters**: covers from around the world (Japanese, Russian, Brazilian, Chinese box art and more), and a row
+  of poster choices right on the game page: one click to use one.
+- **6 new kosaksi.co designs**: Minimal, Polaroid, Magazine, VHS, Mosaic and Halftone (12 in all).
+- **Community posters in one step**: paste a free SteamGridDB key right in the Community tab.
+
 ## 1.2.0
 - **Updates**: new versions now install by themselves (never while your game is showing on Discord), then
   kosaksi.co shows what's new. Prefer to choose? Turn off *Install updates automatically* on the Updates page.

@@ -97,7 +97,18 @@ def steam_details(app_id):
         "header": d.get("header_image"),
         "capsule": d.get("capsule_imagev5") or d.get("capsule_image"),
         "background": d.get("background_raw") or d.get("background"),
+        "about": _plain(d.get("short_description") or ""),
+        "developers": d.get("developers") or [],
+        "publishers": d.get("publishers") or [],
     }
+
+
+def _plain(html):
+    """Store text (it can carry HTML) as plain text."""
+    import html as _h
+    t = re.sub(r"<br\s*/?>|</p>", "\n", html or "", flags=re.I)
+    t = _h.unescape(re.sub(r"<[^>]+>", "", t))
+    return re.sub(r"[ \t]+", " ", re.sub(r"\n{3,}", "\n\n", t)).strip()
 
 
 def _norm(s):
@@ -466,10 +477,182 @@ def search(query, rawg_key=""):
     return results[:24], errors
 
 
+
+# ---------------------------------------------------------------- about the game, and covers from around the world
+_INFO_CACHE = {}
+# Wikipedias whose game articles often carry a different cover (other regions' box art); asked side by side
+COVER_WIKIS = [("ja", "Japan"), ("it", "Italy"), ("ru", "Russia"), ("pt", "Brazil / Portugal"), ("zh", "China"),
+               ("ko", "Korea"), ("fr", "France"), ("es", "Spain"), ("de", "Germany"), ("pl", "Poland"),
+               ("uk", "Ukraine"), ("tr", "Turkey")]
+
+
+def _wiki_api(lang):
+    return "https://%s.wikipedia.org/w/api.php" % lang
+
+
+def wikidata_id(game):
+    """The game's Wikidata item, from what we know about it (search result, Wikipedia article or name)."""
+    if game.get("wikidata_id"):
+        return game["wikidata_id"]
+    title = game.get("wiki_title")
+    if title:
+        q = urllib.parse.urlencode({"action": "query", "prop": "pageprops", "ppprop": "wikibase_item", "redirects": 1,
+                                    "titles": title, "format": "json", "formatversion": 2})
+        for p in ((_get_json(WIKI_API + "?" + q) or {}).get("query") or {}).get("pages") or []:
+            qid = (p.get("pageprops") or {}).get("wikibase_item")
+            if qid:
+                return qid
+    name = (game.get("name") or "").strip()
+    if name:
+        hits = search_wikidata(name, limit=3)
+        exact = [h for h in hits if _norm(h["name"]) == _norm(name)]
+        if exact:
+            return exact[0].get("wikidata_id")
+    return ""
+
+
+def game_info(game):
+    """A short synopsis and the main facts about a game, for its page: from Wikipedia (any platform),
+    then Steam's store text, then Wikidata's one-line description."""
+    key = game.get("wikidata_id") or game.get("wiki_title") or game.get("steam_id") or _norm(game.get("name"))
+    hit = _INFO_CACHE.get(key)
+    if hit and time.time() - hit[0] < 3600:
+        return dict(hit[1])
+    info = {"synopsis": "", "source": "", "url": "", "developers": [], "publishers": [], "platforms": [],
+            "year": game.get("year") or ""}
+    qid, title = "", game.get("wiki_title") or ""
+    try:
+        qid = wikidata_id(game)
+    except Exception:
+        pass
+    if qid:
+        try:
+            q = urllib.parse.urlencode({"action": "wbgetentities", "ids": qid, "props": "claims|sitelinks|descriptions",
+                                        "languages": "en", "sitefilter": "enwiki", "format": "json"})
+            e = ((_get_json(WD_API + "?" + q) or {}).get("entities") or {}).get(qid) or {}
+            c = e.get("claims") or {}
+            title = title or ((e.get("sitelinks") or {}).get("enwiki") or {}).get("title", "")
+            ids = list(dict.fromkeys(_claim_ids(c, "P178")[:3] + _claim_ids(c, "P123")[:3] +
+                                     [p for p in _claim_ids(c, "P400") if p not in PLATFORMS]))
+            names = {}
+            if ids:
+                q = urllib.parse.urlencode({"action": "wbgetentities", "ids": "|".join(ids[:40]), "props": "labels",
+                                            "languages": "en|mul", "format": "json"})
+                names = {k: _label(v) for k, v in ((_get_json(WD_API + "?" + q) or {}).get("entities") or {}).items()}
+            info["developers"] = [names[i] for i in _claim_ids(c, "P178")[:3] if names.get(i)]
+            info["publishers"] = [names[i] for i in _claim_ids(c, "P123")[:3] if names.get(i)]
+            plats = []
+            for p in _claim_ids(c, "P400"):
+                n = PLATFORMS.get(p) or {"Microsoft Windows": "PC", "macOS": "Mac"}.get(names.get(p, ""), names.get(p, ""))
+                if n and n not in plats:
+                    plats.append(n)
+            info["platforms"] = sorted(plats, key=lambda n: PLATFORM_ORDER.index(n) if n in PLATFORM_ORDER else 99)
+            info["year"] = info["year"] or _claim_year(c)
+            info["description"] = ((e.get("descriptions") or {}).get("en") or {}).get("value", "")
+        except Exception:
+            pass
+    if title:
+        try:
+            q = urllib.parse.urlencode({"action": "query", "prop": "extracts", "exintro": 1, "explaintext": 1,
+                                        "redirects": 1, "titles": title, "format": "json", "formatversion": 2})
+            pages = ((_get_json(WIKI_API + "?" + q) or {}).get("query") or {}).get("pages") or []
+            text = (pages[0].get("extract") or "").strip() if pages else ""
+            if text:
+                info.update(synopsis=_trim(text), source="Wikipedia",
+                            url="https://en.wikipedia.org/wiki/" + urllib.parse.quote(title.replace(" ", "_")))
+        except Exception:
+            pass
+    if game.get("steam_id") and (not info["synopsis"] or not info["developers"]):
+        try:
+            d = steam_details(game["steam_id"])
+            if not info["synopsis"] and d.get("about"):
+                info.update(synopsis=d["about"], source="Steam",
+                            url="https://store.steampowered.com/app/%s" % int(game["steam_id"]))
+            info["developers"] = info["developers"] or d.get("developers", [])[:3]
+            info["publishers"] = info["publishers"] or d.get("publishers", [])[:3]
+        except Exception:
+            pass
+    if not info["synopsis"] and info.get("description"):
+        info.update(synopsis=info["description"][:1].upper() + info["description"][1:] + ".", source="Wikidata",
+                    url="https://www.wikidata.org/wiki/" + qid)
+    info["platforms"] = info["platforms"] or list(game.get("platforms") or [])
+    info.pop("description", None)
+    _INFO_CACHE[key] = (time.time(), dict(info))
+    return info
+
+
+def _trim(text, limit=1400):
+    """The intro, at most about 1,400 characters, cut at the end of a sentence."""
+    text = re.sub(r"\n{2,}", "\n\n", text).strip()
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    end = max(cut.rfind(". "), cut.rfind(".\n"))
+    return (cut[:end + 1] if end > limit * 0.5 else cut.rstrip() + "…").strip()
+
+
+def regional_covers(game, limit=10):
+    """The game's covers as other countries' Wikipedias show them (Japanese, Italian, Russian box art...).
+    Wide pictures come back as backdrops; logos and drawings (SVG) are skipped."""
+    qid = wikidata_id(game)
+    if not qid:
+        return []
+    q = urllib.parse.urlencode({"action": "wbgetentities", "ids": qid, "props": "sitelinks", "format": "json"})
+    links = (((_get_json(WD_API + "?" + q) or {}).get("entities") or {}).get(qid) or {}).get("sitelinks") or {}
+    wanted = [(lang, region, (links.get(lang + "wiki") or {}).get("title")) for lang, region in COVER_WIKIS]
+    wanted = [w for w in wanted if w[2]]
+
+    def one(job):
+        lang, region, title = job
+        q = urllib.parse.urlencode({"action": "query", "prop": "pageimages", "piprop": "original|thumbnail",
+                                    "pithumbsize": 400, "pilicense": "any", "redirects": 1, "titles": title,
+                                    "format": "json", "formatversion": 2})
+        pages = ((_get_json(_wiki_api(lang) + "?" + q, timeout=8) or {}).get("query") or {}).get("pages") or []
+        o = (pages[0].get("original") or {}) if pages else {}
+        if not o.get("source"):
+            return None
+        return {"url": o["source"], "thumb": ((pages[0].get("thumbnail") or {}).get("source")) or o["source"],
+                "w": o.get("width") or 0, "h": o.get("height") or 0, "region": region, "lang": lang}
+
+    out = []
+    with ThreadPoolExecutor(6) as pool:
+        for r in pool.map(lambda j: _safe(one, j), wanted):
+            if r:
+                out.append(r)
+    seen, items = set(), []
+    for r in out:
+        name = urllib.parse.unquote(r["url"].rsplit("/", 1)[-1]).lower()
+        if name in seen or name.endswith(".svg") or not r["url"].startswith("https://"):
+            continue
+        seen.add(name)
+        ratio = (r["h"] / r["w"]) if r["w"] else 0
+        if ratio >= 1.1:
+            items.append({"url": r["url"], "thumb": r["thumb"], "kind": "official",
+                          "source": "%s cover" % r["region"], "label": "%s Wikipedia" % r["lang"]})
+        elif 0 < ratio <= 0.75:
+            items.append({"url": r["url"], "thumb": r["thumb"], "kind": "wide",
+                          "source": "%s Wikipedia" % r["region"], "label": "artwork"})
+        if len(items) >= limit:
+            break
+    return items
+
+
+def _safe(fn, arg):
+    try:
+        return fn(arg)
+    except Exception:
+        return None
+
 # ---------------------------------------------------------------- artwork gallery
 def _add(items, url, kind, source, label="", thumb=None):
-    if url and url.startswith("https://") and url not in {i["url"] for i in items}:
-        items.append({"url": url, "thumb": thumb or url, "kind": kind, "source": source, "label": label})
+    if not (url and url.startswith("https://")):
+        return
+    for i in items:
+        if i["url"] == url:
+            if i["kind"] == "custom" and kind != "custom":     # your pick came from a known source: say which
+                i.update(kind=kind, source=source, label=label, thumb=thumb or i["thumb"])
+            return
+    items.append({"url": url, "thumb": thumb or url, "kind": kind, "source": source, "label": label})
 
 
 def _sgdb(path, key):
@@ -536,6 +719,18 @@ def art_for(game, rawg_key="", sgdb_key=""):
         except Exception as e:
             errors.append("Steam: %s" % e)
         _add(items, cdn + "library_hero.jpg", "wide", "Steam", "hero")
+    if name and game.get("source") != "Custom":
+        try:
+            for r in regional_covers(game):
+                mine = next((i for i in items if i["url"] == r["url"] and i["kind"] == "custom"), None)
+                if mine:
+                    mine.update(kind=r["kind"], source=r["source"], label=r["label"], thumb=r["thumb"])
+                elif r["url"] not in {i["url"] for i in items} and \
+                        urllib.parse.unquote(r["url"].rsplit("/", 1)[-1]).lower() not in \
+                        {urllib.parse.unquote(i["url"].split("?")[0].rsplit("/", 1)[-1]).lower() for i in items}:
+                    items.append(r)
+        except Exception:
+            pass                       # a bonus: never an error message if other countries' Wikipedias don't answer
     _add(items, game.get("poster"), "official" if game.get("source") in ("Steam", "Wikipedia") else "poster",
          game.get("source") or "Current", "current poster")
     _add(items, game.get("artwork"), "wide", game.get("source") or "Current", "artwork")

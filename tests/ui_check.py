@@ -469,6 +469,54 @@ with sync_playwright() as pw:
         check("nothing found offers to add it as a custom game", pg.input_value("#cgName") == "qqqzzz")
         pg.click("#cgClose")
 
+    # 8b. about the game + poster choices
+    def fake_both(url, timeout=10, headers=None):
+        if "wbsearchentities" in url or "list=search" in url:
+            return T.fake_wd(url, timeout, headers)
+        return T.fake_info(url, timeout, headers)
+    games_db._WD_CACHE.clear(); games_db._INFO_CACHE.clear()
+    with mock.patch.object(games_db, "_get_json", fake_both):
+        pg.click("[data-page=discover]")
+        pg.fill("#q", "gta 5")
+        pg.wait_for_function("document.querySelector('#results .card .meta b') && document.querySelector('#results .card .meta b').textContent==='Grand Theft Auto V'", timeout=6000)
+        pg.locator("#results .card").first.click()
+        pg.wait_for_function("document.querySelector('#gSyn').textContent.includes('Rockstar North')", timeout=8000)
+        check("the game page shows a synopsis", "seventh main entry" in pg.inner_text("#gSyn"))
+        facts = pg.inner_text("#gFacts")
+        check("and its developer, publisher, year and platforms", all(w in facts for w in ("Rockstar North", "Rockstar Games", "2013", "PS5")))
+        check("with where it's from", "Wikipedia" in pg.inner_text("#gSrc"))
+        pg.wait_for_function("document.querySelectorAll('#gVar .gv').length >= 3", timeout=8000)
+        check("poster choices on the game page include other countries' covers",
+              pg.locator("#gVar .gv[title*='Japan']").count() == 1)
+        jp = pg.get_attribute("#gVar .gv[title*='Japan']", "data-u")
+        pg.click("#gVar .gv[title*='Japan']")
+        pg.wait_for_timeout(500)
+        check("one click uses it as the poster", "GTAV_JP_cover" in pg.eval_on_selector("#gPoster", "e => e.style.backgroundImage"))
+        if shots:
+            pg.screenshot(path=os.path.join(shots, "13-about.png"), full_page=False)
+        pg.click("#gVarAll")
+        pg.wait_for_selector("#pp.on", timeout=4000)
+        pg.wait_for_function("document.querySelector('#lbSyn').textContent.length > 20", timeout=5000)
+        check("the poster picker shows the synopsis too", "Grand Theft Auto V" in pg.inner_text("#lbSyn"))
+        pg.click("#ppTabs button[data-k=official]")
+        try:
+            pg.wait_for_selector("#ppGrid .pp[title*='Japan cover']", timeout=8000)
+        except Exception:
+            pass
+        check("Official tab has the Japanese cover", pg.locator("#ppGrid .pp[title*='Japan cover']").count() == 1,
+              pg.locator("#ppGrid .pp").evaluate_all("els => els.map(e => e.title)"))
+        pg.click("#ppTabs button[data-k=designs]")
+        pg.wait_for_function("document.querySelectorAll('#ppMade .pp').length >= 10", timeout=15000)
+        made = pg.locator("#ppMade .pp .name").all_inner_texts()
+        check("12 kosaksi.co designs (10+ with this art)", len(made) >= 10 and all(n in made for n in ("Minimal", "Magazine", "VHS", "Halftone", "Polaroid")), made)
+        if shots:
+            pg.screenshot(path=os.path.join(shots, "14-designs.png"))
+        pg.click("#ppTabs button[data-k=community]")
+        cta = pg.locator("#ppSgdb").count() == 1 if not app.manager.cfg.get("sgdb_key") else True
+        check("Community tab offers to turn on fan posters right there (no key yet)", cta)
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector("#pp.on", state="hidden", timeout=3000)
+
     # 9. the Discord app on this computer is signed in to a different account
     discord.user = {"id": "222", "username": "friend", "global_name": "Friend", "avatar": None}
     m.ipc.close(); m._client(T.BUILT_IN_ID)
