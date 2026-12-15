@@ -798,13 +798,7 @@ class PresenceManager:
         lib = [g for g in self.cfg.get("library", []) if g.get("exe")]
         if not lib:
             return
-        sample = [{"uid": "h", "name": "Halo Infinite", "genres": "First-person shooter", "start": 1765000000 + i * 86400,
-               "secs": 7200} for i in range(5)]
-    d = dna.character_dna(sample)
-    print("character dna:", d.get("character", {}).get("name"), "%s%%" % d.get("match"))
-    print("playtime stats:", stats.playtime(sample).get("total") == 5 * 7200 and "ok" or "WRONG")
-    ok = ok and d.get("ready") and d["character"]["id"] == "chief"
-    procs = running_processes()
+        procs = running_processes()
         self.running_exes = sorted({g["exe"].strip().lower() for g in lib if g["exe"].strip().lower() in procs})
         if self.dismissed_exe and self.dismissed_exe not in procs:
             self.dismissed_exe = None                      # that game closed; next launch shows again
@@ -1270,6 +1264,12 @@ def selftest():
         code = getattr(e, "code", None)
         print("updates:", "no releases published yet (GitHub says 404)" if code == 404 else "FAILED %s" % e)
         ok = ok and code == 404
+    sample = [{"uid": "h", "name": "Halo Infinite", "genres": "First-person shooter", "start": 1765000000 + i * 86400,
+               "secs": 7200} for i in range(5)]
+    d = dna.character_dna(sample)
+    print("character dna:", d.get("character", {}).get("name"), "%s%%" % d.get("match"))
+    print("playtime stats:", stats.playtime(sample).get("total") == 5 * 7200 and "ok" or "WRONG")
+    ok = ok and d.get("ready") and d["character"]["id"] == "chief"
     procs = running_processes()
     me = os.path.basename(sys.executable).lower()
     print("game detection: %d programs seen, this one %s" % (len(procs), "found" if me in procs else "NOT FOUND"))
