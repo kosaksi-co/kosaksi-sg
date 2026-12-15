@@ -62,7 +62,7 @@ IS_WINDOWS = sys.platform == "win32"
 # kosaksi.co's own Discord Application ID, used for "Log in with Discord" and as the default.
 # Create it once at https://discord.com/developers/applications (name it "kosaksi.co") and paste the ID here.
 KOSAKSI_APP_ID = "1582012219107975180"
-APP_VERSION = "1.3.1"   # a newer kosaksi.co replaces an older one that is still running
+APP_VERSION = "1.4.0"   # a newer kosaksi.co replaces an older one that is still running
 
 DEFAULT_CONFIG = {
     "client_id": "",          # Discord Application ID
@@ -717,6 +717,7 @@ class PresenceManager:
         with self.lock:
             return {
                 "config": {k: self.cfg.get(k) for k in ("client_id", "rawg_key", "sgdb_key", "auto_detect")},
+                "community_posters": bool(games_db.sgdb_key_for(self.cfg.get("sgdb_key", ""))),
                 "account": self.cfg.get("account") if self.logged_in else None,
                 "auth_error": self.auth_error,
                 "account_mismatch": bool(self.logged_in and self.ipc and self.ipc.user
@@ -1132,6 +1133,17 @@ def selftest():
         code = getattr(e, "code", None)
         print("updates:", "no releases published yet (GitHub says 404)" if code == 404 else "FAILED %s" % e)
         ok = ok and code == 404
+    if games_db.BUILT_IN_SGDB_KEY:
+        try:
+            got = games_db.sgdb_art("Grand Theft Auto V", 271590, games_db.BUILT_IN_SGDB_KEY)
+            n = len([i for i in got if i["kind"] == "community"])
+            print("community posters (built-in SteamGridDB key): %d for GTA V" % n)
+            ok = ok and n > 0
+        except Exception as e:
+            print("community posters FAILED:", e)
+            ok = False
+    else:
+        print("community posters: no built-in key in this build")
     print("SELFTEST", "OK" if ok else "FAILED")
     return 0 if ok else 1
 

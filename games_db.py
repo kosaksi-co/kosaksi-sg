@@ -662,8 +662,36 @@ def _sgdb(path, key):
     return data.get("data") or []
 
 
+# kosaksi.co's own SteamGridDB key is added at build time from a private GitHub secret (never in the public
+# code), so everyone gets community posters without a key of their own. A key in Settings still wins.
+try:
+    from _bundled import SGDB_KEY as BUILT_IN_SGDB_KEY      # written by the build; not in the repository
+except Exception:
+    BUILT_IN_SGDB_KEY = ""
+_SGDB_CACHE = {}
+_SGDB_TTL = 24 * 3600            # ask SteamGridDB once a day per game at most
+
+
+def sgdb_key_for(user_key=""):
+    return (user_key or "").strip() or BUILT_IN_SGDB_KEY
+
+
 def sgdb_art(name, steam_id, key):
-    """Community posters (grids) and wide banners (heroes) from SteamGridDB."""
+    """Community posters (grids) and wide banners (heroes) from SteamGridDB, each credited to its artist.
+    Read-only, safe-for-work, and cached so SteamGridDB is asked about a game at most once a day."""
+    import hashlib
+    ck = (str(steam_id or ""), _norm(name), hashlib.sha256((key or "").encode()).hexdigest()[:16])
+    hit = _SGDB_CACHE.get(ck)
+    if hit and time.time() - hit[0] < _SGDB_TTL:
+        return [dict(i) for i in hit[1]]
+    items = _sgdb_art(name, steam_id, key)
+    if len(_SGDB_CACHE) > 500:
+        _SGDB_CACHE.clear()
+    _SGDB_CACHE[ck] = (time.time(), [dict(i) for i in items])
+    return items
+
+
+def _sgdb_art(name, steam_id, key):
     if steam_id:
         game = _sgdb("/games/steam/%s" % int(steam_id), key)
         gid = game.get("id") if isinstance(game, dict) else None
@@ -674,10 +702,13 @@ def sgdb_art(name, steam_id, key):
         return []
     items = []
     flt = "nsfw=false&humor=false&types=static"
+    def by(x):
+        a = (x.get("author") or {}).get("name") or ""
+        return ("by " + a) if a else (x.get("style") or "")
     for g in _sgdb("/grids/game/%s?dimensions=600x900,342x482,660x930&%s" % (gid, flt), key)[:40]:
-        _add(items, g.get("url"), "community", "SteamGridDB", g.get("style") or "", g.get("thumb"))
+        _add(items, g.get("url"), "community", "SteamGridDB", by(g), g.get("thumb"))
     for h in _sgdb("/heroes/game/%s?%s" % (gid, flt), key)[:12]:
-        _add(items, h.get("url"), "wide", "SteamGridDB", "banner", h.get("thumb"))
+        _add(items, h.get("url"), "wide", "SteamGridDB", by(h) or "banner", h.get("thumb"))
     return items
 
 
@@ -741,11 +772,13 @@ def art_for(game, rawg_key="", sgdb_key=""):
             items += [i for i in rawg_art(game["rawg_id"], rawg_key) if i["url"] not in {x["url"] for x in items}]
         except Exception as e:
             errors.append("RAWG: %s" % e)
+    sgdb_key = sgdb_key_for(sgdb_key)
     if sgdb_key and name:
         try:
             items += [i for i in sgdb_art(name, sid, sgdb_key) if i["url"] not in {x["url"] for x in items}]
         except Exception as e:
-            errors.append("SteamGridDB: %s" % e)
+            if sgdb_key != BUILT_IN_SGDB_KEY:      # your own key: say what went wrong; the built-in one: stay quiet
+                errors.append("SteamGridDB: %s" % e)
     if name and len(items) < 6:          # custom or obscure game: suggest art from similar database matches
         try:
             for g in search(name, rawg_key)[0][:8]:

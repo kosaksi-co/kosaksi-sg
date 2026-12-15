@@ -1910,3 +1910,75 @@ class TestRestartAfterUpdate(unittest.TestCase):
         src = open(os.path.join(ROOT, "updater.py")).read()
         self.assertIn("sleep 3; open -n", src)
         self.assertIn("start_new_session=True", src)
+
+
+class TestBuiltInCommunityPosters(unittest.TestCase):
+    """Everyone gets SteamGridDB posters with kosaksi.co's own key; a user's own key still wins."""
+    def setUp(self):
+        games_db._SGDB_CACHE.clear()
+        self.calls = []
+
+        def fake(url, timeout=10, headers=None):
+            if "steamgriddb.com" in url:
+                self.calls.append((url, (headers or {}).get("Authorization")))
+                if "/games/steam/" in url:
+                    return {"success": True, "data": {"id": 5555}}
+                if "/grids/game/" in url:
+                    assert "nsfw=false" in url and "humor=false" in url
+                    return {"success": True, "data": [{"url": "https://cdn2.steamgriddb.com/grid/a.png", "thumb": "https://cdn2.steamgriddb.com/thumb/a.png", "style": "alternate", "author": {"name": "PixelArtist"}}]}
+                if "/heroes/game/" in url:
+                    return {"success": True, "data": [{"url": "https://cdn2.steamgriddb.com/hero/h.png", "author": {"name": "BannerMaker"}}]}
+            raise urllib.error.URLError("offline")
+        p = mock.patch.object(games_db, "_get_json", fake)
+        p.start()
+        self.addCleanup(p.stop)
+        k = mock.patch.object(games_db, "BUILT_IN_SGDB_KEY", "builtin123")
+        k.start()
+        self.addCleanup(k.stop)
+
+    def test_works_without_a_key_of_your_own(self):
+        items, errors = games_db.art_for({"name": "Grand Theft Auto V", "steam_id": 271590, "source": "Custom"})
+        grid = next(i for i in items if i["source"] == "SteamGridDB" and i["kind"] == "community")
+        self.assertEqual(grid["label"], "by PixelArtist")                 # the artist is credited
+        self.assertTrue(all(a == "Bearer builtin123" for _, a in self.calls))
+        self.assertFalse(any("SteamGridDB" in e for e in errors))
+
+    def test_your_own_key_wins(self):
+        games_db.art_for({"name": "Grand Theft Auto V", "steam_id": 271590, "source": "Custom"}, sgdb_key="mine")
+        self.assertTrue(all(a == "Bearer mine" for _, a in self.calls))
+
+    def test_asked_once_per_game(self):
+        g = {"name": "Grand Theft Auto V", "steam_id": 271590, "source": "Custom"}
+        games_db.art_for(g)
+        n = len(self.calls)
+        games_db.art_for(g)
+        self.assertEqual(len(self.calls), n)
+
+    def test_busy_steamgriddb_is_not_an_error_for_users(self):
+        def busy(url, timeout=10, headers=None):
+            if "steamgriddb.com" in url:
+                raise urllib.error.HTTPError(url, 429, "Too Many Requests", {}, None)
+            raise urllib.error.URLError("offline")
+        with mock.patch.object(games_db, "_get_json", busy):
+            items, errors = games_db.art_for({"name": "Elden Ring", "steam_id": 1245620, "source": "Custom"})
+        self.assertFalse(any("SteamGridDB" in e for e in errors))
+        with mock.patch.object(games_db, "_get_json", busy):
+            items, errors = games_db.art_for({"name": "Elden Ring", "steam_id": 1245620, "source": "Custom"}, sgdb_key="mine")
+        self.assertTrue(any("SteamGridDB" in e for e in errors))           # your own key: you're told
+
+    def test_no_key_anywhere(self):
+        with mock.patch.object(games_db, "BUILT_IN_SGDB_KEY", ""):
+            self.assertEqual(games_db.sgdb_key_for(""), "")
+            games_db.art_for({"name": "Elden Ring", "steam_id": 1245620, "source": "Custom"})
+        self.assertEqual(self.calls, [])
+
+    def test_no_api_key_is_written_in_the_code(self):
+        import re as _re
+        key_like = _re.compile(r"['\"][0-9a-f]{32}['\"]")
+        for root, _, files in os.walk(ROOT):
+            if ".git" in root:
+                continue
+            for f in files:
+                if f.endswith((".py", ".html", ".yml", ".md")) and f != "_bundled.py":
+                    with open(os.path.join(root, f), encoding="utf-8", errors="ignore") as fh:
+                        self.assertIsNone(key_like.search(fh.read()), f)

@@ -42,11 +42,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Add kosaksi.co's SteamGridDB key (private secret, never in the code)
+        shell: bash
+        env:
+          SGDB_API_KEY: ${{ secrets.SGDB_API_KEY }}
+        run: python tools/bundle_key.py
       - name: Build kosaksi.co.exe
         run: |
           python -c "import tkinter"
           pip install pyinstaller certifi
-          pyinstaller --onefile --collect-data certifi --noconsole --name kosaksi.co --icon assets/icon.ico --add-data "web;web" --add-data "assets/posters;assets/posters" --hidden-import tkinter --hidden-import tkinter.filedialog app.py
+          pyinstaller --onefile --collect-data certifi --hidden-import _bundled --noconsole --name kosaksi.co --icon assets/icon.ico --add-data "web;web" --add-data "assets/posters;assets/posters" --hidden-import tkinter --hidden-import tkinter.filedialog app.py
       - name: The packaged app can reach the internet (search + updates)
         shell: pwsh
         run: |
@@ -73,10 +78,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Add kosaksi.co's SteamGridDB key (private secret, never in the code)
+        env:
+          SGDB_API_KEY: ${{ secrets.SGDB_API_KEY }}
+        run: python tools/bundle_key.py
       - name: Build kosaksi.co.app
         run: |
           pip install pyinstaller certifi
-          pyinstaller --windowed --collect-data certifi --name kosaksi.co --icon assets/icon.icns --add-data "web:web" --add-data "assets/posters:assets/posters" \
+          pyinstaller --windowed --collect-data certifi --hidden-import _bundled --name kosaksi.co --icon assets/icon.icns --add-data "web:web" --add-data "assets/posters:assets/posters" \
             --osx-bundle-identifier co.kosaksi.app app.py
           # run as a background helper (no Dock icon); the panel opens in its own window
           plutil -insert LSUIElement -bool true dist/kosaksi.co.app/Contents/Info.plist

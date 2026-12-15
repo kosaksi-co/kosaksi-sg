@@ -3,6 +3,10 @@
 Each version's notes appear in the app's **Updates** page and in the "What's new" note after updating.
 Write them for your users: short lines, what they can do now.
 
+## 1.4.0
+- **Community posters for everyone**: thousands of fan-made posters and banners from SteamGridDB now show up in
+  every game's poster choices, no key needed. Each one credits its artist.
+
 ## 1.3.1
 - Fixed: after updating itself, kosaksi.co now always opens again by itself.
 
