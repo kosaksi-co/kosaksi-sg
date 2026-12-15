@@ -709,6 +709,14 @@ def _sgdb_art(name, steam_id, key):
         _add(items, g.get("url"), "community", "SteamGridDB", by(g), g.get("thumb"))
     for h in _sgdb("/heroes/game/%s?%s" % (gid, flt), key)[:12]:
         _add(items, h.get("url"), "wide", "SteamGridDB", by(h) or "banner", h.get("thumb"))
+    # moving posters: GIFs only, the format Discord is most likely to play
+    try:
+        anim = _sgdb("/grids/game/%s?dimensions=600x900,342x482,660x930&nsfw=false&humor=false&types=animated"
+                     "&mimes=image/gif" % gid, key)
+    except Exception:
+        anim = []
+    for g in (anim or [])[:16]:
+        _add(items, g.get("url"), "animated", "SteamGridDB", by(g), g.get("thumb"))
     return items
 
 
