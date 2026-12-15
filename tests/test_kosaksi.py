@@ -1682,3 +1682,62 @@ class TestAutoInstall(unittest.TestCase):
 
     def test_setting_saved_through_the_api(self):
         self.assertTrue(self.u.info()["auto_install"])        # on unless someone turns it off
+
+
+class TestUpdatesWithoutAPI(unittest.TestCase):
+    """When GitHub's API limit is used up (many people sharing one internet address), updates still arrive."""
+    def _urlopen(self, published=True):
+        changelog = b"# What's new\n\n## 1.3.0\n- Faster search\n- New posters\n\n## 1.2.0\n- Updates\n"
+
+        class R(_FakeResp):
+            def __init__(self, data, url):
+                super().__init__(data)
+                self.url = url
+
+            def geturl(self):
+                return self.url
+
+        def opener(req, timeout=15):
+            url = req.full_url if hasattr(req, "full_url") else req
+            if url.endswith("/releases/latest"):
+                return R(b"", "https://github.com/shanealvin1904/kosaksi.co/releases/tag/v1.3.0" if published
+                         else "https://github.com/shanealvin1904/kosaksi.co/releases")
+            if "raw.githubusercontent.com" in url:
+                self.assertIn("/v1.3.0/CHANGELOG.md", url)
+                return R(changelog, url)
+            raise AssertionError(url)
+        return opener
+
+    def _limited(self, url, timeout=15):
+        raise urllib.error.HTTPError(url, 403, "rate limit exceeded", {}, None)
+
+    def test_rate_limited_api_falls_back_to_the_public_pages(self):
+        with mock.patch.object(updater, "_get_json", self._limited), \
+                mock.patch.object(updater.urllib.request, "urlopen", self._urlopen()), \
+                mock.patch.object(updater, "this_platform", return_value="mac-arm"):
+            info = updater.Updater("1.2.0", frozen=True).check()
+        self.assertEqual(info["state"], "available")
+        self.assertEqual(info["latest"]["version"], "1.3.0")
+        self.assertIn("Faster search", info["latest"]["notes"])
+        self.assertNotIn("Updates", info["latest"]["notes"])                  # only 1.3.0's notes
+        self.assertEqual(info["latest"]["asset"]["url"],
+                         "https://github.com/shanealvin1904/kosaksi.co/releases/download/v1.3.0/kosaksi.co-mac-apple-silicon.dmg")
+
+    def test_nothing_published_yet(self):
+        with mock.patch.object(updater, "_get_json", self._limited), \
+                mock.patch.object(updater.urllib.request, "urlopen", self._urlopen(published=False)):
+            self.assertEqual(updater.releases(), [])
+
+    def test_other_errors_are_still_reported(self):
+        def broken(url, timeout=15):
+            raise urllib.error.HTTPError(url, 500, "oops", {}, None)
+        with mock.patch.object(updater, "_get_json", broken):
+            info = updater.Updater("1.2.0", frozen=True).check()
+        self.assertEqual(info["state"], "error")
+
+    def test_download_without_a_known_size_still_works(self):
+        d = tempfile.mkdtemp()
+        with mock.patch.object(updater.urllib.request, "urlopen", lambda req, timeout=60: _FakeResp(UPD_BYTES)):
+            path = updater.download({"url": "https://github.com/x/releases/download/v1.3.0/kosaksi.co.exe",
+                                     "name": "kosaksi.co.exe", "size": 0}, d)
+        self.assertEqual(open_bytes(path), UPD_BYTES)

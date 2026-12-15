@@ -20,12 +20,18 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.error
 import urllib.request
 
 UPDATE_REPO = "shanealvin1904/kosaksi.co"
 # can be pointed elsewhere for testing, or for a fork
 RELEASES_API = os.environ.get("KOSAKSI_UPDATE_API") or "https://api.github.com/repos/%s/releases?per_page=15" % UPDATE_REPO
 RELEASES_PAGE = "https://github.com/%s/releases" % UPDATE_REPO
+# GitHub limits anonymous API calls per internet address (people behind one shared address can run out), so
+# when the API says no, kosaksi.co reads the public release page and the notes in CHANGELOG.md instead.
+LATEST_PAGE = os.environ.get("KOSAKSI_LATEST_PAGE") or "https://github.com/%s/releases/latest" % UPDATE_REPO
+RAW_FILE = "https://raw.githubusercontent.com/%s/%%s/CHANGELOG.md" % UPDATE_REPO
+ASSET_NAMES = ["kosaksi.co.exe", "kosaksi.co-mac-apple-silicon.dmg", "kosaksi.co-mac-intel.dmg"]
 UA = {"User-Agent": "kosaksi.co-updater (https://github.com/%s)" % UPDATE_REPO, "Accept": "application/vnd.github+json"}
 CHECK_EVERY = 6 * 3600
 MAX_DOWNLOAD = 400 * 1024 * 1024
@@ -82,9 +88,40 @@ def pick_asset(release, plat=None):
     return None
 
 
+def _latest_without_api():
+    """The newest release from the public pages (no API limit): its tag from where releases/latest leads,
+    its notes from CHANGELOG.md at that tag, and the installer files by their fixed names."""
+    req = urllib.request.Request(LATEST_PAGE, headers={"User-Agent": UA["User-Agent"]}, method="HEAD")
+    with urllib.request.urlopen(req, timeout=15) as r:
+        final = r.geturl()
+    m = re.search(r"/releases/tag/([^/?#]+)", final or "")
+    if not m:
+        return []                                  # nothing published yet
+    tag = urllib.request.unquote(m.group(1))
+    notes = ""
+    try:
+        req = urllib.request.Request(RAW_FILE % urllib.request.quote(tag), headers={"User-Agent": UA["User-Agent"]})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            text = r.read(500000).decode("utf-8", "replace")
+        v = re.escape(tag.lstrip("vV"))
+        mm = re.search(r"^##\s*\[?v?%s\]?[^\n]*\n(.*?)(?=^##\s|\Z)" % v, text, re.M | re.S)
+        notes = mm.group(1).strip() if mm else ""
+    except Exception:
+        pass
+    base = "https://github.com/%s/releases/download/%s/" % (UPDATE_REPO, urllib.request.quote(tag))
+    return [{"tag_name": tag, "name": "kosaksi.co " + tag, "body": notes, "draft": False, "prerelease": False,
+             "published_at": "", "html_url": final,
+             "assets": [{"name": n, "browser_download_url": base + n, "size": 0} for n in ASSET_NAMES]}]
+
+
 def releases():
     """Published releases, newest version first (drafts and pre-releases are skipped)."""
-    data = _get_json(RELEASES_API)
+    try:
+        data = _get_json(RELEASES_API)
+    except urllib.error.HTTPError as e:
+        if e.code not in (403, 429):
+            raise
+        data = _latest_without_api()
     if isinstance(data, dict):
         data = [data]
     out = [r for r in data if isinstance(r, dict) and not r.get("draft") and not r.get("prerelease")
