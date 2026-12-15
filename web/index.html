@@ -1,0 +1,1261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kosaksi.co</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#07070b; --panel:rgba(22,22,30,.72); --panel2:rgba(32,32,44,.66); --line:rgba(255,255,255,.07);
+  --text:#ecebf3; --muted:#8d8ca3; --accent:#ff4fa3; --accent2:#ffb347; --ok:#3ba55d; --bad:#f04747;
+  --radius:18px; --glow:0 0 0 1px rgba(255,255,255,.04),0 20px 60px -20px rgba(0,0,0,.8);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--text);overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+::-webkit-scrollbar{width:10px}::-webkit-scrollbar-thumb{background:rgba(255,255,255,.08);border-radius:10px;border:3px solid transparent;background-clip:padding-box}
+
+/* ambient backdrop pulled from the selected game's art */
+#backdrop{position:fixed;inset:-80px;background-size:cover;background-position:center;filter:blur(70px) saturate(1.4);opacity:.35;transition:background-image .8s,opacity .8s;z-index:0}
+.noise{position:fixed;inset:0;z-index:0;background:radial-gradient(1200px 600px at 10% -10%,color-mix(in srgb,var(--accent) 22%,transparent),transparent 60%),radial-gradient(900px 500px at 110% 110%,color-mix(in srgb,var(--accent2) 16%,transparent),transparent 60%),linear-gradient(180deg,rgba(7,7,11,.4),rgba(7,7,11,.92))}
+
+.app{position:relative;z-index:1;display:grid;grid-template-columns:240px 1fr 400px;height:100vh}
+
+/* sidebar */
+aside{padding:26px 18px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:6px;background:rgba(8,8,12,.5);backdrop-filter:blur(20px)}
+.brand{display:flex;align-items:center;gap:10px;font-family:'Space Grotesk';font-weight:700;font-size:20px;letter-spacing:-.02em;margin:0 8px 26px}
+.brand .logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;box-shadow:0 8px 30px -6px var(--accent)}
+.brand small{display:block;font:600 10px Inter;letter-spacing:.18em;color:var(--muted);text-transform:uppercase}
+.nav{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:12px;color:var(--muted);cursor:pointer;font-weight:600;font-size:14px;border:0;background:none;text-align:left;transition:.2s}
+.nav:hover{color:var(--text);background:rgba(255,255,255,.04)}
+.nav.on{color:var(--text);background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 22%,transparent),transparent)}
+.nav svg{width:18px;height:18px}
+.status{margin-top:auto;padding:14px;border-radius:14px;background:var(--panel2);border:1px solid var(--line);font-size:12px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--muted);margin-right:8px;vertical-align:1px}
+.dot.ok{background:var(--ok);box-shadow:0 0 12px var(--ok)}.dot.bad{background:var(--bad)}
+.status .who{color:var(--muted);margin-top:6px}
+
+/* main */
+main{overflow:auto;padding:34px 38px 60px}
+.page{display:none;animation:fade .35s ease}.page.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}}
+h1{font-family:'Space Grotesk';font-size:34px;letter-spacing:-.03em;line-height:1.05}
+h1 span{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--muted);margin:8px 0 26px;font-size:14px}
+h3{font:600 12px Inter;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:28px 0 12px}
+
+.search{display:flex;gap:10px;padding:8px;border-radius:16px;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(20px);box-shadow:var(--glow)}
+.search input{flex:1;background:none;border:0;outline:0;padding:10px 12px;font-size:16px}
+.btn{border:0;cursor:pointer;border-radius:12px;padding:11px 18px;font-weight:600;font-size:14px;background:rgba(255,255,255,.07);transition:.2s;display:inline-flex;align-items:center;gap:8px;justify-content:center}
+.btn:hover{background:rgba(255,255,255,.12)}
+.btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#120a10;box-shadow:0 10px 30px -10px var(--accent)}
+.btn.primary:hover{filter:brightness(1.08);transform:translateY(-1px)}
+.btn.danger{background:rgba(240,71,71,.14);color:#ff8a8a}
+.btn.sm{padding:7px 12px;font-size:12px;border-radius:10px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px;margin-top:22px}
+.card{position:relative;border-radius:16px;overflow:hidden;cursor:pointer;aspect-ratio:3/4;background:var(--panel2);border:1px solid var(--line);transition:transform .25s,box-shadow .25s}
+.card img{width:100%;height:100%;object-fit:cover;transition:transform .5s}
+.card:hover{transform:translateY(-4px);box-shadow:0 20px 40px -15px color-mix(in srgb,var(--accent) 60%,transparent)}
+.card:hover img{transform:scale(1.06)}
+.card .meta{position:absolute;inset:auto 0 0 0;padding:40px 12px 12px;background:linear-gradient(transparent,rgba(0,0,0,.92))}
+.card .meta b{display:block;font-size:13px;line-height:1.25}
+.card .meta small{color:#bbb;font-size:11px}
+.plats{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.plats i{font-style:normal;font-size:10px;font-weight:600;padding:2px 6px;border-radius:6px;background:rgba(255,255,255,.1);color:#ddd}
+#results .empty a{color:var(--accent);cursor:pointer;font-weight:600}
+.card .src{position:absolute;top:10px;left:10px;font:700 9px Inter;letter-spacing:.1em;padding:4px 7px;border-radius:6px;background:rgba(0,0,0,.6);backdrop-filter:blur(8px)}
+.card.sel{outline:2px solid var(--accent);outline-offset:2px}
+.card .live{position:absolute;top:10px;right:10px;font:700 9px Inter;padding:4px 7px;border-radius:6px;background:var(--ok);color:#03140a}
+
+.empty{padding:50px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:var(--radius);margin-top:22px}
+
+/* forms */
+.box{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:22px;backdrop-filter:blur(20px);box-shadow:var(--glow);margin-bottom:18px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+label.f{display:block;font-size:12px;color:var(--muted);font-weight:600;margin-bottom:14px}
+label.f input,label.f select{display:block;width:100%;margin-top:7px;padding:11px 13px;border-radius:11px;border:1px solid var(--line);background:rgba(0,0,0,.35);outline:0;font-size:14px;transition:.2s}
+label.f input:focus,label.f select:focus{border-color:color-mix(in srgb,var(--accent) 60%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+.hint{font-size:12px;color:var(--muted);line-height:1.55}
+.hint a{color:var(--accent2)}
+.seg{display:flex;gap:6px;padding:5px;border-radius:13px;background:rgba(0,0,0,.35);border:1px solid var(--line);margin:7px 0 14px}
+.seg button{flex:1;border:0;background:none;padding:9px 6px;border-radius:9px;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer}
+.seg button.on{background:rgba(255,255,255,.09);color:var(--text)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}
+.chip{border:1px solid var(--line);background:rgba(255,255,255,.04);padding:7px 11px;border-radius:999px;font-size:12px;cursor:pointer}
+.chip:hover{border-color:var(--accent)}
+.chip.on{background:var(--text);color:#111;border-color:transparent}
+.frames{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 10px}
+.frames img{height:70px;aspect-ratio:1;object-fit:cover;border-radius:10px;cursor:pointer;border:2px solid transparent;flex:none}
+.frames img.on{border-color:var(--accent)}
+.swatches{display:flex;gap:10px;flex-wrap:wrap}
+.sw{width:42px;height:42px;border-radius:12px;cursor:pointer;border:2px solid transparent}
+.sw.on{border-color:#fff}
+.toggle{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:6px 0}
+.nav{position:relative}.udot{position:absolute;top:8px;left:30px;width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px rgba(0,0,0,.5);display:none}.udot.on{display:block}
+.uhero{display:flex;gap:18px;align-items:center}.uhero .ico{width:56px;height:56px;border-radius:16px;flex:none;display:grid;place-items:center;font-size:26px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#1a0b14}
+.uhero h2{margin:0 0 4px;font:700 20px 'Space Grotesk',Inter,sans-serif}.uver{font:600 12px 'JetBrains Mono',monospace;color:var(--muted)}
+.ubar{height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:14px}.ubar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .3s}
+.notes{font-size:13.5px;line-height:1.6;color:#d8d6e6;margin-top:14px}.notes h3,.notes h4{font:700 14px 'Space Grotesk',Inter,sans-serif;margin:14px 0 4px;color:#fff}.notes ul{margin:4px 0 8px;padding-left:20px}.notes li{margin:2px 0}.notes p{margin:6px 0}.notes code{font:12px 'JetBrains Mono',monospace;background:rgba(255,255,255,.08);padding:1px 5px;border-radius:5px}
+.uhist details{border-top:1px solid var(--line);padding:12px 0}.uhist details:first-of-type{border-top:0}.uhist summary{cursor:pointer;display:flex;justify-content:space-between;gap:12px;font-weight:600;list-style:none}.uhist summary::-webkit-details-marker{display:none}.uhist summary small{color:var(--muted);font-weight:500}
+.ubadge{font:700 10px Inter,sans-serif;letter-spacing:.04em;padding:3px 8px;border-radius:99px;background:rgba(59,165,93,.18);color:#5fd48a;margin-left:8px;vertical-align:middle}
+.ubanner{display:none;align-items:center;gap:12px;margin:-4px 0 18px;padding:12px 16px;border-radius:14px;background:linear-gradient(135deg,rgba(255,79,163,.16),rgba(255,179,71,.12));border:1px solid rgba(255,79,163,.35);font-size:13.5px}.ubanner.on{display:flex}.ubanner b{color:#fff}.ubanner .btn{margin-left:auto}
+.switch{position:relative;width:46px;height:26px;border-radius:99px;background:rgba(255,255,255,.12);cursor:pointer;flex:none;transition:.2s;border:0}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s}
+.switch.on{background:var(--accent)}.switch.on::after{left:23px}
+
+/* right: preview */
+.right{border-left:1px solid var(--line);padding:30px 26px;overflow:auto;background:rgba(8,8,12,.45);backdrop-filter:blur(24px);display:flex;flex-direction:column;gap:18px}
+.right h4{font:600 11px Inter;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
+.livebadge{color:var(--ok);display:flex;align-items:center;gap:6px}
+.livebadge i{width:7px;height:7px;border-radius:50%;background:var(--ok);animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.3}}
+
+/* Discord-accurate card */
+.dc-profile{border-radius:14px;overflow:hidden;background:#232428;box-shadow:0 30px 60px -20px rgba(0,0,0,.9)}
+.dc-banner{height:70px;background:linear-gradient(135deg,var(--accent),var(--accent2));background-size:cover;background-position:center;position:relative}
+.dc-avatar{position:absolute;left:16px;bottom:-30px;width:68px;height:68px;border-radius:50%;border:6px solid #232428;background:#5865f2 center/cover;display:grid;place-items:center;font-weight:700;font-size:22px}
+.dc-avatar::after{content:"";position:absolute;right:-2px;bottom:-2px;width:18px;height:18px;border-radius:50%;background:var(--ok);border:4px solid #232428}
+.dc-body{padding:40px 14px 14px}
+.dc-name{font-weight:700;font-size:18px;margin-bottom:12px;font-family:'gg sans',Inter}
+.dc-act{background:#2b2d31;border-radius:10px;padding:14px;font-family:'gg sans',Inter}
+.dc-head{display:flex;justify-content:space-between;font-weight:700;font-size:13px;color:#dbdee1;margin-bottom:12px}
+.dc-head span:last-child{letter-spacing:2px;color:#949ba4}
+.dc-main{display:flex;gap:14px;align-items:center}
+.dc-img{position:relative;flex:none;width:92px;height:92px}
+.dc-img .big{width:92px;height:92px;border-radius:10px;object-fit:cover;background:#1e1f22;transition:opacity .5s}
+.dc-img .small{position:absolute;right:-6px;bottom:-6px;width:30px;height:30px;border-radius:50%;object-fit:cover;border:4px solid #2b2d31;background:#1e1f22}
+.dc-txt{min-width:0}
+.dc-txt b{display:block;font-size:16px;color:#f2f3f5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dc-txt .l{font-size:13px;color:#b5bac1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.dc-time{display:flex;align-items:center;gap:6px;color:#3ba55d;font-family:'JetBrains Mono',monospace;font-size:14px;margin-top:4px}
+.dc-btn{margin-top:12px;background:#4e5058;border-radius:8px;padding:10px;text-align:center;font-weight:600;font-size:14px;color:#fff}
+.dc-member{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;background:#2b2d31}
+.dc-member .av{width:32px;height:32px;border-radius:50%;background:#5865f2 center/cover;flex:none}
+.dc-member b{font-size:14px;display:block}
+.dc-member small{font-size:12px;color:#b5bac1}
+.actions{display:flex;gap:10px}.actions .btn{flex:1}
+.welcome{position:fixed;inset:0;z-index:20;display:none;place-items:center;padding:30px;background:radial-gradient(900px 500px at 20% 0%,color-mix(in srgb,var(--accent) 25%,transparent),transparent 60%),radial-gradient(800px 500px at 100% 100%,color-mix(in srgb,var(--accent2) 20%,transparent),transparent 60%),#07070b;animation:fade .4s}
+.welcome.on{display:grid}
+.login{display:grid;grid-template-columns:1.1fr 1fr;gap:56px;width:min(1080px,100%);align-items:center}
+.lbrand{display:flex;align-items:center;gap:12px;font:700 22px 'Space Grotesk';margin-bottom:46px}.lbrand span{color:var(--accent)}
+.wlogo.sm{width:40px;height:40px;border-radius:12px;margin:0}
+.lhero{font-size:54px;line-height:1.02;letter-spacing:-.04em}.lhero span{background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lside .sub{font-size:16px;max-width:440px;margin:16px 0 30px}
+.demo{width:340px;background:#2b2d31;border-radius:12px;padding:14px;box-shadow:0 30px 70px -25px #000,0 0 0 1px rgba(255,255,255,.05);transform:rotate(-2deg);animation:float 6s ease-in-out infinite}
+@keyframes float{50%{transform:rotate(-2deg) translateY(-8px)}}
+a.btn{text-decoration:none;color:inherit}
+.dc-img .big.demoart{background:linear-gradient(135deg,#ff4fa3,#7b2ff7 55%,#ffb347);position:relative;overflow:hidden}
+.demoart::after{content:"VI";position:absolute;inset:0;display:grid;place-items:center;font:800 34px 'Space Grotesk';color:rgba(255,255,255,.92);text-shadow:0 4px 18px rgba(0,0,0,.4)}
+.perks{list-style:none;margin-top:30px;display:grid;gap:10px;color:#c9c8d8;font-size:14px}
+.perks li::before{content:"✓";color:var(--ok);font-weight:700;margin-right:10px}
+.lcard{background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:38px;backdrop-filter:blur(24px);box-shadow:var(--glow);text-align:left}
+.lcard h2{font:700 28px 'Space Grotesk';letter-spacing:-.02em}
+.btn.dsc{display:flex;gap:12px}
+.trust{margin-top:22px;padding-top:20px;border-top:1px solid var(--line);display:grid;gap:10px;font-size:13px;color:#a9a8bd}
+.trust b{color:var(--text)}
+.legal{margin-top:24px;font-size:11px;color:#6f6e84;text-align:center}
+.pulse{width:74px;height:74px;margin:6px auto 22px;border-radius:50%;display:grid;place-items:center;background:#5865f2;color:#fff;animation:ring 1.8s infinite}
+.pulse svg{width:34px;height:34px}
+@keyframes ring{0%{box-shadow:0 0 0 0 rgba(88,101,242,.6)}100%{box-shadow:0 0 0 26px rgba(88,101,242,0)}}
+@media(max-width:900px){.login{grid-template-columns:1fr}.lside{display:none}}
+.wbox{width:min(460px,100%);text-align:center}
+.wlogo{width:88px;height:88px;margin:0 auto 26px;border-radius:26px;display:grid;place-items:center;background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 20px 60px -15px var(--accent)}
+.btn.dsc{width:100%;padding:15px;font-size:15px;background:#5865f2;color:#fff;box-shadow:0 12px 34px -12px #5865f2}
+.btn.dsc:hover{background:#4752c4}
+.wme{display:flex;align-items:center;gap:16px;padding:18px;border-radius:18px;background:var(--panel);border:1px solid var(--line)}
+.wav{width:60px;height:60px;border-radius:50%;background:#5865f2 center/cover;flex:none;display:grid;place-items:center;font-weight:700;font-size:22px}
+.banner{margin:-6px 0 20px;padding:12px 16px;border-radius:14px;background:rgba(250,166,26,.12);border:1px solid rgba(250,166,26,.35);font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.modal{position:fixed;inset:0;z-index:8;background:rgba(0,0,0,.6);backdrop-filter:blur(8px);display:none;place-items:center;padding:30px}
+.modal.on{display:grid;animation:fade .25s}
+.sheet{position:relative;width:min(820px,100%);max-height:92vh;overflow:auto;background:#121219;border:1px solid var(--line);border-radius:22px;padding:28px;box-shadow:0 40px 120px -20px #000}
+.card .exe{position:absolute;bottom:auto;top:10px;right:10px;font:700 9px Inter;padding:4px 7px;border-radius:6px;background:rgba(0,0,0,.6)}
+#pp{z-index:12}
+.sheet.lb{padding:0;overflow:hidden;display:flex;flex-direction:column;max-height:92vh}
+.lbhead{display:flex;align-items:center;gap:16px;padding:22px 26px;border-bottom:1px solid var(--line)}
+.lbthumb{width:46px;aspect-ratio:2/3;border-radius:6px;background:#1e1f22 center/cover no-repeat;flex:none;box-shadow:0 6px 18px -6px #000}
+.lbthumb.wide{width:96px;aspect-ratio:16/9}
+.lbkicker{font:600 11px Inter;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+.lbhead h2{font:700 22px 'Space Grotesk';letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sheet.lb .ppbody{padding:18px 26px;overflow:auto;flex:1}
+.lbscroll{max-height:none}
+.lbgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:14px;padding:4px}
+.lbgrid.wide{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+.lbgrid .pp.wide{grid-column:auto;aspect-ratio:16/9}
+.pp .badge{position:absolute;top:6px;left:6px;font:700 9px Inter;letter-spacing:.06em;padding:3px 6px;border-radius:5px;background:rgba(0,0,0,.7)}
+.pp .badge.cur{background:var(--text);color:#111}.pp .badge.def{background:rgba(255,255,255,.18)}.pp .badge.off{background:var(--ok);color:#03140a}
+.lbfoot{display:flex;align-items:center;gap:14px;padding:16px 26px;border-top:1px solid var(--line);background:rgba(0,0,0,.25)}
+#ppReset:disabled{opacity:.35;cursor:default}
+.bdprev{position:relative;margin-top:10px;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#1e1f22 center/cover no-repeat}
+.bdfade{position:absolute;inset:0;background:linear-gradient(transparent 35%,rgba(7,7,11,.95))}
+.bdinfo{position:absolute;left:12px;right:12px;bottom:10px;display:flex;align-items:flex-end;gap:10px}
+.bdposter{width:46px;aspect-ratio:2/3;border-radius:5px;background:#1e1f22 center/cover no-repeat;box-shadow:0 6px 16px -4px #000;flex:none}
+.bdinfo b{font:700 14px 'Space Grotesk';line-height:1.15}
+.dots{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:9px;border:0;background:rgba(0,0,0,.55);color:#fff;font-weight:800;cursor:pointer;opacity:0;transition:.15s;backdrop-filter:blur(6px)}
+.card:hover .dots,.dots.open{opacity:1}
+.menu{position:fixed;z-index:15;min-width:190px;padding:6px;border-radius:12px;background:#1b1b24;border:1px solid var(--line);box-shadow:0 20px 50px -10px #000;display:none}
+.menu.on{display:block;animation:fade .15s}
+.menu button{display:block;width:100%;text-align:left;padding:9px 12px;border:0;background:none;border-radius:8px;font-size:13px;cursor:pointer;color:var(--text)}
+.menu button:hover{background:rgba(255,255,255,.07)}.menu button.danger{color:#ff8a8a}.menu hr{border:0;border-top:1px solid var(--line);margin:5px 0}
+.cust{position:absolute;bottom:58px;right:8px;font:700 10px Inter;padding:3px 7px;border-radius:6px;background:var(--accent);color:#120a10}
+.libbar{display:flex;gap:8px;margin:18px 0 4px}
+.gpage{position:relative;border-radius:20px;overflow:hidden;margin-bottom:18px;min-height:250px;background:#15151d center/cover no-repeat;border:1px solid var(--line)}
+.gpage .gfade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,7,11,.1),rgba(7,7,11,.55) 55%,rgba(7,7,11,.96))}
+.ginfo{position:relative;display:flex;gap:20px;align-items:flex-end;padding:90px 24px 22px}
+.gposter{width:112px;aspect-ratio:2/3;border-radius:10px;background:#1e1f22 center/cover no-repeat;box-shadow:0 18px 40px -12px #000;flex:none;cursor:pointer;border:2px solid rgba(255,255,255,.08)}
+.ginfo h2{font:700 30px 'Space Grotesk';letter-spacing:-.03em;line-height:1.05}
+.gbtns{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.sh{font:600 11px Inter;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:16px 0 10px}
+.sh small{text-transform:none;letter-spacing:0;font-weight:500;margin-left:6px;color:var(--ok)}
+.pp .match{position:absolute;top:6px;left:6px;font:700 9px Inter;padding:3px 6px;border-radius:5px;background:var(--ok);color:#03140a}
+.studio-opts{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+.chk{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;cursor:pointer}
+.chk input{width:17px;height:17px;accent-color:var(--accent)}
+#ppFont{min-width:240px}
+.pp .name{position:absolute;inset:auto 0 0 0;padding:22px 8px 7px;font:700 11px Inter;background:linear-gradient(transparent,rgba(0,0,0,.85))}          /* the poster picker opens on top of other windows (e.g. Add custom game) */
+.toast{z-index:13}
+.sheet.wide{width:min(1120px,100%)}
+.ppbody{display:grid;grid-template-columns:1fr 290px;gap:26px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tabs button{border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--muted);padding:8px 13px;border-radius:999px;font-size:12px;font-weight:600;cursor:pointer}
+.tabs button.on{background:var(--text);color:#111;border-color:transparent}
+.tabs button small{opacity:.6;margin-left:4px}
+.ppgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:12px;max-height:58vh;overflow:auto;padding:4px;grid-auto-flow:dense}
+.pp{position:relative;border-radius:10px;overflow:hidden;cursor:pointer;aspect-ratio:2/3;background:var(--panel2);border:2px solid transparent;transition:transform .15s}
+.pp.wide{grid-column:span 2;aspect-ratio:auto}
+.pp img{width:100%;height:100%;object-fit:cover;display:block}
+.pp:hover{transform:translateY(-3px)}
+.pp.on{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent)}
+.pp.on::after{content:"✓";position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#120a10;font-weight:800;display:grid;place-items:center;font-size:13px}
+.pp .tag{position:absolute;left:6px;bottom:6px;font:700 9px Inter;letter-spacing:.06em;padding:3px 6px;border-radius:5px;background:rgba(0,0,0,.65);max-width:calc(100% - 12px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ppright h4{font:600 11px Inter;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.dc-img .big.ppsq{background:#1e1f22 center/cover no-repeat}   /* Discord crops to the middle square */
+.ppposter{margin-top:10px;width:150px;aspect-ratio:2/3;border-radius:12px;background:#1e1f22 center/cover no-repeat;box-shadow:0 20px 40px -18px #000}
+.drop{display:grid;place-items:center;gap:6px;text-align:center;padding:42px 20px;border:2px dashed rgba(255,255,255,.14);border-radius:16px;cursor:pointer;color:var(--muted);transition:.2s}
+.drop b{color:var(--text)}.drop small{font-size:12px}
+.drop:hover,.drop.over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.cgposter{flex:none;width:150px;aspect-ratio:2/3;border-radius:14px;border:2px dashed rgba(255,255,255,.16);background:rgba(255,255,255,.03) center/cover no-repeat;color:var(--muted);font-weight:700;cursor:pointer;display:grid;place-items:center;text-align:center;line-height:1.6}
+.cgposter.set{border:0}.cgposter.set span{display:none}
+.noart{width:100%;height:100%;display:grid;place-content:center;gap:8px;text-align:center;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 45%,#1a1a24),color-mix(in srgb,var(--accent2) 35%,#1a1a24))}
+.noart span{font:700 54px 'Space Grotesk';color:rgba(255,255,255,.9)}.noart small{font-size:11px;color:rgba(255,255,255,.7);padding:0 10px}
+@media(max-width:900px){.ppbody{grid-template-columns:1fr}}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(30px);opacity:0;padding:12px 18px;border-radius:12px;background:#1b1b24;border:1px solid var(--line);font-size:13px;transition:.3s;z-index:9;max-width:520px;box-shadow:var(--glow)}
+.toast.on{opacity:1;transform:translateX(-50%)}
+.toast.err{border-color:rgba(240,71,71,.5)}
+.steps li{margin:0 0 10px 18px;line-height:1.55;font-size:13px;color:#c9c8d8}
+code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06);padding:2px 6px;border-radius:6px}
+.spin{width:16px;height:16px;border:2px solid rgba(255,255,255,.2);border-top-color:var(--accent);border-radius:50%;animation:sp 1s linear infinite;display:inline-block}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media(max-width:1180px){.app{grid-template-columns:76px 1fr 360px}.brand div,.nav span,.status{display:none}}
+</style>
+</head>
+<body>
+<div id="backdrop"></div><div class="noise"></div>
+<div class="app">
+  <aside>
+    <div class="brand"><div class="logo"><svg width="18" height="18" viewBox="0 0 24 24" fill="#120a10"><path d="M7 6h10a5 5 0 0 1 4.9 6l-1 5a3 3 0 0 1-5.2 1.4L14 16h-4l-1.7 2.4A3 3 0 0 1 3.1 17l-1-5A5 5 0 0 1 7 6Zm1 3v2H6v2h2v2h2v-2h2v-2h-2V9H8Zm8 1a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm2 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/></svg></div><div>kosaksi<span style="color:var(--accent)">.co</span><small>Live activity for Discord</small></div></div>
+    <button class="nav on" data-page="library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>My Games</span></button>
+    <button class="nav" data-page="discover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Discover</span></button>
+    <button class="nav" data-page="customize"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Customize</span></button>
+    <button class="nav" data-page="updates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 4v5h-5"/><path d="M12 8v5l3 2"/></svg><span>Updates</span><i class="udot" id="uDot"></i></button>
+    <button class="nav" data-page="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg><span>Settings</span></button>
+    <div class="status"><span class="dot" id="dot"></span><b id="connTxt">Not connected</b><div class="who" id="who">Open Discord desktop</div></div>
+  </aside>
+
+  <main>
+    <!-- DISCOVER -->
+    <section class="page" id="p-discover">
+      <h1>What are you <span>playing?</span></h1>
+      <p class="sub">Search any game on any platform: PC, PlayStation, Xbox, Nintendo, mobile. Pick one, style it, and go live on your Discord profile.</p>
+      <form class="search" id="searchForm">
+        <input id="q" type="search" placeholder="Search any game: GTA 5, BGMI, Zelda, Free Fire…" autocomplete="off" spellcheck="false">
+        <button class="btn primary" type="submit">Search</button>
+      </form>
+      <div id="results"><div class="empty">Start typing a game's name. Short names work too, like <b>gta 5</b> or <b>BGMI</b>.</div></div>
+    </section>
+
+    <!-- CUSTOMIZE -->
+    <section class="page" id="p-customize">
+      <h1>Make it <span>yours</span></h1>
+      <p class="sub" id="custSub">Pick a game in Discover first.</p>
+      <div id="custForm" style="display:none">
+        <div class="gpage" id="gpage"><div class="gfade"></div>
+          <div class="ginfo"><div class="gposter" id="gPoster" title="Change poster"></div>
+            <div style="min-width:0"><div class="hint" id="gMeta"></div><h2 id="gTitle"></h2>
+              <div class="gbtns"><button class="btn sm" id="gChangePoster" type="button">Change poster…</button><button class="btn sm" id="gChangeBackdrop" type="button">Change backdrop…</button>
+              <button class="btn sm" id="gReset" type="button" style="display:none">↺ Reset</button></div></div></div></div>
+        <div class="box" id="titleBox">
+          <label class="f">Game name (the bold title on your card)<input id="c_name"></label>
+          <p class="hint">This is exactly what your Discord card shows in bold.</p>
+        </div>
+
+        <div class="box">
+          <label class="f">Extra line under the title (optional, leave empty for the clean look)<input id="c_status" placeholder="empty"></label>
+          <div class="chips" id="statusChips"></div>
+        </div>
+
+        <div class="box">
+          <label class="f" style="margin:0">What your Discord card shows</label>
+          <div class="seg" id="styleSeg">
+            <button data-v="poster">Poster</button><button data-v="artwork">Wide art</button><button data-v="slideshow">Slideshow</button>
+          </div>
+          <div id="framesWrap"><div class="hint" style="margin-bottom:8px">Click any frame to use it as the main image</div><div class="frames" id="frames"></div></div>
+          <label class="f" id="slideWrap" style="display:none">Change frame every <b id="slideVal">30</b> seconds<input type="range" id="c_slide" min="20" max="120" step="5" value="30" style="padding:0"></label>
+          <div class="row">
+            <label class="f">Badge image URL (small circle)<input id="c_small" placeholder="optional, e.g. a platform logo"></label>
+            <label class="f">Badge hover text<input id="c_smalltext" placeholder="Playing on PC"></label>
+          </div>
+        </div>
+
+        <div class="box">
+          <label class="f" style="margin:0">Timer</label>
+          <div class="seg" id="timerSeg"><button data-v="elapsed">Elapsed (00:42)</button><button data-v="session">Countdown</button><button data-v="off">Hidden</button></div>
+          <label class="f" id="sessWrap" style="display:none">Session length (minutes)<input id="c_sess" type="number" min="1" value="60"></label>
+          <div class="toggle"><div class="hint">Keep the timer running when you update the card</div><button class="switch on" id="c_keep"></button></div>
+        </div>
+
+        <div class="box">
+          <label class="f" style="margin:0 0 4px">Buttons <span class="hint">(up to 2, other people can click them)</span></label>
+          <div class="chips" id="btnChips"></div>
+          <div class="row"><label class="f">Button 1 label<input id="b1l" maxlength="32"></label><label class="f">Button 1 link<input id="b1u"></label></div>
+          <div class="row"><label class="f">Button 2 label<input id="b2l" maxlength="32"></label><label class="f">Button 2 link<input id="b2u"></label></div>
+        </div>
+
+        <div class="box">
+          <label class="f" style="margin:0 0 4px">Advanced</label>
+          <div class="row">
+            <label class="f">Auto-start when this program runs<input id="c_exe" placeholder="GTA6.exe" list="procList"></label>
+            <div style="display:flex;align-items:flex-end;padding-bottom:14px"><button class="btn" id="loadProcs" type="button" style="width:100%">Show running programs</button></div>
+          </div>
+          <label class="f">Use a different Discord Application for this game (optional)<input id="c_appid" placeholder="leave empty to use kosaksi.co"></label>
+          <datalist id="procList"></datalist>
+        </div>
+      </div>
+    </section>
+
+    <!-- LIBRARY -->
+    <section class="page on" id="p-library">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap">
+        <div><div class="ubanner" id="uBanner"><span>✨ <b>kosaksi.co <span id="uBanVer"></span></b> is available.</span><button class="btn sm primary" id="uBanGo">See what's new</button></div>
+      <h1>My <span>games</span></h1>
+        <p class="sub" style="margin-bottom:0" id="libSub">Link a game's .exe once. Every time you open it, it shows on your Discord profile with its poster and timer.</p></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="addCustom" style="padding:14px 18px;font-size:15px">✎ Add custom game</button>
+        <button class="btn primary" id="addExe" style="padding:14px 22px;font-size:15px">＋ Add game (.exe)</button></div>
+      </div>
+      <div id="mismatch" class="banner" style="display:none;margin-top:18px"><span id="mismatchTxt"></span><button class="btn sm" id="mismatchBtn">Switch account</button></div>
+      <div class="libbar" id="libBar"></div>
+      <div id="libGrid" style="margin-top:8px"></div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="page" id="p-updates">
+      <h1><span>Updates</span></h1>
+      <p class="sub">New versions of kosaksi.co, with what's changed. Updating keeps your games, posters and login.</p>
+      <div class="box">
+        <div class="uhero"><div class="ico" id="uIco">✓</div>
+          <div style="flex:1"><h2 id="uTitle">You're up to date</h2><div class="uver" id="uSub">kosaksi.co</div></div>
+          <button class="btn primary" id="uAction" style="display:none">Update now</button>
+          <button class="btn" id="uCheck">Check for updates</button></div>
+        <div class="ubar" id="uBar" style="display:none"><i id="uBarFill"></i></div>
+        <p class="hint" id="uMsg" style="margin:10px 0 0"></p>
+        <div class="notes" id="uNotes"></div>
+      </div>
+      <div class="box">
+        <div class="toggle" style="margin-bottom:12px"><div><b style="font-size:14px">Install updates automatically</b><div class="hint">Gets new versions by itself, never while a game is showing on your profile. kosaksi.co restarts in a few seconds and shows what's new.</div></div><button class="switch" id="uAutoInstall"></button></div>
+        <div class="toggle"><div><b style="font-size:14px">Check for updates</b><div class="hint">A minute after kosaksi.co starts, then every 6 hours.</div></div><button class="switch" id="uAuto"></button></div>
+      </div>
+      <div class="box uhist"><label class="f" style="margin:0 0 6px">Release history</label><div id="uHist"><p class="hint">Press <b>Check for updates</b> to see every version.</p></div></div>
+    </section>
+
+    <section class="page" id="p-settings">
+      <h1><span>Settings</span></h1>
+      <p class="sub">Your account and preferences.</p>
+      <div class="box"><label class="f" style="margin:0 0 12px">Discord account</label>
+        <div style="display:flex;align-items:center;gap:14px"><div class="wav" id="sAv" style="width:48px;height:48px;font-size:18px"></div>
+        <div style="flex:1"><b id="sName">Not logged in</b><div class="hint" id="sUser"></div></div>
+        <button class="btn sm" id="sSwitch">Switch account</button><button class="btn sm danger" id="sLogout">Log out</button></div>
+      </div>
+      <div class="box">
+        <label class="f">Default Discord Application ID (used when a game has none)<input id="s_cid" placeholder="e.g. 1312345678901234567"></label>
+        <ol class="steps">
+          <li>Open <a href="https://discord.com/developers/applications" target="_blank">discord.com/developers/applications</a> and click <b>New Application</b>.</li>
+          <li>Name it anything, for example <code>kosaksi.co</code>. This is your default. For the clean look, give each game its own Application named after the game (Customize helps you do it in one click).</li>
+          <li>Copy the <b>Application ID</b> from General Information and paste it above.</li>
+        </ol>
+      </div>
+      <div class="box">
+        <label class="f">RAWG API key (optional, recommended)<input id="s_rawg" placeholder="free at rawg.io/apidocs"></label>
+        <label class="f" style="margin-top:16px">SteamGridDB API key (optional): community posters<input id="s_sgdb" placeholder="free at steamgriddb.com/profile/preferences/api"></label>
+        <p class="hint">Adds thousands of fan-made posters and banners to <b>Change poster</b>, like picking an alternate poster on Letterboxd. Get a free key from <a href="https://www.steamgriddb.com/profile/preferences/api" target="_blank">steamgriddb.com</a>.</p>
+        <p class="hint">Search already finds every game on every platform without a key. A free key from <a href="https://rawg.io/apidocs" target="_blank">rawg.io/apidocs</a> adds extra screenshots for slideshows.</p>
+      </div>
+      <div class="box">
+        <div class="toggle" id="startupRow" style="margin-bottom:12px"><div><b style="font-size:14px" id="startupTitle">Start with Windows</b><div class="hint">Runs quietly in the background, so your games show up even if you never open this window.</div></div><button class="switch" id="s_startup"></button></div>
+        <div class="toggle"><div><b style="font-size:14px">Auto-detect games</b><div class="hint">Go live when a saved game's program starts, and stop when it closes.</div></div><button class="switch" id="s_auto"></button></div>
+      </div>
+      <div class="box">
+        <label class="f" style="margin:0 0 10px">Theme</label>
+        <div class="swatches" id="themes"></div>
+      </div>
+      <div style="display:flex;gap:10px"><button class="btn primary" id="saveSettings">Save settings</button>
+      <button class="btn danger" id="quitApp">Quit kosaksi.co</button></div>
+      <p class="hint" style="margin-top:10px">Closing this window keeps kosaksi.co running in the background so your games still show. Use Quit to stop it completely.</p>
+    </section>
+  </main>
+
+  <!-- PREVIEW -->
+  <div class="right">
+    <h4><span>Profile preview</span><span id="liveBadge"></span></h4>
+    <div class="dc-profile">
+      <div class="dc-banner" id="pvBanner"><div class="dc-avatar" id="pvAvatar">?</div></div>
+      <div class="dc-body">
+        <div class="dc-name" id="pvUser">You</div>
+        <div class="dc-act">
+          <div class="dc-head"><span id="pvHead">Playing</span><span>•••</span></div>
+          <div class="dc-main">
+            <div class="dc-img"><img class="big" id="pvImg" alt=""><img class="small" id="pvSmall" alt="" style="display:none"></div>
+            <div class="dc-txt">
+              <b id="pvApp">Pick a game</b>
+              <div class="l" id="pvDetails"></div>
+              <div class="l" id="pvState"></div>
+              <div class="dc-time" id="pvTime"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 6h10a5 5 0 0 1 4.9 6l-1 5a3 3 0 0 1-5.2 1.4L14 16h-4l-1.7 2.4A3 3 0 0 1 3.1 17l-1-5A5 5 0 0 1 7 6Zm1 3v2H6v2h2v2h2v-2h2v-2h-2V9H8Zm8 1a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm2 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/></svg><span id="pvClock">00:00</span></div>
+            </div>
+          </div>
+          <div id="pvBtns"></div>
+        </div>
+      </div>
+    </div>
+    <h4>In the member list</h4>
+    <div class="dc-member"><div class="av" id="pvMemAv"></div><div><b id="pvMemName">You</b><small id="pvMemTxt">Playing …</small></div></div>
+    <div class="actions">
+      <button class="btn primary" id="goLive">Go live</button>
+      <button class="btn danger" id="stopLive">Stop</button>
+    </div>
+    <button class="btn" id="saveLib">☆ Save to library</button>
+    <p class="hint">Your own card doesn't show buttons to you. Discord only shows them to other people.</p>
+  </div>
+</div>
+<div class="welcome" id="welcome">
+  <div class="login">
+    <section class="lside">
+      <div class="lbrand"><div class="wlogo sm"><svg width="22" height="22" viewBox="0 0 24 24" fill="#120a10"><path d="M7 6h10a5 5 0 0 1 4.9 6l-1 5a3 3 0 0 1-5.2 1.4L14 16h-4l-1.7 2.4A3 3 0 0 1 3.1 17l-1-5A5 5 0 0 1 7 6Zm1 3v2H6v2h2v2h2v-2h2v-2h-2V9H8Zm8 1a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm2 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/></svg></div><div>kosaksi<span>.co</span></div></div>
+      <h1 class="lhero">Your game.<br>On your <span>Discord.</span></h1>
+      <p class="sub">Link any game once. Every time you play, your profile shows its poster and a live timer, automatically.</p>
+      <div class="demo">
+        <div class="dc-head"><span>Playing</span><span>•••</span></div>
+        <div class="dc-main"><div class="dc-img"><div class="big demoart"></div></div>
+          <div class="dc-txt"><b id="demoName">Grand Theft Auto VI</b><div class="dc-time"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 6h10a5 5 0 0 1 4.9 6l-1 5a3 3 0 0 1-5.2 1.4L14 16h-4l-1.7 2.4A3 3 0 0 1 3.1 17l-1-5A5 5 0 0 1 7 6Z"/></svg><span id="demoClock">00:00</span></div></div></div>
+        <div class="dc-btn">Get on Steam</div>
+      </div>
+      <ul class="perks"><li>Any game: PC, Mac, Steam or not</li><li>Real posters from game databases</li><li>Starts and stops by itself</li></ul>
+    </section>
+    <section class="lcard">
+      <div id="wStep1">
+        <h2>Log in</h2>
+        <p class="sub" style="margin:6px 0 26px">Use your Discord account to start using kosaksi.co.</p>
+        <button class="btn dsc" id="wLogin"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.6 5.3A17 17 0 0 0 15.4 4l-.5 1.1a15.6 15.6 0 0 0-5.8 0L8.6 4a17 17 0 0 0-4.2 1.3C1.7 9.3 1 13.2 1.3 17a17.2 17.2 0 0 0 5.2 2.6l1.1-1.8a11 11 0 0 1-1.7-.8l.4-.3a12.2 12.2 0 0 0 11.4 0l.4.3c-.5.3-1.1.6-1.7.8l1.1 1.8a17.1 17.1 0 0 0 5.2-2.6c.4-4.4-.7-8.3-2.9-11.7ZM8.5 14.7c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1Zm7 0c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1Z"/></svg><span>Continue with Discord</span></button>
+        <p class="hint" id="wErr" style="color:#ff8a8a;margin-top:14px;min-height:18px"></p>
+        <div class="trust">
+          <div>🔒 You log in on <b>discord.com</b>. kosaksi.co never sees your password.</div>
+          <div>👤 kosaksi.co only gets your name and profile picture.</div>
+          <div>↩︎ You can log out or remove access any time.</div>
+        </div>
+      </div>
+      <div id="wWait" style="display:none;text-align:center">
+        <div class="pulse"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.6 5.3A17 17 0 0 0 15.4 4l-.5 1.1a15.6 15.6 0 0 0-5.8 0L8.6 4a17 17 0 0 0-4.2 1.3C1.7 9.3 1 13.2 1.3 17a17.2 17.2 0 0 0 5.2 2.6l1.1-1.8a11 11 0 0 1-1.7-.8l.4-.3a12.2 12.2 0 0 0 11.4 0l.4.3c-.5.3-1.1.6-1.7.8l1.1 1.8a17.1 17.1 0 0 0 5.2-2.6c.4-4.4-.7-8.3-2.9-11.7ZM8.5 14.7c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1Zm7 0c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1Z"/></svg></div>
+        <h2>Approve in your browser</h2>
+        <p class="sub" style="margin:8px 0 22px">A Discord page opened. Click <b>Authorize</b> there, then come back here.</p>
+        <a class="btn" id="wReopen" target="_blank" rel="noopener" style="width:100%">Page didn't open? Open it again</a>
+        <button class="btn" id="wCancel" style="width:100%;margin-top:10px;background:none">Cancel</button>
+      </div>
+      <div id="wStep2" style="display:none">
+        <h2>Welcome!</h2>
+        <p class="sub" style="margin:6px 0 20px">You're logged in with Discord.</p>
+        <div class="wme"><div class="wav" id="wAv"></div><div style="text-align:left"><b id="wName" style="font-size:18px"></b><div class="hint" id="wUser"></div></div></div>
+        <button class="btn primary" id="wGo" style="width:100%;padding:14px;font-size:15px;margin-top:22px">Continue to kosaksi.co</button>
+        <button class="btn" id="wNot" style="width:100%;margin-top:10px;background:none">Not you? Log in with another account</button>
+      </div>
+      <p class="legal">By continuing you let kosaksi.co show your game activity on Discord.</p>
+    </section>
+  </div>
+</div>
+<div class="modal" id="wiz"><div class="sheet">
+  <button class="btn sm" id="wizClose" style="position:absolute;top:16px;right:16px">✕</button>
+  <h2 style="font-family:'Space Grotesk';font-size:24px">Link <span style="color:var(--accent)">game</span></h2>
+  <p class="hint" id="wizPath" style="margin:4px 0 18px;word-break:break-all"></p>
+  <form class="search" id="wizSearch" style="margin-bottom:6px"><input id="wizName" placeholder="Game name"><button class="btn primary" type="submit">Search</button></form>
+  <p class="hint">The name above is what your Discord card shows. Pick the poster below; search again if the game isn't right.</p>
+  <div class="grid" id="wizGrid" style="grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:14px;max-height:340px;overflow:auto;padding:4px"></div>
+  <p class="hint" style="margin-top:10px">Not in the list, or want your own picture? <a href="#" id="wizCustom">Add it as a custom game</a></p>
+  <div class="actions" style="margin-top:14px"><button class="btn primary" id="wizSave" style="flex:2">Save game</button></div>
+</div></div>
+<div class="modal" id="pp"><div class="sheet wide lb">
+  <header class="lbhead">
+    <div class="lbthumb" id="lbThumb"></div>
+    <div style="flex:1;min-width:0">
+      <div class="lbkicker" id="lbKicker">Select your preferred poster</div>
+      <h2 id="lbTitle"></h2>
+      <div class="hint" id="lbMeta"></div>
+    </div>
+    <button class="btn sm" id="ppClose">✕</button>
+  </header>
+  <div class="ppbody">
+    <div style="min-width:0">
+      <div class="tabs" id="ppTabs"></div>
+      <div id="ppDesignOpts" class="studio-opts" style="display:none">
+        <label class="chk"><input type="checkbox" id="ppTitleOn" checked> Put the game's name on it</label>
+        <div class="seg" id="ppFont" style="margin:0"><button data-v="bold" class="on">Bold</button><button data-v="neon">Neon</button><button data-v="retro">Retro</button></div>
+      </div>
+      <div id="ppGrid" class="lbscroll"></div>
+      <div id="ppYours" style="display:none">
+        <label class="drop" id="ppDrop"><input type="file" id="ppFile" accept="image/png,image/jpeg,image/gif,image/webp" hidden>
+          <div style="font-size:30px">⬆</div><b>Drop an image here, or click to choose one</b><small id="ppDropHint">PNG, JPG, GIF or WebP · up to 8 MB</small></label>
+        <label class="f" style="margin-top:16px">…or paste an image link<input id="ppLink" placeholder="https://…"></label>
+        <p class="hint">An image from your computer is uploaded to <b>catbox.moe</b> for a public link, because Discord can only show images from the web. Anyone with that link can see it.</p>
+      </div>
+      <p class="hint" id="ppMsg" style="margin-top:10px"></p>
+    </div>
+    <aside class="ppright">
+      <div id="ppPrevPoster">
+        <h4>On your Discord card</h4>
+        <div class="dc-act" style="margin-top:10px"><div class="dc-head"><span>Playing</span><span>•••</span></div>
+          <div class="dc-main"><div class="dc-img"><div class="big ppsq" id="ppPrev"></div></div>
+          <div class="dc-txt"><b id="ppName"></b><div class="dc-time"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 6h10a5 5 0 0 1 4.9 6l-1 5a3 3 0 0 1-5.2 1.4L14 16h-4l-1.7 2.4A3 3 0 0 1 3.1 17l-1-5A5 5 0 0 1 7 6Z"/></svg>12:34</div></div></div></div>
+        <h4 style="margin-top:18px">In your library</h4>
+        <div class="ppposter" id="ppPoster"></div>
+      </div>
+      <div id="ppPrevBack" style="display:none">
+        <h4>On the game's page</h4>
+        <div class="bdprev" id="ppBack"><div class="bdfade"></div><div class="bdinfo"><div class="bdposter" id="ppBackPoster"></div><b id="ppBackName"></b></div></div>
+        <p class="hint" style="margin-top:12px">Backdrops show in kosaksi.co: on the game's page and your profile preview. Discord itself only shows the poster.</p>
+      </div>
+    </aside>
+  </div>
+  <footer class="lbfoot">
+    <button class="btn" id="ppReset" style="background:none">↺ Reset to default</button>
+    <span class="hint" id="ppState"></span>
+    <div style="display:flex;gap:10px;margin-left:auto"><button class="btn" id="ppCancel">Cancel</button><button class="btn primary" id="ppSave">Save</button></div>
+  </footer>
+</div></div>
+<div class="modal" id="cg"><div class="sheet">
+  <button class="btn sm" id="cgClose" style="position:absolute;top:16px;right:16px">✕</button>
+  <h2 style="font-family:'Space Grotesk';font-size:24px">Add a <span style="color:var(--accent)">custom game</span></h2>
+  <p class="hint" style="margin:4px 0 20px">For games that aren't in any database: indie builds, mods, emulators, servers, anything you play.</p>
+  <div style="display:flex;gap:22px;align-items:flex-start">
+    <button class="cgposter" id="cgPoster" type="button"><span>＋<br>Poster</span></button>
+    <div style="flex:1">
+      <label class="f">Game name<input id="cgName" placeholder="e.g. Minecraft: Our SMP" maxlength="128"></label>
+      <label class="f">Extra line under the name (optional)<input id="cgStatus" placeholder="e.g. Survival · Day 120"></label>
+      <label class="f">Program that starts it (optional)
+        <div style="display:flex;gap:8px;margin-top:7px"><input id="cgExe" readonly placeholder="None: start it with Go live" style="margin:0"><button class="btn" id="cgPick" type="button">Choose…</button></div></label>
+      <p class="hint">With a program, it shows on Discord by itself whenever that program runs.</p>
+    </div>
+  </div>
+  <div class="actions" style="margin-top:20px"><button class="btn primary" id="cgSave">Add game</button></div>
+</div></div>
+<div class="menu" id="menu"></div>
+<div class="modal" id="wn"><div class="sheet"><div class="uhero"><div class="ico">🎉</div><div><h2 id="wnTitle">What's new</h2><div class="uver" id="wnSub"></div></div></div>
+  <div class="notes" id="wnNotes"></div><div style="display:flex;justify-content:flex-end;margin-top:18px"><button class="btn primary" id="wnOk">Got it</button></div></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+let selFromLive = false;
+let S = {}, sel = null, results = [], tick = null, liveStart = null;
+
+const THEMES = {
+  "Vice City": ["#ff4fa3","#ffb347"], "Blurple": ["#5865f2","#9b84ff"], "Toxic": ["#39ff88","#00d4ff"],
+  "Crimson": ["#ff3b3b","#ff9a3c"], "Gold": ["#f5c451","#fff0a8"], "Ice": ["#5ee7ff","#b28dff"], "Mono": ["#e6e6e6","#8a8a8a"]
+};
+const STATUS_PRESETS = ["Story Mode","Online · Free Roam","Ranked","Exploring the map","Chilling","Speedrunning","With the squad","Grinding"];
+const BTN_PRESETS = g => [
+  ["Get on Steam", g.steam_id ? "https://store.steampowered.com/app/"+g.steam_id : "https://store.steampowered.com/search/?term="+encodeURIComponent(g.name||"")],
+  ["Watch trailer", "https://www.youtube.com/results?search_query="+encodeURIComponent((g.name||"")+" trailer")],
+  ["Game page", g.url||""], ["My Twitch", "https://twitch.tv/"], ["Join my server", "https://discord.gg/"]
+];
+
+function store(k,v){try{v===undefined?0:localStorage.setItem(k,JSON.stringify(v));return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
+function toast(msg, err){const t=$("#toast");t.textContent=msg;t.className="toast on"+(err?" err":"");clearTimeout(t._h);t._h=setTimeout(()=>t.className="toast",3800)}
+async function api(path, body){
+  const r = await fetch(path, body ? {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)} : {});
+  const j = await r.json();
+  if(r.status===401 && j.login_required){ S.account=null; showWelcome("Please log in with Discord first."); }
+  if(!r.ok && j.error) throw new Error(j.error); return j;
+}
+function nextImg(img){ const l=(img.dataset.fb||"").split("|").filter(Boolean); if(!l.length){img.onerror=null;return;}
+  img.dataset.fb=l.slice(1).join("|"); img.src=l[0]; }
+function esc(s){return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+
+/* ---------- theme ---------- */
+function applyTheme(name){const [a,b]=THEMES[name]||THEMES["Vice City"];document.documentElement.style.setProperty("--accent",a);document.documentElement.style.setProperty("--accent2",b);store("theme",name);
+  $("#themes").innerHTML=Object.entries(THEMES).map(([n,[x,y]])=>`<div class="sw ${n===name?"on":""}" title="${n}" data-t="${n}" style="background:linear-gradient(135deg,${x},${y})"></div>`).join("");}
+$("#themes").onclick=e=>{const t=e.target.dataset.t;if(t)applyTheme(t)};
+applyTheme(store("theme")||"Vice City");
+
+/* ---------- nav ---------- */
+function go(p){$$(".nav").forEach(n=>n.classList.toggle("on",n.dataset.page===p));$$(".page").forEach(x=>x.classList.toggle("on",x.id==="p-"+p));if(p==="library")renderLib()}
+$$(".nav").forEach(n=>n.onclick=()=>go(n.dataset.page));
+
+/* ---------- state polling ---------- */
+async function refresh(){
+  try{ S = await api("/api/state"); }catch(e){ return; }
+  const live = !!S.current, err = S.error;
+  $("#dot").className = "dot " + (err ? "bad" : (S.connected ? "ok" : ""));
+  $("#connTxt").textContent = err ? "Problem" : S.connected ? "Connected" : "Ready";
+  $("#who").textContent = err ? err : (S.user||S.account) ? "@"+(S.user||S.account).username : (S.config.client_id ? "Connects when you go live" : "Add your Application ID in Settings");
+  $("#liveBadge").innerHTML = live ? `<span class="livebadge"><i></i>LIVE${S.auto?" · AUTO":""}</span>` : "";
+  liveStart = live ? S.started_at*1000 : null;
+  const me=S.user||S.account;
+  if(me){ setAv($("#pvAvatar"),me); $("#pvMemAv").style.backgroundImage=avatarCSS(me);
+    $("#pvUser").textContent=$("#pvMemName").textContent=me.global_name||me.username;}
+  renderAccount();
+  if(libSig()!==window._libSig && $("#p-library").classList.contains("on")) renderLib();
+  if(!sel && S.current){ sel = {style:"poster",timer:"elapsed",keep_timer:true,buttons:[],...S.current}; selFromLive=true; fillForm(); }
+  else if(selFromLive && !S.current && !$("#p-customize").classList.contains("on")){ sel=null; selFromLive=false; }
+  preview();
+}
+setInterval(refresh, 3000);
+setInterval(()=>{ if(waitingLogin) refresh(); }, 1000);
+
+/* ---------- search ---------- */
+/* search as you type, like a search engine: every keystroke waits a moment, and only the newest answer is shown */
+let searchSeq=0, searchT=null, lastQ="";
+async function runSearch(q, now){
+  q=(q||"").trim(); if(q===lastQ && !now) return; lastQ=q;
+  const my=++searchSeq;
+  if(q.length<2){ $("#results").innerHTML=`<div class="empty">Start typing a game's name. Short names work too, like <b>gta 5</b> or <b>BGMI</b>.</div>`; return; }
+  if(!results.length || now) $("#results").innerHTML = `<div class="empty"><span class="spin"></span></div>`;
+  else $("#results").style.opacity=.55;
+  try{
+    const j = await api("/api/search?q="+encodeURIComponent(q));
+    if(my!==searchSeq) return;                      // a newer search has started
+    results = j.results; $("#results").style.opacity="";
+    if(j.errors.length && !results.length) toast(j.errors.join(" · "), true);
+    $("#results").innerHTML = results.length ? `<div class="grid">${results.map((g,i)=>cardHTML(g,i)).join("")}</div>`
+      : `<div class="empty">No game called “${esc(q)}” found. Check the spelling, or <a id="asCustom">add it as a custom game</a>.</div>`;
+  }catch(err){ if(my===searchSeq){ $("#results").style.opacity=""; $("#results").innerHTML=`<div class="empty">Search failed: ${esc(err.message)}</div>`; } }
+}
+$("#searchForm").onsubmit = e => { e.preventDefault(); clearTimeout(searchT); runSearch($("#q").value, true); };
+$("#q").oninput = () => { clearTimeout(searchT); searchT=setTimeout(()=>runSearch($("#q").value), 320); };
+$("#results").addEventListener("click", e => { if(e.target.id==="asCustom") openCustom({name:$("#q").value.trim()}); });
+function platChips(g){ const p=g.platforms||[]; if(!p.length) return "";
+  return `<div class="plats">${p.slice(0,4).map(x=>`<i>${esc(x)}</i>`).join("")}${p.length>4?`<i>+${p.length-4}</i>`:""}</div>`; }
+function cardHTML(g,i,lib){
+  const fb = g.header || g.artwork || "";
+  return `<div class="card ${sel&&sel.uid===g.uid?"sel":""}" data-i="${i}" data-lib="${lib?1:""}">
+    ${(g.custom_image||g.poster||fb) ? `<img src="${esc(g.custom_image||g.poster||fb)}" data-fb="${esc([g.header,g.capsule].filter(Boolean).join("|"))}" onerror="nextImg(this)" loading="lazy">`
+      : `<div class="noart"><span>${esc((g.name||"?").trim().slice(0,1).toUpperCase())}</span><small>${lib?"Click 🖼 to add a poster":""}</small></div>`}
+    <span class="src">${esc(g.source||"")}</span>${S.current&&S.current.uid===g.uid?'<span class="live">LIVE</span>':(lib&&g.exe?'<span class="exe">'+((S.running_exes||[]).includes(g.exe.toLowerCase())?"RUNNING":"WAITING")+'</span>':"")}
+    <div class="meta"><b>${esc(g.name)}</b><small>${esc([lib&&g.exe?"⚡ "+g.exe:"",g.year,g.genres].filter(Boolean).join(" · "))}</small>${lib?"":platChips(g)}</div></div>`;
+}
+$("#results").onclick = e => { const c=e.target.closest(".card"); if(c) pick(results[+c.dataset.i]); };
+
+async function pick(g, fromLib){
+  selFromLive = false;
+  const saved = (S.library||[]).find(x=>x.uid===g.uid);
+  sel = fromLib ? {...g} : {...(saved||{}), ...g, ...(saved?{name:saved.name}:{})};
+  sel.style ??= "poster"; sel.timer ??= "elapsed"; sel.keep_timer ??= true; sel.buttons ??= [];
+  if(!sel.buttons.length && sel.steam_id) sel.buttons=[{label:"Get on Steam",url:"https://store.steampowered.com/app/"+sel.steam_id}];
+  $$(".card").forEach(c=>c.classList.remove("sel")); fillForm(); preview(); go("customize");
+  if(sel.source==="Steam" && !sel.screenshots?.length){
+    try{const d=await api("/api/steam_details?id="+sel.steam_id); Object.assign(sel,{screenshots:d.screenshots,genres:d.genres||sel.genres,year:d.year||sel.year,header:d.header||sel.header}); fillForm(); preview();}catch(e){}
+  }
+}
+
+/* ---------- customize form ---------- */
+function frameList(){ return [sel.poster, sel.artwork, ...(sel.screenshots||[])].filter((v,i,a)=>v&&a.indexOf(v)===i); }
+function fillForm(){
+  if(!sel) return;
+  $("#custForm").style.display=""; $("#custSub").textContent = "Changes show in the preview right away.";
+  gpage();
+  $("#c_name").value=sel.name||""; $("#c_status").value=sel.status||"";
+  $("#c_small").value=sel.small_image||""; $("#c_smalltext").value=sel.small_text||""; $("#c_sess").value=sel.session_minutes||60;
+  $("#c_slide").value=sel.slide_seconds||30; $("#slideVal").textContent=$("#c_slide").value;
+  $("#c_exe").value=sel.exe||""; $("#c_appid").value=sel.client_id||"";
+  $("#c_keep").classList.toggle("on", sel.keep_timer!==false);
+  const b=sel.buttons||[]; ["1","2"].forEach((n,i)=>{$("#b"+n+"l").value=b[i]?.label||"";$("#b"+n+"u").value=b[i]?.url||"";});
+  segSet("#styleSeg", sel.style||"poster"); segSet("#timerSeg", sel.timer);
+  $("#statusChips").innerHTML = STATUS_PRESETS.map(s=>`<span class="chip">${s}</span>`).join("");
+  $("#btnChips").innerHTML = BTN_PRESETS(sel).map(([l,u])=>`<span class="chip" data-u="${esc(u)}">+ ${l}</span>`).join("");
+  const main = sel.custom_image || sel.poster;
+  $("#frames").innerHTML = frameList().map(f=>`<img src="${esc(f)}" class="${f===main?"on":""}" onerror="this.remove()">`).join("");
+  showConditional();
+}
+function segSet(id,v){ $$(id+" button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); }
+function segGet(id){ return $(id+" button.on")?.dataset.v; }
+function showConditional(){
+  const st=segGet("#styleSeg");
+  $("#slideWrap").style.display = st==="slideshow" ? "" : "none";
+  $("#framesWrap").style.display = st==="custom" ? "none" : "";
+  $("#sessWrap").style.display = segGet("#timerSeg")==="session" ? "" : "none";
+}
+function readForm(){
+  if(!sel) return;
+  const st = segGet("#styleSeg");
+  Object.assign(sel,{
+    name:$("#c_name").value.trim()||sel.name, status:$("#c_status").value.trim(),
+    style: st||"poster",                 /* the poster itself is chosen with Change poster */
+    small_image:$("#c_small").value.trim(), small_text:$("#c_smalltext").value.trim(),
+    timer:segGet("#timerSeg"), session_minutes:+$("#c_sess").value||60, slide_seconds:+$("#c_slide").value,
+    keep_timer:$("#c_keep").classList.contains("on"), exe:$("#c_exe").value.trim(), client_id:$("#c_appid").value.trim(),
+    buttons:[["#b1l","#b1u"],["#b2l","#b2u"]].map(([l,u])=>({label:$(l).value.trim(),url:$(u).value.trim()})).filter(b=>b.label&&b.url)
+  });
+  preview();
+}
+$("#custForm").addEventListener("input", readForm);
+$$(".seg").forEach(s=>s.onclick=e=>{const b=e.target.closest("button");if(!b)return;segSet("#"+s.id,b.dataset.v);showConditional();readForm()});
+$("#c_keep").onclick=e=>{e.currentTarget.classList.toggle("on");readForm()};
+$("#c_slide").oninput=e=>$("#slideVal").textContent=e.target.value;
+$("#statusChips").onclick=e=>{if(e.target.classList.contains("chip")){$("#c_status").value=e.target.textContent;readForm()}};
+$("#btnChips").onclick=e=>{const c=e.target.closest(".chip");if(!c)return;const label=c.textContent.slice(2);
+  const slot=!$("#b1l").value?"1":!$("#b2l").value?"2":"2";$("#b"+slot+"l").value=label;$("#b"+slot+"u").value=c.dataset.u;readForm();$("#b"+slot+"u").focus()};
+$("#frames").onclick=e=>{if(e.target.tagName!=="IMG")return;const src=e.target.getAttribute("src");
+  // move chosen frame to the front so it's the main image
+  if(src!==sel.poster){sel.screenshots=[sel.poster,...(sel.screenshots||[])].filter(x=>x&&x!==src);sel.poster=src;}
+  $$("#frames img").forEach(i=>i.classList.toggle("on",i===e.target));readForm()};
+$("#loadProcs").onclick=async()=>{const j=await api("/api/processes");$("#procList").innerHTML=j.processes.map(p=>`<option value="${esc(p)}">`).join("");$("#c_exe").focus();toast(j.processes.length+" running programs loaded. Start typing in the box.")};
+
+/* ---------- preview ---------- */
+let pvFrame=0; const APP_NAMES={};
+function appNameFor(id){ id=(id||"").trim(); if(!/^\d+$/.test(id)) return null;
+  if(!(id in APP_NAMES)){ APP_NAMES[id]=null; api("/api/appname?id="+id).then(j=>{APP_NAMES[id]=j.name;preview()}).catch(()=>{}); }
+  return APP_NAMES[id]; }
+function preview(){
+  const g = sel || S.current;
+  $("#pvApp").textContent = g ? g.name : "Pick a game";
+  $("#pvDetails").textContent = "";
+  $("#pvState").textContent = g ? (g.status||"") : "";
+  $("#pvMemTxt").innerHTML = g ? "Playing <b style='display:inline'>"+esc(g.name)+"</b>" : "Not playing";
+  let frames = g ? (g.style==="artwork" ? [g.artwork||g.poster] : g.style==="slideshow" ? [g.custom_image||g.poster,...(g.screenshots||[])] : [g.custom_image||g.poster||g.artwork]) : [];
+  frames = frames.filter(Boolean);
+  const img = frames.length ? frames[pvFrame % frames.length] : "";
+  if($("#pvImg").getAttribute("src")!==img){ img ? $("#pvImg").src = img : $("#pvImg").removeAttribute("src"); }
+  $("#pvImg").style.visibility = img ? "" : "hidden";
+  $("#pvImg").dataset.fb = g ? [g.header,g.capsule].filter(Boolean).join("|") : "";
+  $("#pvImg").onerror=()=>nextImg($("#pvImg"));
+  $("#backdrop").style.backgroundImage = g ? `url("${g.backdrop||g.artwork||img}")` : "";
+  const bd = g && (g.backdrop||g.artwork||g.header);
+  $("#pvBanner").style.backgroundImage = bd ? `linear-gradient(rgba(0,0,0,.1),rgba(0,0,0,.35)),url("${bd}")` : "";
+  const sm=$("#pvSmall"); if(g&&g.small_image){sm.src=g.small_image;sm.style.display=""}else sm.style.display="none";
+  $("#pvTime").style.display = g && g.timer!=="off" ? "" : "none";
+  $("#pvBtns").innerHTML = (g?.buttons||[]).map(b=>`<div class="dc-btn">${esc(b.label)}</div>`).join("");
+}
+setInterval(()=>{pvFrame++;preview()},4000);
+function fmt(ms){ms=Math.max(0,ms);const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;const p=n=>String(n).padStart(2,"0");return (h?h+":"+p(m):p(m))+":"+p(x)}
+setInterval(()=>{const g=sel||S.current;if(!g)return;const start=(S.current&&g.uid===S.current.uid&&liveStart)||Date.now();
+  $("#pvClock").textContent = g.timer==="session" ? fmt(start+60000*(g.session_minutes||60)-Date.now())+" left" : fmt(Date.now()-start);},500);
+
+/* ---------- actions ---------- */
+$("#goLive").onclick=async()=>{ if(!sel) return toast("Pick a game first.",true); readForm();
+  if(!(sel.client_id||S.config.client_id)){go("settings");return toast("Add your Discord Application ID first.",true);}
+  const b=$("#goLive"); b.innerHTML='<span class="spin"></span>';
+  try{ await api("/api/start",{game:sel}); toast("You're live on Discord with "+sel.name); }
+  catch(e){ toast(e.message,true); } finally{ b.textContent="Go live"; refresh(); } };
+$("#stopLive").onclick=async()=>{ await api("/api/stop",{}); toast("Activity cleared."); refresh(); };
+$("#saveLib").onclick=async()=>{ if(!sel) return; readForm(); const j=await api("/api/library",{game:sel}); S.library=j.library;
+  toast(sel.exe ? "Saved. It will go live by itself when "+sel.exe+" runs." : "Saved to library."); };
+
+/* ---------- library ---------- */
+function libSig(){ return JSON.stringify([S.running_exes,S.current&&S.current.uid,(S.library||[]).map(g=>[g.uid,g.name,g.custom_image||g.poster,g.backdrop])]); }
+let libFilter="all";
+const isCustom=g=>!!(g.custom_image||g.backdrop);
+function renderLib(){
+  window._libSig=libSig();          // what's drawn now; the 3-second refresh only redraws if this changes
+  const all=S.library||[], nC=all.filter(isCustom).length;
+  if(libFilter==="custom" && !nC) libFilter="all";
+  $("#libBar").innerHTML = all.length ? `<div class="chips" style="margin:0"><span class="chip ${libFilter==="all"?"on":""}" data-f="all">All · ${all.length}</span>
+    <span class="chip ${libFilter==="custom"?"on":""}" data-f="custom">✦ Customized · ${nC}</span></div>` : "";
+  const lib=all.map((g,i)=>[g,i]).filter(([g])=>libFilter==="all"||isCustom(g));
+  $("#libGrid").innerHTML = all.length ? `<div class="grid">${lib.map(([g,i])=>cardHTML(g,i,true)).join("")}</div>` : `<div class="empty" style="padding:70px 30px"><div style="font-size:42px;margin-bottom:10px">🎮</div><b style="color:var(--text);font-size:16px">No games linked yet</b><br>Press <b>Add game</b> and choose the ${S.platform==="mac"?"game's .app":"program (.exe) you start your game with"}.</div>`;
+  $$("#libGrid .card").forEach(c=>{
+    const g=all[+c.dataset.i];
+    const d=document.createElement("button"); d.className="dots"; d.textContent="•••"; d.title="More"; d.setAttribute("aria-label","More options for "+g.name);
+    d.onclick=ev=>{ ev.stopPropagation(); openMenu(d,g); };
+    c.appendChild(d);
+    if(isCustom(g)){ const b=document.createElement("span"); b.className="cust"; b.textContent="✦"; b.title="You customized this game's "+[g.custom_image&&"poster",g.backdrop&&"backdrop"].filter(Boolean).join(" and "); c.appendChild(b); }
+    c.onclick=()=>pick(g,true);
+  });
+}
+$("#libBar").onclick=e=>{ const c=e.target.closest(".chip"); if(c){ libFilter=c.dataset.f; renderLib(); } };
+function openMenu(btn,g){
+  const m=$("#menu"), r=btn.getBoundingClientRect();
+  m.innerHTML=`<button data-a="poster">Change poster…</button><button data-a="backdrop">Change backdrop…</button>
+    ${isCustom(g)?'<button data-a="reset">↺ Reset poster and backdrop</button>':""}<hr><button data-a="open">Open game page</button><button data-a="remove" class="danger">Remove from library</button>`;
+  m.style.top=Math.min(r.bottom+6, innerHeight-230)+"px"; m.style.left=Math.max(8, r.right-200)+"px"; m.classList.add("on"); btn.classList.add("open");
+  m.onclick=async e=>{ const a=e.target.dataset.a; if(!a) return; closeMenu();
+    if(a==="poster"||a==="backdrop") changeArt(g,a);
+    if(a==="open") pick(g,true);
+    if(a==="reset"){ if(g.custom_image) await saveLibPoster(g.uid,""); if(g.backdrop) await saveLibBackdrop(g.uid,""); toast("Back to the default poster and backdrop."); }
+    if(a==="remove"){ const j=await api("/api/library",{game:g,remove:true}); S.library=j.library; renderLib(); toast("Removed "+g.name+"."); } };
+}
+function closeMenu(){ $("#menu").classList.remove("on"); $$(".dots.open").forEach(d=>d.classList.remove("open")); }
+document.addEventListener("click",e=>{ if(!e.target.closest("#menu")&&!e.target.closest(".dots")) closeMenu(); });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ closeMenu(); if($("#pp").classList.contains("on")) ppClose(); } });
+
+/* ---------- login ---------- */
+function avatarCSS(u){ return u&&u.avatar ? `url(https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=128)` : ""; }
+function setAv(el,u){ el.style.backgroundImage=avatarCSS(u); el.textContent = u&&!u.avatar ? (u.global_name||u.username||"?")[0].toUpperCase() : ""; }
+let welcomeShown=false, waitingLogin=false;
+function wShow(step){ for(const id of ["wStep1","wWait","wStep2"]) $("#"+id).style.display = id===step ? "" : "none"; }
+function showWelcome(msg){
+  welcomeShown=true; waitingLogin=false; $("#welcome").classList.add("on"); wShow("wStep1");
+  $("#wErr").textContent = msg || "";
+}
+async function startLogin(){
+  const b=$("#wLogin"); b.disabled=true;
+  try{
+    const j=await api("/api/auth/start",{});
+    $("#wReopen").href=j.url; waitingLogin=true; wShow("wWait");
+  }catch(e){ $("#wErr").textContent=e.message; }
+  finally{ b.disabled=false; }
+}
+function loginDone(a){
+  waitingLogin=false; wShow("wStep2");
+  setAv($("#wAv"),a); $("#wName").textContent=a.global_name||a.username; $("#wUser").textContent="@"+a.username;
+}
+$("#wLogin").onclick=startLogin;
+$("#wCancel").onclick=()=>{ waitingLogin=false; wShow("wStep1"); };
+$("#wNot").onclick=async()=>{ await api("/api/logout",{}); await refresh();
+  showWelcome("To use another account, log out of discord.com in your browser first, then continue."); };
+$("#wGo").onclick=()=>{ $("#welcome").classList.remove("on"); welcomeShown=false; go("library"); renderLib(); };
+$("#sSwitch").onclick=async()=>{ await api("/api/logout",{}); await refresh(); showWelcome("To use another account, log out of discord.com in your browser first, then continue."); };
+$("#mismatchBtn").onclick=$("#sSwitch").onclick;
+$("#sLogout").onclick=async()=>{ await api("/api/logout",{}); await refresh(); showWelcome("You're logged out."); };
+let demoT=Date.now()-754000;
+setInterval(()=>{ if($("#welcome").classList.contains("on")) $("#demoClock").textContent=fmt(Date.now()-demoT); },1000);
+function renderAccount(){
+  const a=S.account;
+  setAv($("#sAv"),a); $("#sName").textContent=a?(a.global_name||a.username):"Not logged in"; $("#sUser").textContent=a?"@"+a.username:"";
+  const mm=S.account_mismatch&&S.user; $("#mismatch").style.display=mm?"":"none";
+  if(mm) $("#mismatchTxt").textContent=`You're logged in to kosaksi.co as @${a.username}, but the Discord app on this computer is signed in as @${S.user.username}, so your games will show on @${S.user.username}'s profile. Sign in to the Discord app as @${a.username}, or log in here with @${S.user.username}.`;
+  if(waitingLogin){
+    if(a) loginDone(a);
+    else if(S.auth_error){ waitingLogin=false; wShow("wStep1"); $("#wErr").textContent=S.auth_error; }
+  }
+  if(!a && !welcomeShown) showWelcome(S.auth_error);
+}
+
+/* ---------- link an .exe ---------- */
+let W={};
+$("#addExe").onclick=async()=>{
+  const b=$("#addExe"); b.innerHTML='<span class="spin"></span> Choose your game in the window that opened…';
+  try{ const j=await api("/api/link_exe"); if(j.cancelled) return;
+    W={path:j.path, exe:j.exe, results:j.results, pick:0};
+    $("#wizPath").textContent=j.path; $("#wizName").value=j.guess;
+    if(j.errors?.length) toast(j.errors.join(" · "),true);
+    wizRender(); $("#wiz").classList.add("on");
+  }catch(e){ toast(e.message,true); } finally{ platformText(); }
+};
+function wizRender(){
+  $("#wizGrid").innerHTML = W.results.length ? W.results.map((g,i)=>{const fb=g.header||g.artwork||"";
+    return `<div class="card ${i===W.pick?"sel":""}" data-i="${i}">${(g.poster||fb)?"":`<div class="noart"><span>${esc((g.name||"?").trim().slice(0,1).toUpperCase())}</span></div>`}<img ${(g.poster||fb)?"":'style="display:none"'} src="${esc(g.poster||fb)}" data-fb="${esc([g.header,g.capsule].filter(Boolean).join("|"))}" onerror="nextImg(this)"><span class="src">${esc(g.source)}</span><div class="meta"><b>${esc(g.name)}</b><small>${esc(g.year||"")}</small>${platChips(g)}</div></div>`}).join("")
+    : `<div class="empty" style="grid-column:1/-1">No match. Type the game's name above and press Search.</div>`;
+}
+$("#wizGrid").onclick=e=>{const c=e.target.closest(".card"); if(c){W.pick=+c.dataset.i; $("#wizName").value=W.results[W.pick].name; wizRender();}};
+$("#wizSearch").onsubmit=async e=>{e.preventDefault(); $("#wizGrid").innerHTML='<div class="empty" style="grid-column:1/-1"><span class="spin"></span></div>';
+  const j=await api("/api/search?q="+encodeURIComponent($("#wizName").value.trim())); W.results=j.results; W.pick=0; wizRender();};
+$("#wizClose").onclick=()=>$("#wiz").classList.remove("on");
+function wizGame(){ return $("#wizName").value.trim(); }
+$("#wizSave").onclick=async()=>{
+  const r=W.results[W.pick]; const name=wizGame(); if(!name) return toast("Type the game's name.",true);
+  const g={...(r||{}), uid:"exe:"+W.exe.toLowerCase(), name, exe:W.exe, path:W.path, client_id:"",
+    style:"poster", timer:"elapsed", keep_timer:true, status:"",
+    buttons: r?.steam_id ? [{label:"Get on Steam",url:"https://store.steampowered.com/app/"+r.steam_id}] : []};
+  if(r?.source==="Steam"){ try{const d=await api("/api/steam_details?id="+r.steam_id); g.screenshots=d.screenshots; g.header=d.header||g.header;
+    g.capsule=d.capsule||g.capsule; g.genres=d.genres||g.genres; g.year=d.year||g.year;}catch(e){} }
+  const j=await api("/api/library",{game:g}); S.library=j.library;
+  if(!S.config.auto_detect) await api("/api/config",{auto_detect:true});
+  $("#wiz").classList.remove("on"); renderLib(); refresh();
+  toast("Linked! Open "+W.exe+" and "+name+" will show on your profile.");
+};
+
+/* ---------- choose a poster / backdrop (Letterboxd-style) ---------- */
+let PP={}, BUILTIN=[];
+const MODES={
+  poster:{kicker:"Select your preferred poster", tabs:[["all","All"],["official","Official"],["community","Community"],["designs","✦ kosaksi.co designs"],["yours","Your own"]]},
+  backdrop:{kicker:"Select your preferred backdrop", tabs:[["all","All"],["official","Official art"],["shots","Screenshots"],["community","Community"],["yours","Your own"]]}};
+function gDefault(g,mode){ return mode==="poster" ? (g.poster||"") : (g.artwork||g.header||g.background||""); }
+function gCurrent(g,mode){ return mode==="poster" ? (g.custom_image||g.poster||"") : (g.backdrop||gDefault(g,"backdrop")); }
+async function openArt(game, mode, onSave){
+  PP={game, mode, onSave, items:[], kind:"all", artReady:false, made:[],
+      def:gDefault(game,mode), cur:gCurrent(game,mode), sel:{type:"url", url:gCurrent(game,mode)}};
+  const m=MODES[mode];
+  $("#lbKicker").textContent=m.kicker; $("#lbTitle").textContent=game.name||"Your game";
+  $("#lbMeta").textContent=[game.year, game.genres, game.source&&game.source!=="Custom"?"art from "+game.source+" and more":""].filter(Boolean).join(" · ");
+  $("#lbThumb").classList.toggle("wide",mode==="backdrop");
+  $("#ppTabs").innerHTML=m.tabs.map(([k,l])=>`<button data-k="${k}">${l}</button>`).join("");
+  $("#ppPrevPoster").style.display=mode==="poster"?"":"none"; $("#ppPrevBack").style.display=mode==="backdrop"?"":"none";
+  $("#ppDropHint").textContent = mode==="poster" ? "PNG, JPG, GIF or WebP · up to 8 MB · 2:3 or square looks best" : "PNG, JPG, GIF or WebP · up to 8 MB · wide (16:9) looks best";
+  $("#ppName").textContent=$("#ppBackName").textContent=game.name||"Your game";
+  $("#ppLink").value=""; $("#ppMsg").textContent="";
+  $("#pp").classList.add("on"); ppTab("all"); ppPreview();
+  if(mode==="poster") api("/api/builtin?genres="+encodeURIComponent(game.genres||"")+"&name="+encodeURIComponent(game.name||"")).then(j=>{ BUILTIN=j.posters; if(PP.kind==="designs") ppRender(); }).catch(()=>{});
+  try{ const j=await api("/api/art",{game}); PP.items=j.items;
+    if(j.errors.length) $("#ppMsg").textContent="Some sources didn't answer: "+j.errors.join(" · ");
+    if(!S.config?.sgdb_key) $("#ppMsg").textContent+=(($("#ppMsg").textContent?" ":"")+"Add a free SteamGridDB key in Settings for many more community "+(mode==="poster"?"posters.":"backdrops."));
+  }catch(e){ $("#ppMsg").textContent=e.message; }
+  PP.artReady=true; ppRender(); if(mode==="poster") ppMake();
+}
+function openPoster(game,onSave){ return openArt(game,"poster",onSave); }
+function ppTab(k){ PP.kind=k; $$("#ppTabs button").forEach(b=>b.classList.toggle("on",b.dataset.k===k));
+  $("#ppYours").style.display=k==="yours"?"":"none"; $("#ppGrid").style.display=k==="yours"?"none":"";
+  $("#ppDesignOpts").style.display=k==="designs"?"":"none"; ppRender(); }
+function ppPool(){
+  /* this game's images for the current mode, best first, with the default always present */
+  const it=PP.items, P=PP.mode==="poster";
+  const pick=k=>it.filter(i=>k(i));
+  let pool = P ? [...pick(i=>i.kind==="official"), ...pick(i=>i.kind==="poster"||i.kind==="custom"), ...pick(i=>i.kind==="community")]
+               : [...pick(i=>i.kind==="wide"&&i.source!=="SteamGridDB"), ...pick(i=>i.kind==="wide"&&i.source==="SteamGridDB"), ...pick(i=>i.kind==="shot")];
+  if(PP.def && !pool.some(i=>i.url===PP.def)) pool.unshift({url:PP.def, thumb:PP.def, kind:P?"official":"wide", source:PP.game.source||"Default", label:""});
+  if(PP.cur && !pool.some(i=>i.url===PP.cur)) pool.unshift({url:PP.cur, thumb:PP.cur, kind:"custom", source:"Yours", label:""});
+  const seen=new Set(); pool=pool.filter(i=>!seen.has(i.url)&&seen.add(i.url));
+  pool.sort((a,b)=>(b.url===PP.def)-(a.url===PP.def));          // Default first, like Letterboxd
+  const k=PP.kind;
+  if(k==="official") pool=pool.filter(i=>P ? i.kind==="official"||i.url===PP.def : (i.kind==="wide"&&i.source!=="SteamGridDB")||i.url===PP.def);
+  if(k==="community") pool=pool.filter(i=>P ? i.kind==="community" : i.source==="SteamGridDB");
+  if(k==="shots") pool=pool.filter(i=>i.kind==="shot");
+  return pool;
+}
+function cardFor(i){
+  const on = PP.sel.type==="url" && PP.sel.url===i.url, P=PP.mode==="poster";
+  const badges = [i.url===PP.cur?'<span class="badge cur">CURRENT</span>':"", i.url===PP.def&&i.url!==PP.cur?'<span class="badge def">DEFAULT</span>':"",
+                  i.kind==="official"&&i.url!==PP.def&&i.url!==PP.cur?'<span class="badge off">OFFICIAL</span>':""].join("");
+  return `<div class="pp ${P?"":"wide"} ${on?"on":""}" data-u="${esc(i.url)}" title="${esc(i.source+(i.label?" · "+i.label:""))}">
+    <img src="${esc(i.thumb||i.url)}" loading="lazy" data-fb="${esc(i.thumb&&i.thumb!==i.url?i.url:"")}" onerror="if(this.dataset.fb){this.src=this.dataset.fb;this.dataset.fb=''}else{this.closest('.pp').remove()}">
+    ${badges}<span class="name">${esc(i.source||"")}${i.label?" · "+esc(i.label):""}</span></div>`;
+}
+function ppRender(){
+  if(PP.kind==="yours") return ppFoot();
+  const P=PP.mode==="poster", g=$("#ppGrid");
+  if(PP.kind==="designs"){
+    g.innerHTML = `<h5 class="sh">Made from ${esc(PP.game.name||"this game")}'s own art</h5><div class="lbgrid" id="ppMade">${PP.made.length?PP.made.map((m,i)=>
+        `<div class="pp ${PP.sel.type==="made"&&PP.sel.i===i?"on":""}" data-made="${i}"><img src="${m.thumb}"><span class="name">${esc(m.name)}</span></div>`).join("")
+        : `<div class="empty" style="grid-column:1/-1">${PP.artReady?"No artwork to design from yet. Pick a theme below.":'<span class="spin"></span> Designing…'}</div>`}</div>
+      <h5 class="sh">Theme designs ${BUILTIN.some(p=>p.match&&p.match.length)?'<small>best matches first</small>':""}</h5>
+      <div class="lbgrid">${BUILTIN.map(p=>`<div class="pp ${PP.sel.type==="builtin"&&PP.sel.id===p.id?"on":""}" data-theme="${esc(p.id)}" title="${esc(p.tags)}">
+        <img src="${esc(p.preview)}" loading="lazy">${p.match&&p.match.length?'<span class="badge off">MATCH</span>':""}<span class="name">${esc(p.name)}</span></div>`).join("")}</div>`;
+    return ppFoot();
+  }
+  if(!PP.artReady && !PP.cur){ g.innerHTML='<div class="empty"><span class="spin"></span> Finding this game\'s '+(P?"posters":"backdrops")+'…</div>'; return ppFoot(); }
+  const pool=ppPool();
+  g.innerHTML = (pool.length ? `<div class="lbgrid ${P?"":"wide"}">${pool.map(cardFor).join("")}</div>` :
+    `<div class="empty">No ${PP.kind==="community"?"community ":""}${P?"posters":"backdrops"} found for “${esc(PP.game.name||"")}”.${PP.kind==="community"&&!S.config?.sgdb_key?"<br>Add a free SteamGridDB key in Settings to see them.":""}<br><a href="#" onclick="ppTab('yours');return false">Use your own image</a></div>`)
+    + (!PP.artReady ? '<p class="hint" style="margin-top:10px"><span class="spin"></span> Finding more…</p>' : "");
+  ppFoot();
+}
+function ppSelUrl(){ const s=PP.sel; return s.type==="url"?s.url : s.type==="made"?(PP.made[s.i]||{}).thumb : s.type==="builtin"?(s.titled||s.preview) : s.type==="file"?s.data : ""; }
+function ppFoot(){
+  const changed = !(PP.sel.type==="url" && PP.sel.url===PP.cur);
+  $("#ppSave").disabled=!changed || !ppSelUrl();
+  $("#ppReset").disabled = PP.cur===PP.def || !PP.def;
+  $("#ppState").textContent = !changed ? (PP.cur===PP.def ? "Showing the default" : "Showing your choice") : "Not saved yet";
+}
+function ppPreview(){
+  const src=ppSelUrl(), bg=src?`url("${src}")`:"";
+  if(PP.mode==="poster"){ $("#ppPrev").style.backgroundImage=bg; $("#ppPoster").style.backgroundImage=bg; $("#lbThumb").style.backgroundImage=bg; }
+  else { $("#ppBack").style.backgroundImage=bg; $("#lbThumb").style.backgroundImage=bg;
+    const p=PP.game.custom_image||PP.game.poster; $("#ppBackPoster").style.backgroundImage=p?`url("${p}")`:""; }
+  ppFoot();
+}
+function ppSelect(sel){ PP.sel=sel; ppRender(); ppPreview(); }
+$("#ppTabs").onclick=e=>{ const b=e.target.closest("button"); if(b) ppTab(b.dataset.k); };
+$("#ppGrid").onclick=async e=>{
+  const c=e.target.closest(".pp"); if(!c) return;
+  if(c.dataset.u) return ppSelect({type:"url", url:c.dataset.u});
+  if(c.dataset.made) return ppSelect({type:"made", i:+c.dataset.made});
+  if(c.dataset.theme){ const p=BUILTIN.find(x=>x.id===c.dataset.theme); const sel={type:"builtin", id:p.id, preview:p.preview, titled:null};
+    if($("#ppTitleOn").checked){ try{ await document.fonts.ready; const img=await loadImg(p.preview); const [cv,x]=canvas(); x.drawImage(img,0,0,600,900);
+      drawTitle(x,PP.game.name,segGet("#ppFont"),735); sel.titled=cv.toDataURL("image/png"); }catch(err){} }
+    return ppSelect(sel); }
+};
+function ppRestyle(){ ppMake(); if(PP.sel.type==="builtin"){ const id=PP.sel.id; PP.sel={type:"url",url:PP.cur}; $("#ppGrid").querySelector(`[data-theme="${id}"]`)?.click(); } }
+$("#ppTitleOn").onchange=ppRestyle;
+$("#ppFont").addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; segSet("#ppFont",b.dataset.v); ppRestyle(); });
+function ppClose(){ $("#pp").classList.remove("on"); }
+$("#ppClose").onclick=ppClose; $("#ppCancel").onclick=ppClose;
+function ppTakeFile(f){
+  if(!f) return;
+  if(!/^image\/(png|jpeg|gif|webp)$/.test(f.type)) return toast("Use a PNG, JPG, GIF or WebP image.",true);
+  if(f.size>8*1024*1024) return toast("That image is bigger than 8 MB.",true);
+  const rd=new FileReader(); rd.onload=()=>{ ppSelect({type:"file", data:rd.result}); $("#ppMsg").textContent="Ready: "+f.name+". It's uploaded when you press Save."; }; rd.readAsDataURL(f);
+}
+$("#ppFile").onchange=e=>ppTakeFile(e.target.files[0]);
+$("#ppDrop").ondragover=e=>{e.preventDefault();$("#ppDrop").classList.add("over")};
+$("#ppDrop").ondragleave=()=>$("#ppDrop").classList.remove("over");
+$("#ppDrop").ondrop=e=>{e.preventDefault();$("#ppDrop").classList.remove("over");ppTakeFile(e.dataTransfer.files[0])};
+$("#ppLink").oninput=()=>{ const v=$("#ppLink").value.trim(); if(/^https:\/\/\S+$/.test(v)) ppSelect({type:"url", url:v}); };
+$("#ppReset").onclick=async()=>{ try{ await PP.onSave(""); ppClose(); toast((PP.mode==="poster"?"Poster":"Backdrop")+" reset to the default."); }catch(e){ toast(e.message,true); } };
+$("#ppSave").onclick=async()=>{
+  const b=$("#ppSave"), s=PP.sel; let url="";
+  try{
+    b.innerHTML='<span class="spin"></span> Saving…'; b.disabled=true;
+    if(s.type==="url") url=s.url;
+    else if(s.type==="made") url=(await api("/api/upload",{data:PP.made[s.i].canvas.toDataURL("image/jpeg",.92)})).url;
+    else if(s.type==="builtin") url= s.titled ? (await api("/api/upload",{data:s.titled})).url : (await api("/api/builtin/use",{id:s.id})).url;
+    else if(s.type==="file") url=(await api("/api/upload",{data:s.data})).url;
+    if(!url) return;
+    await PP.onSave(url === PP.def ? "" : url);       // choosing the default is the same as resetting
+    ppClose();
+  }catch(e){ $("#ppMsg").textContent=e.message; toast(e.message,true); }
+  finally{ b.textContent="Save"; ppFoot(); }
+};
+async function saveLibPoster(uid,url){
+  const j=await api("/api/poster",{uid,url}); S.library=j.library;
+  const g=S.library.find(x=>x.uid===uid);
+  if(sel&&sel.uid===uid&&g){ sel.custom_image=g.custom_image; sel.style="poster"; fillForm(); preview(); gpage(); }
+  renderLib(); refresh(); if(url) toast("Poster updated"+(S.current&&S.current.uid===uid?", and your Discord card too.":"."));
+}
+async function saveLibBackdrop(uid,url){
+  const j=await api("/api/backdrop",{uid,url}); S.library=j.library;
+  const g=S.library.find(x=>x.uid===uid);
+  if(sel&&sel.uid===uid&&g){ sel.backdrop=g.backdrop; preview(); gpage(); }
+  renderLib(); if(url) toast("Backdrop updated.");
+}
+function changeArt(g, mode){
+  const inLib=(S.library||[]).some(x=>x.uid===g.uid);
+  openArt(g, mode, async url=>{
+    if(inLib) return mode==="poster" ? saveLibPoster(g.uid,url) : saveLibBackdrop(g.uid,url);
+    if(mode==="poster"){ g.custom_image=url; g.style="poster"; } else g.backdrop=url;
+    fillForm(); preview(); gpage(); toast("Set. Save to library to keep it.");
+  });
+}
+
+/* the kosaksi.co designs: drawn on a canvas from the game's own art */
+const FONTS={bold:{font:"800 {s}px 'Space Grotesk', Inter, sans-serif", fill:"#ffffff", glow:null, band:true},
+  neon:{font:"700 {s}px 'Space Grotesk', Inter, sans-serif", fill:"#ffffff", glow:"#ff4fa3", band:false},
+  retro:{font:"700 {s}px 'JetBrains Mono', monospace", fill:"#ffe259", glow:"#ff3c8e", band:true}};
+const IMGS={};
+function loadImg(src){
+  const u = src.startsWith("/")||src.startsWith("data:") ? src : "/api/img?u="+encodeURIComponent(src);
+  if(!IMGS[u]) IMGS[u]=new Promise((ok,no)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=()=>{ delete IMGS[u]; no(new Error("image")); }; i.src=u; });
+  return IMGS[u];
+}
+function canvas(){ const c=document.createElement("canvas"); c.width=600; c.height=900; return [c,c.getContext("2d")]; }
+function cover(x,img,dx,dy,dw,dh,fy=.5){ const s=Math.max(dw/img.width,dh/img.height), w=img.width*s, h=img.height*s;
+  x.drawImage(img,dx+(dw-w)/2,dy+(dh-h)*fy,w,h); }
+function rr(x,X,Y,w,h,r){ x.beginPath(); x.moveTo(X+r,Y); x.arcTo(X+w,Y,X+w,Y+h,r); x.arcTo(X+w,Y+h,X,Y+h,r); x.arcTo(X,Y+h,X,Y,r); x.arcTo(X,Y,X+w,Y,r); x.closePath(); }
+function tone(img){ /* the art's main colour, made vivid */
+  const c=document.createElement("canvas"); c.width=c.height=24; const x=c.getContext("2d"); x.drawImage(img,0,0,24,24);
+  const d=x.getImageData(0,0,24,24).data; let r=0,g=0,b=0,n=0;
+  for(let i=0;i<d.length;i+=4){ const mx=Math.max(d[i],d[i+1],d[i+2]), mn=Math.min(d[i],d[i+1],d[i+2]); const w=1+(mx-mn)/32; r+=d[i]*w; g+=d[i+1]*w; b+=d[i+2]*w; n+=w; }
+  r/=n; g/=n; b/=n; const m=(r+g+b)/3; const k=1.6; r=m+(r-m)*k; g=m+(g-m)*k; b=m+(b-m)*k;
+  const cl=v=>Math.max(0,Math.min(255,Math.round(v))); return [cl(r),cl(g),cl(b)];
+}
+const rgb=(c,a=1)=>`rgba(${c[0]},${c[1]},${c[2]},${a})`, shade=(c,f)=>c.map(v=>Math.round(v*f));
+function drawTitle(x,name,styleKey,baseY,maxW=540,band=true){
+  const st=FONTS[styleKey||"bold"]; name=(name||"").trim()||"My Game";
+  if(st.band&&band){ const g=x.createLinearGradient(0,baseY-180,0,baseY+30); g.addColorStop(0,"rgba(0,0,0,0)"); g.addColorStop(.5,"rgba(0,0,0,.55)"); g.addColorStop(1,"rgba(0,0,0,.75)"); x.fillStyle=g; x.fillRect(0,baseY-180,600,210); }
+  let size=78, lines=[name];
+  for(; size>=26; size-=2){ x.font=st.font.replace("{s}",size); const words=name.split(/\s+/); lines=[""];
+    for(const w of words){ const t=(lines[lines.length-1]+" "+w).trim(); if(x.measureText(t).width<=maxW) lines[lines.length-1]=t; else lines.push(w); }
+    if(lines.length<=2 && lines.every(l=>x.measureText(l).width<=maxW)) break; }
+  x.textAlign="center"; x.textBaseline="alphabetic"; x.fillStyle=st.fill;
+  const lh=size*1.05, y0=baseY-lh*(lines.length-1);
+  lines.forEach((l,i)=>{ x.shadowColor=st.glow||"rgba(0,0,0,.65)"; x.shadowBlur=st.glow?26:14; x.fillText(l,300,y0+i*lh); x.shadowBlur=0; });
+}
+
+/* ---- the six layouts, each using the game's own art ---- */
+const LAYOUTS=[
+  {id:"cinematic", name:"Cinematic", needs:a=>a.wide[0]||a.shot[0], draw:async(x,a,t)=>{
+    const img=await loadImg(a.wide[0]||a.shot[0]); x.fillStyle="#000"; x.fillRect(0,0,600,900); cover(x,img,0,0,600,900,.45);
+    const g=x.createLinearGradient(0,0,0,900); g.addColorStop(0,"rgba(0,0,0,.35)"); g.addColorStop(.35,"rgba(0,0,0,0)"); g.addColorStop(.62,"rgba(0,0,0,.1)"); g.addColorStop(1,"rgba(0,0,0,.92)");
+    x.fillStyle=g; x.fillRect(0,0,600,900); if(t) drawTitle(x,t.name,t.font,720,540,false); }},
+  {id:"boxart", name:"Spotlight", needs:a=>a.poster[0], draw:async(x,a,t)=>{
+    const img=await loadImg(a.poster[0]); const c=tone(img);
+    x.filter="blur(28px) brightness(.55)"; cover(x,img,-60,-60,720,1020); x.filter="none";
+    const w=330,h=495,X=(600-w)/2,Y=t?150:202; x.save(); x.shadowColor="rgba(0,0,0,.7)"; x.shadowBlur=50; x.shadowOffsetY=18; rr(x,X,Y,w,h,18); x.fillStyle="#000"; x.fill(); x.restore();
+    x.save(); rr(x,X,Y,w,h,18); x.clip(); cover(x,img,X,Y,w,h); x.restore();
+    x.strokeStyle=rgb(c,.9); x.lineWidth=3; rr(x,X,Y,w,h,18); x.stroke(); if(t) drawTitle(x,t.name,t.font,738,520,false); }},
+  {id:"split", name:"Split", needs:a=>a.wide[0]||a.shot[0], draw:async(x,a,t)=>{
+    const img=await loadImg(a.wide[0]||a.shot[0]); const c=tone(img), dark=shade(c,.32);
+    x.fillStyle=rgb(dark); x.fillRect(0,0,600,900); cover(x,img,0,0,600,560,.4);
+    const g=x.createLinearGradient(0,420,0,560); g.addColorStop(0,rgb(dark,0)); g.addColorStop(1,rgb(dark,1)); x.fillStyle=g; x.fillRect(0,420,600,141);
+    x.fillStyle=rgb(c); x.fillRect(60,580,90,6); if(t) drawTitle(x,t.name,t.font,700,500,false); }},
+  {id:"duotone", name:"Duotone", needs:a=>a.shot[0]||a.wide[0], draw:async(x,a,t)=>{
+    const img=await loadImg(a.shot[0]||a.wide[0]); const c=tone(img); cover(x,img,0,0,600,900,.5);
+    const d=x.getImageData(0,0,600,900), p=d.data, lo=shade(c,.18), hi=[255,Math.min(255,c[1]+120),Math.min(255,c[2]+150)];
+    for(let i=0;i<p.length;i+=4){ const l=(p[i]*.3+p[i+1]*.59+p[i+2]*.11)/255; p[i]=lo[0]+(hi[0]-lo[0])*l; p[i+1]=lo[1]+(hi[1]-lo[1])*l; p[i+2]=lo[2]+(hi[2]-lo[2])*l; }
+    x.putImageData(d,0,0); if(t) drawTitle(x,t.name,t.font,720); }},
+  {id:"triptych", name:"Triptych", needs:a=>a.shot.length+a.wide.length>=3, draw:async(x,a,t)=>{
+    const src=[...a.shot,...a.wide].slice(0,3); const imgs=await Promise.all(src.map(loadImg)); const c=tone(imgs[0]);
+    x.fillStyle=rgb(shade(c,.15)); x.fillRect(0,0,600,900);
+    imgs.forEach((im,i)=>{ const Y=150+i*176; x.save(); rr(x,30,Y,540,160,14); x.clip(); cover(x,im,30,Y,540,160); x.restore(); });
+    x.fillStyle=rgb(c); x.fillRect(30,128,60,6); if(t){ x.fillStyle="rgba(0,0,0,.55)"; x.fillRect(0,650,600,110); drawTitle(x,t.name,t.font,728,520,false); } }},
+  {id:"neon", name:"Neon Frame", needs:a=>a.wide[0]||a.shot[0]||a.poster[0], draw:async(x,a,t)=>{
+    const img=await loadImg(a.wide[0]||a.shot[0]||a.poster[0]); const c=tone(img), glowC=c.map(v=>Math.min(255,v+60));
+    x.fillStyle="#07070b"; x.fillRect(0,0,600,900);
+    const g=x.createRadialGradient(300,420,40,300,420,520); g.addColorStop(0,rgb(c,.45)); g.addColorStop(1,rgb(c,0)); x.fillStyle=g; x.fillRect(0,0,600,900);
+    const X=70,Y=t?160:200,w=460,h=460; x.save(); rr(x,X,Y,w,h,28); x.clip(); cover(x,img,X,Y,w,h); x.restore();
+    x.save(); x.shadowColor=rgb(glowC); x.shadowBlur=36; x.strokeStyle=rgb(glowC); x.lineWidth=6; rr(x,X,Y,w,h,28); x.stroke(); x.restore();
+    if(t) drawTitle(x,t.name,t.font,735,520,false); }},
+];
+function artSets(){
+  const by=k=>PP.items.filter(i=>i.kind===k).map(i=>i.url);
+  return {poster:[...by("official"),...by("custom"),...by("poster"),...by("community")].slice(0,2), wide:by("wide").slice(0,3), shot:by("shot").slice(0,4)};
+}
+let makeRun=0;
+async function ppMake(){
+  if(!PP.artReady || PP.mode!=="poster") return;
+  const run=++makeRun, a=artSets(), t=$("#ppTitleOn").checked?{name:PP.game.name,font:segGet("#ppFont")}:null;
+  const todo=LAYOUTS.filter(L=>L.needs(a));
+  await document.fonts.ready;
+  const out=[];
+  for(const L of todo){
+    try{ const [c,x]=canvas(); await L.draw(x,a,t); if(run!==makeRun) return; out.push({id:L.id,name:L.name,canvas:c,thumb:c.toDataURL("image/jpeg",.82)}); }
+    catch(e){ /* that piece of art didn't load: skip this layout */ }
+  }
+  if(run!==makeRun) return;
+  PP.made=out;
+  if(PP.kind==="designs") ppRender();
+  if(PP.sel.type==="made") ppPreview();
+}
+
+/* ---------- the game's page (Customize) ---------- */
+function gpage(){
+  if(!sel) return;
+  const p=sel.custom_image||sel.poster, bd=sel.backdrop||sel.artwork||sel.header||"";
+  $("#gpage").style.backgroundImage=bd?`url("${bd}")`:""; $("#gPoster").style.backgroundImage=p?`url("${p}")`:"";
+  $("#gTitle").textContent=sel.name||""; $("#gMeta").textContent=[sel.year,sel.genres,sel.source].filter(Boolean).join(" · ");
+  $("#gReset").style.display=isCustom(sel)?"":"none";
+}
+$("#gChangePoster").onclick=()=>{ if(sel){ readForm(); changeArt(sel,"poster"); } };
+$("#gPoster").onclick=$("#gChangePoster").onclick;
+$("#gChangeBackdrop").onclick=()=>{ if(sel){ readForm(); changeArt(sel,"backdrop"); } };
+$("#gReset").onclick=async()=>{ if(!sel) return; const inLib=(S.library||[]).some(x=>x.uid===sel.uid);
+  if(inLib){ if(sel.custom_image) await saveLibPoster(sel.uid,""); if(sel.backdrop) await saveLibBackdrop(sel.uid,""); }
+  else { sel.custom_image=""; sel.backdrop=""; fillForm(); preview(); gpage(); }
+  toast("Back to the default poster and backdrop."); };
+
+/* ---------- custom games ---------- */
+let CG={};
+function openCustom(pre){
+  CG={url:pre?.url||"", exe:pre?.exe||"", path:pre?.path||""};
+  $("#cgName").value=pre?.name||""; $("#cgStatus").value=""; $("#cgExe").value=CG.exe;
+  cgPosterShow(); $("#cg").classList.add("on");
+  setTimeout(()=>{ if(!$("#cg").contains(document.activeElement)) $("#cgName").focus(); },50);   /* don't steal a field you already clicked */
+}
+function cgPosterShow(){ const p=$("#cgPoster"); p.style.backgroundImage=CG.url?`url("${CG.url}")`:""; p.classList.toggle("set",!!CG.url); }
+$("#addCustom").onclick=()=>openCustom();
+$("#cgClose").onclick=()=>$("#cg").classList.remove("on");
+$("#cgPoster").onclick=()=>openArt({name:$("#cgName").value.trim()||"Custom game", source:"Custom", custom_image:CG.url}, "poster", url=>{ CG.url=url; cgPosterShow(); });
+$("#cgPick").onclick=async()=>{ const b=$("#cgPick"); b.innerHTML='<span class="spin"></span>';
+  try{ const j=await api("/api/link_exe"); if(!j.cancelled){ CG.exe=j.exe; CG.path=j.path; $("#cgExe").value=j.exe; if(!$("#cgName").value.trim()) $("#cgName").value=j.guess; } }
+  catch(e){ toast(e.message,true); } finally{ b.textContent="Choose…"; } };
+$("#cgSave").onclick=async()=>{
+  const name=$("#cgName").value.trim(); if(name.length<2) return toast("Give the game a name (at least 2 letters).",true);
+  const slug=name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,40)||"game";
+  const g={uid:CG.exe?"exe:"+CG.exe.toLowerCase():"custom:"+slug+"-"+Date.now().toString(36), source:"Custom", name,
+    status:$("#cgStatus").value.trim(), exe:CG.exe, path:CG.path, custom_image:CG.url, poster:"", artwork:"", screenshots:[],
+    style:"poster", timer:"elapsed", keep_timer:true, buttons:[]};
+  const j=await api("/api/library",{game:g}); S.library=j.library;
+  $("#cg").classList.remove("on"); go("library"); renderLib(); refresh();
+  toast(CG.exe?`Added. Open ${CG.exe} and ${name} shows on Discord.`:`Added ${name}. Click it, then Go live.`);
+};
+$("#wizCustom").onclick=e=>{ e.preventDefault(); $("#wiz").classList.remove("on");
+  openCustom({name:$("#wizName").value.trim(), exe:W.exe, path:W.path}); };
+
+/* ---------- settings ---------- */
+function fillSettings(){ $("#s_cid").value=S.config?.client_id||""; $("#s_rawg").value=S.config?.rawg_key||""; $("#s_sgdb").value=S.config?.sgdb_key||""; $("#s_auto").classList.toggle("on",!!S.config?.auto_detect);
+  $("#s_startup").classList.toggle("on",!!S.startup); $("#startupRow").style.display=S.platform==="linux"?"none":"";
+  platformText(); }
+function platformText(){
+  const mac=S.platform==="mac";
+  $("#addExe").textContent = mac ? "＋ Add game (.app)" : "＋ Add game (.exe)";
+  $("#startupTitle").textContent = mac ? "Start at login" : "Start with Windows";
+  $("#libSub").textContent = mac ? "Link a game's .app once. Every time you open it, it shows on your Discord profile with its poster and timer."
+                                 : "Link a game's .exe once. Every time you open it, it shows on your Discord profile with its poster and timer.";
+  $("#c_exe").placeholder = mac ? "GTA6 (the program name)" : "GTA6.exe";
+}
+$("#s_auto").onclick=e=>e.currentTarget.classList.toggle("on");
+$("#s_startup").onclick=async e=>{const on=!e.currentTarget.classList.contains("on");
+  try{await api("/api/startup",{enabled:on});e.currentTarget.classList.toggle("on",on);toast(on?"kosaksi.co will start automatically when you log in.":"It won't start automatically anymore.")}catch(err){toast(err.message,true)}};
+$("#quitApp").onclick=async()=>{ await api("/api/quit",{}); document.body.innerHTML="<div style='display:grid;place-items:center;height:100vh;font-family:Inter;color:#888'>kosaksi.co has quit. You can close this window.</div>"; };
+$("#saveSettings").onclick=async()=>{ await api("/api/config",{client_id:$("#s_cid").value.trim(),rawg_key:$("#s_rawg").value.trim(),sgdb_key:$("#s_sgdb").value.trim(),auto_detect:$("#s_auto").classList.contains("on")}); toast("Settings saved."); refresh(); };
+
+refresh().then(()=>{ fillSettings(); renderLib(); });
+
+/* ---------- updates ---------- */
+let U={};
+function md(t){  /* release notes: a small, safe subset of Markdown */
+  const lines=esc(t||"").split(/\r?\n/); let out="", list=false;
+  const inline=x=>x.replace(/`([^`]+)`/g,"<code>$1</code>").replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/(^|[^*])\*([^*\s][^*]*)\*/g,"$1<i>$2</i>")
+    .replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
+  for(const l of lines){
+    const b=l.match(/^\s*[-*]\s+(.*)/), h=l.match(/^#{1,6}\s+(.*)/);
+    if(b){ if(!list){out+="<ul>";list=true;} out+="<li>"+inline(b[1])+"</li>"; continue; }
+    if(list){out+="</ul>";list=false;}
+    if(h) out+="<h4>"+inline(h[1])+"</h4>"; else if(l.trim()) out+="<p>"+inline(l)+"</p>";
+  }
+  return out+(list?"</ul>":"");
+}
+function fmtSize(b){ return b>1e6?(b/1e6).toFixed(1)+" MB":Math.max(1,Math.round(b/1e3))+" KB"; }
+function renderUpdates(){
+  const i=U, L=i.latest, busy=i.state==="downloading"||i.state==="installing"||i.state==="ready";
+  $("#uSub").textContent = "Installed: version "+(i.current||"?")+(i.checked_at?" · checked "+new Date(i.checked_at*1000).toLocaleString([], {dateStyle:"medium",timeStyle:"short"}):"");
+  $("#uAuto").classList.toggle("on", i.auto_check!==false);
+  $("#uAutoInstall").classList.toggle("on", i.auto_install!==false); $("#uAutoInstall").disabled = !i.can_install;
+  $("#uCheck").disabled = busy || i.state==="checking";
+  $("#uCheck").innerHTML = i.state==="checking" ? '<span class="spin"></span> Checking…' : "Check for updates";
+  let title="You're up to date", ico="✓", msg="", notes="";
+  if(L){
+    title="Version "+L.version+" is available"; ico="↑"; notes=md(L.notes)||'<p class="hint">No notes for this version.</p>';
+    msg = (L.date?"Released "+L.date+". ":"") + (L.asset ? "Download: "+fmtSize(L.asset.size)+"." : "No download for your computer in this release yet.");
+  }
+  if(L && i.waiting_for_game) msg += " It installs by itself when your game closes.";
+  else if(L && i.auto_install!==false && i.can_install && i.state==="available") msg += " It's installing by itself shortly.";
+  if(i.state==="error"){ msg=i.error; }
+  if(i.state==="downloading"){ title="Downloading "+L.version+"…"; msg=Math.round((i.progress||0)*100)+"%"; }
+  if(i.state==="installing"){ title="Installing "+L.version+"…"; msg="Almost done. kosaksi.co will restart by itself."; }
+  if(i.state==="ready"){ title="Restarting into "+L.version+"…"; msg="This window reloads when the new version is running."; }
+  if(i.state==="uptodate"||(!L&&i.state!=="error")) msg = i.checked_at ? "You have the newest version." : "";
+  $("#uTitle").textContent=title; $("#uIco").textContent=ico; $("#uMsg").textContent=msg;
+  $("#uNotes").innerHTML = busy ? "" : notes;
+  $("#uBar").style.display = busy ? "" : "none"; $("#uBarFill").style.width = (i.state==="downloading"?Math.round((i.progress||0)*100):100)+"%";
+  const act=$("#uAction"); act.style.display = L && !busy ? "" : "none";
+  act.textContent = i.can_install ? "Update now" : "Download";
+  act.disabled = !!(L && i.can_install && !L.asset);
+  $("#uHist").innerHTML = (i.history||[]).length ? i.history.map(h=>`<details ${h.version===i.current?"open":""}><summary><span>Version ${esc(h.version)}${h.version===i.current?'<span class="ubadge">INSTALLED</span>':""}</span><small>${esc(h.date||"")}</small></summary><div class="notes">${md(h.notes)||'<p class="hint">No notes.</p>'}</div></details>`).join("")
+    : `<p class="hint">${i.checked_at?"No releases published yet.":"Press <b>Check for updates</b> to see every version."}</p>`;
+  if(busy && !uPoll) watchInstall();      /* an automatic install started: follow it and reload into the new version */
+  const avail = !!L && !busy;
+  $("#uDot").classList.toggle("on", avail);
+  $("#uBanner").classList.toggle("on", avail && !store("uBanHide_"+L?.version)); if(L) $("#uBanVer").textContent=L.version;
+  if(i.whats_new && !$("#wn").classList.contains("on") && !U._wnShown){
+    if(!i.whats_new.notes && !i.history?.length && !U._wnAsked){ U._wnAsked=true; updatesCall("/api/updates/check",{}); }
+    else { U._wnShown=true; $("#wnTitle").textContent="What's new in "+i.whats_new.version; $("#wnSub").textContent="kosaksi.co updated from "+i.whats_new.from;
+      $("#wnNotes").innerHTML=md(i.whats_new.notes)||'<p class="hint">Thanks for updating!</p>'; $("#wn").classList.add("on"); }
+  }
+}
+async function updatesCall(path, body){
+  try{ U = await api(path, body); }catch(e){ U={...U, state:"error", error:e.message}; }
+  renderUpdates();
+}
+let uPoll=null;
+function watchInstall(){
+  clearInterval(uPoll); const from=U.current;
+  toast("Updating kosaksi.co to "+(U.latest?.version||"the new version")+"…");
+  uPoll=setInterval(async()=>{
+    try{ const st=await (await fetch("/api/state")).json();
+      if(st.version && st.version!==from){ clearInterval(uPoll); location.reload(); return; }
+      U = await (await fetch("/api/updates")).json(); renderUpdates();
+      if(U.state==="error"){ clearInterval(uPoll); uPoll=null; }
+    }catch(e){ /* restarting: the old copy has quit, the new one isn't listening yet */ $("#uMsg").textContent="Restarting…"; }
+  }, 1000);
+}
+$("#uCheck").onclick=()=>{ U.state="checking"; renderUpdates(); updatesCall("/api/updates/check",{}); };
+$("#uAuto").onclick=()=>updatesCall("/api/updates/settings",{auto_check:!$("#uAuto").classList.contains("on")});
+$("#uAutoInstall").onclick=()=>updatesCall("/api/updates/settings",{auto_install:!$("#uAutoInstall").classList.contains("on")});
+$("#uAction").onclick=async()=>{
+  if(!U.can_install){ window.open(U.latest?.url||U.releases_page,"_blank"); return; }
+  try{ await api("/api/updates/install",{}); U.state="downloading"; U.progress=0; renderUpdates(); watchInstall(); }
+  catch(e){ toast(e.message,true); }
+};
+$("#uBanGo").onclick=()=>go("updates");
+$("#wnOk").onclick=async()=>{ $("#wn").classList.remove("on"); try{ await api("/api/updates/seen",{}); }catch(e){} U.whats_new=null; };
+updatesCall("/api/updates");
+setInterval(()=>{ if(!["downloading","installing","ready"].includes(U.state)) updatesCall("/api/updates"); }, 15000);
+</script>
+</body>
+</html>

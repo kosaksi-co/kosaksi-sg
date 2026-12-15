@@ -1,0 +1,19 @@
+# What's new in kosaksi.co
+
+Each version's notes appear in the app's **Updates** page and in the "What's new" note after updating.
+Write them for your users: short lines, what they can do now.
+
+## 1.2.0
+- **Updates**: new versions now install by themselves (never while your game is showing on Discord), then
+  kosaksi.co shows what's new. Prefer to choose? Turn off *Install updates automatically* on the Updates page.
+- Your games, posters and login stay as they are when you update.
+
+## 1.1.2
+- Search finds every game on every platform: PC, PlayStation, Xbox, Nintendo and mobile.
+- Short names and nicknames work: *gta 5*, *gta6*, *BGMI*. Small typos are understood too.
+- Results show as you type, with the year and platforms.
+- Opening a newer kosaksi.co replaces an older one that's still running.
+
+## 1.1.0
+- Letterboxd-style posters and backdrops: pick from official covers, community art, kosaksi.co designs or your own.
+- Log in with your Discord account.

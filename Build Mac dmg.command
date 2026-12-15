@@ -1,0 +1,29 @@
+#!/bin/bash
+# Builds kosaksi.co.app and kosaksi.co.dmg on this Mac. Double-click it in Finder.
+# The finished .dmg goes into the "dist" folder next to this file.
+HERE="$(cd "$(dirname "$0")" && pwd)"
+LOG="$HERE/build-log.txt"
+exec > >(tee "$LOG") 2>&1
+set -e
+echo "kosaksi.co: building the Mac app ($(uname -m))..."
+WORK="$(mktemp -d /tmp/kosaksi-build.XXXX)"
+cp -R "$HERE/app.py" "$HERE/discord_ipc.py" "$HERE/discord_auth.py" "$HERE/games_db.py" "$HERE/updater.py" "$HERE/web" "$HERE/assets" "$WORK/"
+cd "$WORK"
+PY=$(command -v python3)
+echo "Using $PY ($($PY --version))"
+$PY -m venv venv
+source venv/bin/activate
+pip install --quiet --upgrade pip pyinstaller certifi
+pyinstaller --noconfirm --windowed --name kosaksi.co --icon assets/icon.icns \
+  --add-data "web:web" --add-data "assets/posters:assets/posters" \
+  --osx-bundle-identifier co.kosaksi.app --collect-data certifi app.py
+plutil -insert LSUIElement -bool true dist/kosaksi.co.app/Contents/Info.plist
+codesign --force --deep --sign - dist/kosaksi.co.app
+mkdir dmg && cp -R dist/kosaksi.co.app dmg/ && ln -s /Applications dmg/Applications
+ARCH=$([ "$(uname -m)" = "arm64" ] && echo apple-silicon || echo intel)
+NAME="kosaksi.co-mac-$ARCH.dmg"          # the name the in-app updater looks for in a release
+hdiutil create -volname "kosaksi.co" -srcfolder dmg -ov -format UDZO "$NAME"
+mkdir -p "$HERE/dist"
+cp "$NAME" "$HERE/dist/"
+echo "DONE: $HERE/dist/$NAME"
+open "$HERE/dist"

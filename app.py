@@ -1,0 +1,1144 @@
+"""kosaksi.co: show any game on your Discord profile with poster art and a timer.
+
+Run:  python app.py   (then the control panel opens in your browser)
+"""
+import base64
+import binascii
+import json
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+import urllib.request
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse, parse_qs
+
+# Packaged apps carry their own list of trusted certificates (certifi), so https works on every computer,
+# not only ones that happen to have Python's certificates installed.
+try:
+    import certifi
+    if not os.environ.get("SSL_CERT_FILE") and os.path.exists(certifi.where()):
+        os.environ["SSL_CERT_FILE"] = certifi.where()
+except ImportError:
+    pass
+
+import games_db
+import updater
+from discord_auth import AuthError, DiscordAuth
+from discord_ipc import DiscordIPC, DiscordIPCError
+
+FROZEN = getattr(sys, "frozen", False)          # True inside the .exe / .app build
+HERE = os.path.dirname(os.path.abspath(sys.executable if FROZEN else __file__))
+RES = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))   # bundled web files
+
+
+def _data_dir():
+    if sys.platform == "win32":
+        base = os.environ.get("APPDATA") or os.path.expanduser("~")
+    elif sys.platform == "darwin":
+        base = os.path.expanduser("~/Library/Application Support")
+    else:
+        base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    d = os.path.join(base, "kosaksi.co")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+CONFIG_PATH = os.path.join(_data_dir(), "config.json")
+_OLD_CONFIG = os.path.join(HERE, "config.json")   # earlier versions kept it next to the app
+if not os.path.exists(CONFIG_PATH) and os.path.exists(_OLD_CONFIG):
+    try:
+        import shutil
+        shutil.copy(_OLD_CONFIG, CONFIG_PATH)
+    except OSError:
+        pass
+PORT = 7878
+IS_WINDOWS = sys.platform == "win32"
+
+# kosaksi.co's own Discord Application ID, used for "Log in with Discord" and as the default.
+# Create it once at https://discord.com/developers/applications (name it "kosaksi.co") and paste the ID here.
+KOSAKSI_APP_ID = "1582012219107975180"
+APP_VERSION = "1.2.0"   # a newer kosaksi.co replaces an older one that is still running
+
+DEFAULT_CONFIG = {
+    "client_id": "",          # Discord Application ID
+    "rawg_key": "",           # optional, unlocks RAWG's 500k-game database
+    "sgdb_key": "",           # optional, unlocks SteamGridDB community posters
+    "auto_detect": True,      # start/stop automatically when a saved game's .exe runs
+    "library": [],            # saved games
+    "account": None,          # Discord account confirmed at login: id, username, global_name, avatar
+    "auth": None,             # Discord login tokens (access/refresh); never sent to the page
+}
+
+# Built-in posters ship in assets/posters. Discord needs a public link, so they are served from the
+# public GitHub repository; if that isn't reachable, the bundled file is uploaded once and the link remembered.
+POSTER_BASE_URL = "https://raw.githubusercontent.com/shanealvin1904/kosaksi.co/main/assets/posters/"
+POSTER_DIR = os.path.join(RES, "assets", "posters")
+
+
+def builtin_posters(genres="", name=""):
+    """The theme designs, best match for this game first (matched on its store genres and title)."""
+    try:
+        with open(os.path.join(POSTER_DIR, "catalog.json"), encoding="utf-8") as f:
+            cat = json.load(f)
+    except (OSError, ValueError):
+        return []
+    words = {w.strip().lower() for w in re.split(r"[,/]", genres or "") if w.strip()}
+    title = (name or "").lower()
+    for i, p in enumerate(cat):
+        hits = [g for g in p.get("genres", []) if g.lower() in words or (len(g) > 3 and g.lower() in title)]
+        p["match"] = hits
+        p["_order"] = (-len(hits), i)
+    cat.sort(key=lambda p: p.pop("_order"))
+    return cat
+
+
+# ---------------------------------------------------------------- game art, fetched for the poster maker
+# Browsers won't let a page read pixels from other sites' images, so the panel asks kosaksi.co to fetch
+# them. Only public https images; addresses on this computer or the home network are refused.
+_IMG_CACHE = {}
+_IMG_MAX = 8 * 1024 * 1024
+
+
+def _public_host(host):
+    import ipaddress
+    import socket
+    try:
+        infos = socket.getaddrinfo(host, 443, proto=socket.IPPROTO_TCP)
+    except OSError:
+        return False
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0].split("%")[0])
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast or ip.is_unspecified:
+            return False
+    return bool(infos)
+
+
+def fetch_image(url):
+    import urllib.request
+    if url in _IMG_CACHE:
+        return _IMG_CACHE[url]
+    p = urlparse(url)
+    if p.scheme != "https" or not p.hostname or not _public_host(p.hostname):
+        raise ValueError("Only public https images can be used.")
+
+    class Safe(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            q = urlparse(newurl)
+            if q.scheme != "https" or not q.hostname or not _public_host(q.hostname):
+                raise ValueError("Image redirected somewhere unsafe.")
+            return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+    opener = urllib.request.build_opener(Safe)
+    with opener.open(urllib.request.Request(url, headers=games_db.UA), timeout=12) as r:
+        data = r.read(_IMG_MAX + 1)
+    t = games_db.image_type(data)
+    if len(data) > _IMG_MAX or not t:
+        raise ValueError("That isn't an image kosaksi.co can use.")
+    if len(_IMG_CACHE) > 60:
+        _IMG_CACHE.pop(next(iter(_IMG_CACHE)))
+    _IMG_CACHE[url] = (data, t[1])
+    return data, t[1]
+
+
+REDIRECT_URI = "http://127.0.0.1:%d/auth/callback"   # must be registered in the Discord app's OAuth2 settings
+
+
+# ---------------------------------------------------------------- config
+def load_config():
+    cfg = dict(DEFAULT_CONFIG)
+    try:
+        with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+            cfg.update(json.load(f))
+    except (OSError, ValueError):
+        pass
+    return cfg
+
+
+def save_config(cfg):
+    tmp = CONFIG_PATH + ".tmp"
+    # the file holds the Discord login, so only this user may read it
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, indent=2)
+    os.replace(tmp, CONFIG_PATH)
+    if not IS_WINDOWS:
+        try:
+            os.chmod(CONFIG_PATH, 0o600)
+        except OSError:
+            pass
+
+
+# ---------------------------------------------------------------- processes
+# ---------------------------------------------------------------- linking an .exe
+ALIASES = {  # common short exe names -> real game titles
+    "gta5": "Grand Theft Auto V", "gtav": "Grand Theft Auto V", "gta6": "Grand Theft Auto VI",
+    "gtavi": "Grand Theft Auto VI", "gta_sa": "Grand Theft Auto: San Andreas", "gtaiv": "Grand Theft Auto IV",
+    "rdr2": "Red Dead Redemption 2", "r5apex": "Apex Legends", "valorant": "Valorant",
+    "cs2": "Counter-Strike 2", "csgo": "Counter-Strike: Global Offensive", "fortniteclient-win64-shipping": "Fortnite",
+    "eldenring": "Elden Ring", "cyberpunk2077": "Cyberpunk 2077", "witcher3": "The Witcher 3: Wild Hunt",
+    "rocketleague": "Rocket League", "overwatch": "Overwatch 2", "dota2": "Dota 2", "tslgame": "PUBG: Battlegrounds",
+    "minecraft": "Minecraft", "javaw": "Minecraft", "fc25": "EA Sports FC 25", "fc26": "EA Sports FC 26",
+    "bf2042": "Battlefield 2042", "re4": "Resident Evil 4", "forzahorizon5": "Forza Horizon 5",
+    "rainbowsix": "Tom Clancy's Rainbow Six Siege", "leagueclient": "League of Legends",
+    "league of legends": "League of Legends", "genshinimpact": "Genshin Impact", "bg3": "Baldur's Gate 3",
+}
+_JUNK = {"win64", "win32", "x64", "x86", "shipping", "launcher", "game", "client", "dx11", "dx12", "vulkan", "steam", "epic", "retail"}
+_BAD_PRODUCT = ("unreal engine", "unity", "launcher", "microsoft", "bootstrapper", "setup", "java", "electron")
+
+
+def _clean_filename(stem):
+    key = stem.lower()
+    if key in ALIASES:
+        return ALIASES[key]
+    t = re.sub(r"([a-z])([A-Z])", r"\1 \2", stem)
+    t = re.sub(r"[_\-.]+", " ", t)
+    words = [w for w in t.split() if w.lower() not in _JUNK]
+    return " ".join(words) or stem
+
+
+def exe_version_strings(path):
+    """Read ProductName / FileDescription from a Windows .exe (what Task Manager shows)."""
+    out = {}
+    if sys.platform != "win32":
+        return out
+    try:
+        import ctypes
+        from ctypes import wintypes
+        ver = ctypes.windll.version
+        size = ver.GetFileVersionInfoSizeW(path, None)
+        if not size:
+            return out
+        buf = ctypes.create_string_buffer(size)
+        ver.GetFileVersionInfoW(path, 0, size, buf)
+        ptr, ln = ctypes.c_void_p(), wintypes.UINT()
+        langs = []
+        if ver.VerQueryValueW(buf, "\\VarFileInfo\\Translation", ctypes.byref(ptr), ctypes.byref(ln)) and ln.value >= 4:
+            arr = (ctypes.c_ushort * 2).from_address(ptr.value)
+            langs.append("%04x%04x" % (arr[0], arr[1]))
+        langs += ["040904b0", "040904e4", "000004b0"]
+        for key in ("ProductName", "FileDescription"):
+            for lg in langs:
+                if ver.VerQueryValueW(buf, "\\StringFileInfo\\%s\\%s" % (lg, key), ctypes.byref(ptr), ctypes.byref(ln)) and ln.value:
+                    v = ctypes.wstring_at(ptr.value, ln.value).strip("\x00 ").strip()
+                    if v:
+                        out[key] = v
+                        break
+    except Exception:
+        pass
+    return out
+
+
+IS_WIN, IS_MAC = sys.platform == "win32", sys.platform == "darwin"
+
+
+def mac_app_info(path):
+    """For a macOS .app bundle: the real program name (what runs) and the display name."""
+    import plistlib
+    info = {}
+    try:
+        with open(os.path.join(path, "Contents", "Info.plist"), "rb") as f:
+            info = plistlib.load(f)
+    except (OSError, ValueError, plistlib.InvalidFileException):
+        pass
+    stem = os.path.splitext(os.path.basename(path.rstrip("/")))[0]
+    return {"exec": info.get("CFBundleExecutable") or stem,
+            "name": info.get("CFBundleDisplayName") or info.get("CFBundleName") or stem}
+
+
+def _tidy(name):
+    return re.sub(r"\s*(\(TM\)|™|®)\s*", " ", name).strip()
+
+
+def link_target(path):
+    """Return (process name to watch for, best guess of the game's title)."""
+    path = path.rstrip("/\\")
+    if path.lower().endswith(".app"):                       # macOS game
+        info = mac_app_info(path)
+        name = info["name"]
+        title = ALIASES.get(name.lower()) or ALIASES.get(info["exec"].lower()) or _clean_filename(name)
+        return info["exec"], _tidy(title)
+    exe = os.path.basename(path)                             # Windows .exe (also Mac/Linux binaries)
+    stem = os.path.splitext(exe)[0]
+    if stem.lower() in ALIASES:
+        return exe, ALIASES[stem.lower()]
+    meta = exe_version_strings(path)
+    for key in ("ProductName", "FileDescription"):
+        v = meta.get(key, "")
+        if v and len(v) > 2 and not any(b in v.lower() for b in _BAD_PRODUCT):
+            return exe, _tidy(v)
+    cleaned = _clean_filename(stem)       # generic names like "Game.exe" -> use the folder name
+    if cleaned.lower() in ("", "game", "start", "play") or len(cleaned) < 3:
+        cleaned = _clean_filename(os.path.basename(os.path.dirname(path)))
+    return exe, cleaned
+
+
+def guess_game(path):
+    return link_target(path)[1]
+
+
+_dialog_lock = threading.Lock()
+
+
+def pick_exe_dialog():
+    """Native 'Open file' window so the user can choose the game (.exe on Windows, .app on Mac)."""
+    with _dialog_lock:
+        if IS_MAC:
+            # AppleScript dialogs give up after 2 minutes unless told otherwise; allow an hour
+            script = ('with timeout of 3600 seconds\n'
+                      'POSIX path of (choose file with prompt "Choose your game (the .app you open to play)" '
+                      'default location (path to applications folder))\n'
+                      'end timeout')
+            res = subprocess.run(["osascript", "-e", 'tell application "System Events" to activate',
+                                  "-e", script], capture_output=True, text=True)
+            return res.stdout.strip().rstrip("/") if res.returncode == 0 else ""
+        import tkinter as tk
+        from tkinter import filedialog
+        root = tk.Tk()
+        root.withdraw()
+        root.attributes("-topmost", True)
+        path = filedialog.askopenfilename(parent=root, title="Choose your game's .exe",
+                                          filetypes=[("Games / programs", "*.exe"), ("All files", "*.*")])
+        root.destroy()
+        return os.path.normpath(path) if path else ""
+
+
+# ---------------------------------------------------------------- start at login (Windows + macOS)
+def startup_file():
+    if IS_WIN:
+        appdata = os.environ.get("APPDATA", "")
+        return os.path.join(appdata, r"Microsoft\Windows\Start Menu\Programs\Startup", "kosaksi.co.vbs") if appdata else ""
+    if IS_MAC:
+        return os.path.expanduser("~/Library/LaunchAgents/co.kosaksi.liveactivity.plist")
+    return ""
+
+
+def set_startup(enabled):
+    f = startup_file()
+    if not f:
+        raise OSError("Start at login works on Windows and macOS.")
+    script = os.path.join(HERE, "app.py")
+    launch = [sys.executable, "--background"] if FROZEN else [sys.executable, script, "--background"]
+    if IS_MAC:
+        import plistlib
+        if enabled:
+            os.makedirs(os.path.dirname(f), exist_ok=True)
+            with open(f, "wb") as fh:
+                plistlib.dump({"Label": "co.kosaksi.liveactivity", "RunAtLoad": True,
+                               "ProgramArguments": launch,
+                               "WorkingDirectory": HERE}, fh)
+        elif os.path.exists(f):
+            os.remove(f)
+        return
+    if enabled:
+        if FROZEN:
+            cmd = '"""%s"" --background"' % sys.executable
+        else:
+            pyw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
+            exe = pyw if os.path.exists(pyw) else sys.executable
+            cmd = '"""%s"" ""%s"" --background"' % (exe, script)
+        with open(f, "w", encoding="utf-8") as fh:
+            fh.write('CreateObject("Wscript.Shell").Run %s, 0, False\r\n' % cmd)
+    elif os.path.exists(f):
+        os.remove(f)
+
+
+def parse_tasklist(out):
+    """Program names from Windows `tasklist /fo csv /nh` output."""
+    names = set()
+    for line in out.splitlines():
+        if line.startswith('"'):
+            names.add(line.split('","')[0].strip('"').strip().lower())
+    return names
+
+
+def parse_ps(out):
+    """Program names from macOS/Linux `ps -A -o comm=` output (full paths on macOS)."""
+    return {os.path.basename(l.strip()).lower() for l in out.splitlines() if l.strip()}
+
+
+def running_processes():
+    try:
+        if sys.platform == "win32":
+            out = subprocess.run(["tasklist", "/fo", "csv", "/nh"], capture_output=True, text=True,
+                                 creationflags=0x08000000).stdout
+            return parse_tasklist(out)
+        out = subprocess.run(["ps", "-A", "-o", "comm="], capture_output=True, text=True).stdout
+        return parse_ps(out)
+    except OSError:
+        return set()
+
+
+_app_names = {}
+
+
+def discord_app_name(app_id):
+    """Public name of a Discord Application (the bold title on the profile card)."""
+    app_id = str(app_id).strip()
+    if not app_id.isdigit():
+        return None
+    if app_id not in _app_names:
+        try:
+            data = games_db._get_json("https://discord.com/api/v10/applications/%s/rpc" % app_id, timeout=6)
+            _app_names[app_id] = data.get("name")
+        except Exception:
+            return None
+    return _app_names[app_id]
+
+
+def _clip(text, n=128):
+    text = (text or "").strip()
+    if not text:
+        return None
+    if len(text) < 2:
+        text += " "
+    return text[:n]
+
+
+# ---------------------------------------------------------------- presence
+class PresenceManager:
+    """Owns the Discord connection, the current game, the timer and the slideshow."""
+
+    def __init__(self):
+        self.cfg = load_config()
+        self.ipc = None
+        self.game = None          # dict with game + options
+        self.started_at = None
+        self.frame_index = 0
+        self.last_error = ""
+        self.started_by_auto = False
+        self.compat_mode = False      # set if this Discord version rejects newer fields
+        self._auth = None
+        self.auth_error = ""
+        self.last_push = 0
+        self.dismissed_exe = None     # game the user pressed Stop on; don't re-show until it closes
+        self.running_exes = []
+        self.lock = threading.RLock()
+        self.updates = updater.Updater(APP_VERSION, FROZEN, self.cfg.setdefault("updates", {}))
+        threading.Thread(target=self._loop, daemon=True).start()
+
+    # -- discord
+    def _client(self, client_id):
+        if self.ipc is None or self.ipc.client_id != client_id:
+            if self.ipc:
+                self.ipc.clear_activity()
+                self.ipc.close()
+            self.ipc = DiscordIPC(client_id)
+        if not self.ipc.connected:
+            self.ipc.connect()
+        return self.ipc
+
+    def default_client_id(self):
+        return (self.cfg.get("client_id") or KOSAKSI_APP_ID or "").strip()
+
+    def _send(self, client_id, activity):
+        """Send the card to Discord.
+        - If the connection dropped (Discord was restarted), reconnect and try once more.
+        - If Discord refuses one of the newer optional fields, send the classic card instead."""
+        activity = self._compat(activity)
+        for attempt in (1, 2):
+            ipc = self._client(client_id)           # raises a friendly error if Discord isn't open
+            try:
+                ipc.set_activity(activity)
+                return
+            except DiscordIPCError:
+                if not ipc.connected:
+                    if attempt == 1:
+                        continue
+                    raise
+                slim = {k: v for k, v in activity.items() if k not in ("name", "status_display_type", "instance")}
+                if slim == activity:
+                    raise
+                ipc.set_activity(slim)
+                self.compat_mode = True             # remember for next time
+                return
+
+    def _compat(self, activity):
+        if self.compat_mode:
+            return {k: v for k, v in activity.items() if k not in ("name", "status_display_type", "instance")}
+        return activity
+
+    # -- login (Discord OAuth2)
+    @property
+    def logged_in(self):
+        return bool(self.cfg.get("account") and (self.cfg.get("auth") or {}).get("access_token"))
+
+    def auth(self):
+        cid = self.default_client_id()
+        if not cid:
+            raise AuthError("kosaksi.co's Discord Application ID is missing.")
+        if self._auth is None or self._auth.client_id != cid:
+            self._auth = DiscordAuth(cid, REDIRECT_URI % PORT)
+        return self._auth
+
+    def begin_login(self):
+        self.auth_error = ""
+        return self.auth().begin()
+
+    def finish_login(self, code, state):
+        try:
+            tokens, user = self.auth().finish(code, state)
+        except AuthError as e:
+            self.auth_error = str(e)
+            raise
+        with self.lock:
+            self.cfg["auth"] = tokens
+            self.cfg["account"] = user
+            if not self.cfg.get("client_id"):
+                self.cfg["client_id"] = self.default_client_id()
+            save_config(self.cfg)
+            self.auth_error = ""
+        return user
+
+    def refresh_login(self, force=False):
+        """Keep the login fresh: renew a day before it expires. If Discord says no, log out."""
+        tok = self.cfg.get("auth") or {}
+        if not tok.get("refresh_token") or (not force and tok.get("expires_at", 0) - time.time() > 86400):
+            return
+        try:
+            new = self.auth().refresh(tok["refresh_token"])
+            user = self.auth().me(new["access_token"])
+        except AuthError as e:
+            if "Couldn't reach Discord" in str(e):
+                return                         # offline: try again later
+            self.auth_error = "Your Discord login ended. Please log in again."
+            self.logout(revoke=False)
+            return
+        with self.lock:
+            self.cfg["auth"], self.cfg["account"] = new, user
+            save_config(self.cfg)
+
+    def logout(self, revoke=True):
+        tok = (self.cfg.get("auth") or {}).get("access_token")
+        with self.lock:
+            self.stop()
+            self.cfg["account"] = None
+            self.cfg["auth"] = None
+            save_config(self.cfg)
+        if revoke and tok:
+            threading.Thread(target=lambda: self.auth().revoke(tok), daemon=True).start()
+
+    def builtin_link(self, pid):
+        """A public https link for a built-in poster that Discord can show."""
+        if pid not in {p["id"] for p in builtin_posters()}:
+            raise KeyError("Unknown poster.")
+        cache = self.cfg.setdefault("poster_links", {})
+        if cache.get(pid):
+            return cache[pid]
+        url = POSTER_BASE_URL + pid + ".png"
+        if not games_db.url_exists(url):
+            with open(os.path.join(POSTER_DIR, pid + ".png"), "rb") as f:
+                url = games_db.upload_image(f.read())
+        cache[pid] = url
+        save_config(self.cfg)
+        return url
+
+    def set_poster(self, uid, url):
+        """Your preferred poster for a game (Letterboxd-style). An empty url resets it to the default."""
+        with self.lock:
+            lib = self.cfg.get("library", [])
+            game = next((g for g in lib if g.get("uid") == uid), None)
+            if not game:
+                raise KeyError("That game isn't in your library.")
+            game["custom_image"] = url
+            game["style"] = "poster"
+            save_config(self.cfg)
+            if self.game and self.game.get("uid") == uid:
+                self.game["custom_image"] = url
+                self.game["style"] = "poster"
+                self.frame_index = 0
+                self._push()                      # the Discord card changes straight away
+            return lib
+
+    def set_backdrop(self, uid, url):
+        """Your preferred backdrop: the wide banner on the game's page in kosaksi.co (Discord has no backdrop slot)."""
+        with self.lock:
+            lib = self.cfg.get("library", [])
+            game = next((g for g in lib if g.get("uid") == uid), None)
+            if not game:
+                raise KeyError("That game isn't in your library.")
+            game["backdrop"] = url
+            save_config(self.cfg)
+            if self.game and self.game.get("uid") == uid:
+                self.game["backdrop"] = url
+            return lib
+
+    def _frames(self, g):
+        style = g.get("style", "poster")
+        poster = g.get("custom_image") or g.get("poster") or g.get("artwork")
+        if style == "artwork":
+            return [g.get("artwork") or poster]
+        if style == "slideshow":
+            return [poster] + [s for s in g.get("screenshots", []) if s]
+        return [poster]
+
+    def build_activity(self, g):
+        frames = [f for f in self._frames(g) if f]
+        image = frames[self.frame_index % len(frames)] if frames else None
+        act = {
+            "type": 0,                       # "Playing"
+            "name": _clip(g.get("name")),    # newer Discord clients may honour this; the app name is the fallback
+            "status_display_type": 0,        # title = the game (the Discord Application's name)
+            "state": _clip(g.get("status")), # optional extra line; empty = clean card like the screenshot
+            "instance": False,
+        }
+        if g.get("timer", "elapsed") != "off":
+            ts = {"start": int(self.started_at)}
+            if g.get("timer") == "session" and g.get("session_minutes"):
+                ts = {"start": int(self.started_at),
+                      "end": int(self.started_at + 60 * float(g["session_minutes"]))}
+            act["timestamps"] = ts
+        assets = {}
+        if image:
+            assets["large_image"] = image
+            assets["large_text"] = _clip(g.get("large_text") or g.get("name"))
+        if g.get("small_image"):
+            assets["small_image"] = g["small_image"]
+            assets["small_text"] = _clip(g.get("small_text") or "PC")
+        if assets:
+            act["assets"] = assets
+        buttons = []
+        for b in g.get("buttons", [])[:2]:
+            if b.get("label") and str(b.get("url", "")).startswith(("http://", "https://")):
+                buttons.append({"label": b["label"][:32], "url": b["url"][:512]})
+        if buttons:
+            act["buttons"] = buttons
+        return {k: v for k, v in act.items() if v is not None}
+
+    def start(self, game, auto=False):
+        with self.lock:
+            client_id = (game.get("client_id") or self.default_client_id()).strip()
+            # Steam box art doesn't exist for every game; fall back to the header image.
+            if game.get("source") == "Steam" and game.get("poster") and not game.get("custom_image"):
+                if not games_db.url_exists(game["poster"]):
+                    for alt in (game.get("header"), game.get("capsule"), game.get("artwork")):
+                        if alt and games_db.url_exists(alt):
+                            game["poster"] = alt
+                            break
+            same_game = self.game and self.game.get("uid") == game.get("uid")
+            self.game = game
+            if not (same_game and game.get("keep_timer", True)) or not self.started_at:
+                self.started_at = time.time()
+            self.frame_index = 0
+            self.started_by_auto = auto
+            if not auto:
+                self.dismissed_exe = None
+            try:
+                self._send(client_id, self.build_activity(game))
+                self.last_error = ""
+                self.last_push = time.time()
+            except DiscordIPCError as e:
+                self.last_error = str(e)
+                raise
+
+    def stop(self, user=False):
+        with self.lock:
+            if user and self.game and self.game.get("exe") and \
+                    self.game["exe"].strip().lower() in self.running_exes:
+                self.dismissed_exe = self.game["exe"].strip().lower()
+            self.game = None
+            self.started_at = None
+            self.started_by_auto = False
+            if self.ipc:
+                self.ipc.clear_activity()
+
+    def _push(self):
+        try:
+            client_id = (self.game.get("client_id") or self.default_client_id()).strip()
+            self._send(client_id, self.build_activity(self.game))
+            self.last_error = ""
+            self.last_push = time.time()
+        except DiscordIPCError as e:
+            self.last_error = str(e)
+
+    # -- background: slideshow, reconnect, auto-detect
+    def _loop(self):
+        last_frame = last_detect = last_retry = last_hello = 0
+        last_refresh = -10 ** 9
+        while True:
+            time.sleep(1)
+            now = time.time()
+            with self.lock:
+                g = self.game
+                if g and g.get("style") == "slideshow":
+                    interval = max(20, int(g.get("slide_seconds") or 30))  # Discord rate-limits updates
+                    if now - last_frame >= interval:
+                        last_frame = now
+                        self.frame_index += 1
+                        self._push()
+                if g and self.last_error and now - last_retry > 15:
+                    last_retry = now
+                    self._push()
+                elif g and now - getattr(self, "last_push", 0) > 30:
+                    # keep-alive: re-sends the card so it comes back if Discord was restarted
+                    self._push()
+                elif not g and self.logged_in and not (self.ipc and self.ipc.connected) \
+                        and now - last_hello > 20 and self.default_client_id():
+                    last_hello = now      # quietly reconnect so the panel knows which account is signed in
+                    try:
+                        self._client(self.default_client_id())
+                    except DiscordIPCError:
+                        pass
+            if self.logged_in and now - last_refresh > 3600:
+                last_refresh = now
+                self.refresh_login()
+            if self.cfg.get("auto_detect") and self.logged_in and now - last_detect > 4:
+                last_detect = now
+                self._auto_detect()
+
+    def _auto_detect(self):
+        if not self.logged_in:
+            return                                     # nothing shows until someone logs in
+        lib = [g for g in self.cfg.get("library", []) if g.get("exe")]
+        if not lib:
+            return
+        procs = running_processes()
+        self.running_exes = sorted({g["exe"].strip().lower() for g in lib if g["exe"].strip().lower() in procs})
+        if self.dismissed_exe and self.dismissed_exe not in procs:
+            self.dismissed_exe = None                      # that game closed; next launch shows again
+        running = next((g for g in lib if g["exe"].strip().lower() in procs
+                        and g["exe"].strip().lower() != self.dismissed_exe), None)
+        with self.lock:
+            if running and (not self.game or self.game.get("uid") != running.get("uid")):
+                if self.game and not self.started_by_auto:
+                    return  # don't override something the user started by hand
+                try:
+                    self.start(dict(running), auto=True)
+                except DiscordIPCError:
+                    pass
+            elif not running and self.game and self.started_by_auto:
+                self.stop()
+
+    def state(self):
+        with self.lock:
+            return {
+                "config": {k: self.cfg.get(k) for k in ("client_id", "rawg_key", "sgdb_key", "auto_detect")},
+                "account": self.cfg.get("account") if self.logged_in else None,
+                "auth_error": self.auth_error,
+                "account_mismatch": bool(self.logged_in and self.ipc and self.ipc.user
+                                         and self.ipc.user.get("id") != self.cfg["account"].get("id")),
+                "has_default_app": bool(KOSAKSI_APP_ID),
+                "library": self.cfg.get("library", []),
+                "current": self.game,
+                "started_at": self.started_at,
+                "auto": self.started_by_auto,
+                "connected": bool(self.ipc and self.ipc.connected),
+                "user": self.ipc.user if self.ipc else None,
+                "error": self.last_error,
+                "activity": self.build_activity(self.game) if self.game else None,
+                "running_exes": self.running_exes,
+                "startup": bool(startup_file() and os.path.exists(startup_file())),
+                "platform": "windows" if IS_WIN else "mac" if IS_MAC else "linux",
+                "version": APP_VERSION,
+                "update": (self.updates.latest or {}).get("version") if self.updates.state in ("available", "error")
+                          and self.updates.latest else None,
+            }
+
+
+manager = None
+
+
+def _auth_page(ok, message):
+    import html
+    color = "#3ba55d" if ok else "#f04747"
+    title = "You're in!" if ok else "Login didn't work"
+    return ("<!DOCTYPE html><html><head><meta charset='utf-8'><title>kosaksi.co</title><style>"
+            "body{margin:0;height:100vh;display:grid;place-items:center;background:#07070b;color:#ecebf3;font-family:system-ui,sans-serif}"
+            ".b{text-align:center;max-width:440px;padding:30px}.i{width:76px;height:76px;border-radius:22px;margin:0 auto 22px;"
+            "display:grid;place-items:center;font-size:36px;background:linear-gradient(135deg,#ff4fa3,#ffb347)}"
+            "h1{margin:0 0 10px;font-size:28px}p{color:#9a99b0;line-height:1.5}b{color:%s}</style></head><body><div class='b'>"
+            "<div class='i'>%s</div><h1>%s</h1><p>%s</p></div>%s</body></html>") % (
+        color, "🎮" if ok else "!", title, html.escape(message),
+        "<script>setTimeout(()=>window.close(),2500)</script>" if ok else "")
+
+
+# ---------------------------------------------------------------- web server
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def _json(self, obj, code=200):
+        body = json.dumps(obj).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _body(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        if n > 14 * 1024 * 1024:          # an 8 MB image as base64, plus room
+            self.rfile.read(n)
+            return {}
+        return json.loads(self.rfile.read(n) or b"{}")
+
+    def _local_only(self):
+        host = (self.headers.get("Host") or "").split(":")[0]
+        if host not in ("127.0.0.1", "localhost"):
+            self._json({"error": "forbidden"}, 403)
+            return False
+        # a web page on another site must not be able to drive the panel (it holds your Discord login)
+        origin = self.headers.get("Origin")
+        if origin and urlparse(origin).hostname not in ("127.0.0.1", "localhost"):
+            self._json({"error": "forbidden"}, 403)
+            return False
+        site = self.headers.get("Sec-Fetch-Site")
+        if site and site not in ("same-origin", "none") and self.path.startswith("/api/"):
+            self._json({"error": "forbidden"}, 403)
+            return False
+        return True
+
+    # updates work without logging in, so a fix for a login problem can always reach you
+    OPEN_PATHS = {"/", "/index.html", "/api/builtin", "/api/state", "/api/auth/start", "/auth/callback", "/api/quit",
+                  "/api/logout", "/api/updates", "/api/updates/check", "/api/updates/install", "/api/updates/settings",
+                  "/api/updates/seen"}
+
+    def _need_login(self, path):
+        if path in self.OPEN_PATHS or path.startswith("/posters/") or manager.logged_in:
+            return False
+        self._json({"error": "Please log in with Discord first.", "login_required": True}, 401)
+        return True
+
+    def _html(self, body, code=200):
+        body = body.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if not self._local_only():
+            return
+        u = urlparse(self.path)
+        q = parse_qs(u.query)
+        if self._need_login(u.path):
+            return
+        if u.path == "/auth/callback":
+            return self._callback(q)
+        if u.path.startswith("/posters/"):
+            name = os.path.basename(u.path)
+            ids = {p["id"] for p in builtin_posters()}
+            if not name.endswith(".png") or name[:-4] not in ids:
+                return self._json({"error": "not found"}, 404)
+            with open(os.path.join(POSTER_DIR, name), "rb") as f:
+                body = f.read()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "max-age=86400")
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if u.path == "/api/builtin":
+            posters = builtin_posters((q.get("genres") or [""])[0], (q.get("name") or [""])[0])
+            return self._json({"posters": [dict(p, preview="/posters/%s.png" % p["id"]) for p in posters]})
+        if u.path == "/api/img":
+            try:
+                data, ctype = fetch_image((q.get("u") or [""])[0])
+            except Exception as e:
+                return self._json({"error": str(e) if isinstance(e, ValueError) else "Couldn't load that image."}, 502)
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "max-age=3600")
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        if u.path in ("/", "/index.html"):
+            with open(os.path.join(RES, "web", "index.html"), "rb") as f:
+                body = f.read()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        elif u.path == "/api/updates":
+            self._json(updates_info(manager.updates.info()))
+        elif u.path == "/api/state":
+            self._json(manager.state())
+        elif u.path == "/api/search":
+            term = (q.get("q") or [""])[0].strip()
+            if not term:
+                return self._json({"results": [], "errors": []})
+            results, errors = games_db.search(term, manager.cfg.get("rawg_key", ""))
+            self._json({"results": results, "errors": errors})
+        elif u.path == "/api/steam_details":
+            try:
+                self._json(games_db.steam_details((q.get("id") or ["0"])[0]))
+            except Exception as e:
+                self._json({"error": str(e)}, 502)
+        elif u.path == "/api/appname":
+            self._json({"name": discord_app_name((q.get("id") or [""])[0])})
+        elif u.path == "/api/link_exe":
+            try:
+                path = pick_exe_dialog()
+            except Exception as e:
+                return self._json({"error": "Couldn't open the file picker: %s" % e}, 500)
+            if not path:
+                return self._json({"cancelled": True})
+            exe, name = link_target(path)
+            results, errors = games_db.search(name, manager.cfg.get("rawg_key", ""))
+            self._json({"path": path, "exe": exe, "guess": name,
+                        "results": results, "errors": errors})
+        elif u.path == "/api/processes":
+            self._json({"processes": sorted(p for p in running_processes() if p.endswith(".exe") or sys.platform != "win32")})
+        else:
+            self._json({"error": "not found"}, 404)
+
+    def _callback(self, q):
+        """Discord sends the browser here after the user clicks Authorize (or Cancel)."""
+        err = (q.get("error") or [""])[0]
+        if err:
+            manager.auth_error = "Login cancelled." if err == "access_denied" else "Discord said: %s" % err
+            return self._html(_auth_page(False, manager.auth_error))
+        try:
+            user = manager.finish_login((q.get("code") or [""])[0], (q.get("state") or [""])[0])
+        except AuthError as e:
+            return self._html(_auth_page(False, str(e)))
+        return self._html(_auth_page(True, "Logged in as %s. You can close this tab and go back to kosaksi.co."
+                                     % (user.get("global_name") or user.get("username"))))
+
+    def do_POST(self):
+        if not self._local_only():
+            return
+        path = urlparse(self.path).path
+        data = self._body()
+        if self._need_login(path):
+            return
+        if path == "/api/auth/start":
+            try:
+                url = manager.begin_login()
+            except AuthError as e:
+                return self._json({"ok": False, "error": str(e)}, 400)
+            if not data.get("no_browser"):
+                threading.Thread(target=lambda: webbrowser.open(url), daemon=True).start()
+            return self._json({"ok": True, "url": url})
+        if path == "/api/art":
+            items, errors = games_db.art_for(data.get("game") or {}, manager.cfg.get("rawg_key", ""),
+                                             manager.cfg.get("sgdb_key", ""))
+            return self._json({"items": items, "errors": errors})
+        if path == "/api/upload":
+            try:
+                raw = base64.b64decode((data.get("data") or "").split(",")[-1], validate=True)
+                return self._json({"ok": True, "url": games_db.upload_image(raw)})
+            except (ValueError, binascii.Error) as e:
+                return self._json({"ok": False, "error": str(e) or "That file couldn't be read."}, 400)
+        if path == "/api/builtin/use":
+            try:
+                return self._json({"ok": True, "url": manager.builtin_link(str(data.get("id") or ""))})
+            except KeyError as e:
+                return self._json({"ok": False, "error": e.args[0]}, 404)
+            except (ValueError, OSError) as e:
+                return self._json({"ok": False, "error": str(e)}, 502)
+        if path == "/api/backdrop":
+            url = str(data.get("url") or "").strip()
+            if url and not url.startswith("https://"):
+                return self._json({"ok": False, "error": "Backdrops must be https:// images."}, 400)
+            try:
+                return self._json({"ok": True, "library": manager.set_backdrop(data.get("uid"), url)})
+            except KeyError as e:
+                return self._json({"ok": False, "error": e.args[0]}, 404)
+        if path == "/api/poster":
+            url = str(data.get("url") or "").strip()
+            if url and not url.startswith("https://"):
+                return self._json({"ok": False, "error": "Discord can only show images from https:// links."}, 400)
+            try:
+                return self._json({"ok": True, "library": manager.set_poster(data.get("uid"), url)})
+            except KeyError as e:
+                return self._json({"ok": False, "error": e.args[0]}, 404)
+        if path == "/api/config":
+            for k in ("client_id", "rawg_key", "sgdb_key", "auto_detect"):
+                if k in data:
+                    manager.cfg[k] = data[k]
+            save_config(manager.cfg)
+            self._json({"ok": True})
+        elif path == "/api/library":
+            game = data.get("game") or {}
+            lib = [g for g in manager.cfg.get("library", []) if g.get("uid") != game.get("uid")]
+            if not data.get("remove"):
+                lib.insert(0, game)
+            manager.cfg["library"] = lib
+            save_config(manager.cfg)
+            self._json({"ok": True, "library": lib})
+        elif path == "/api/start":
+            try:
+                manager.start(data.get("game") or {})
+                self._json({"ok": True})
+            except DiscordIPCError as e:
+                self._json({"ok": False, "error": str(e)}, 400)
+        elif path == "/api/startup":
+            try:
+                set_startup(bool(data.get("enabled")))
+                self._json({"ok": True})
+            except OSError as e:
+                self._json({"ok": False, "error": str(e)}, 400)
+        elif path == "/api/quit":
+            self._json({"ok": True})
+            threading.Thread(target=quit_app, daemon=True).start()
+        elif path == "/api/updates/check":
+            self._json(updates_info(manager.updates.check()))
+        elif path == "/api/updates/install":
+            try:
+                manager.updates.install(quit_app)
+                self._json({"ok": True})
+            except updater.UpdateError as e:
+                self._json({"ok": False, "error": str(e)}, 400)
+        elif path == "/api/updates/settings":
+            for k in ("auto_check", "auto_install"):
+                if k in data:
+                    manager.cfg.setdefault("updates", {})[k] = bool(data[k])
+            save_config(manager.cfg)
+            self._json(updates_info(manager.updates.info()))
+        elif path == "/api/updates/seen":
+            manager.cfg.setdefault("updates", {})["seen_version"] = APP_VERSION
+            save_config(manager.cfg)
+            self._json({"ok": True})
+        elif path == "/api/logout":
+            manager.logout()
+            self._json({"ok": True})
+        elif path == "/api/stop":
+            manager.stop(user=True)
+            self._json({"ok": True})
+        else:
+            self._json({"error": "not found"}, 404)
+
+
+def open_window(url):
+    """Open the panel as its own app-style window (Edge/Chrome app mode), else a normal tab."""
+    if sys.platform == "win32":
+        pf = [os.environ.get(k, "") for k in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA")]
+        cands = [os.path.join(p, r"Microsoft\Edge\Application\msedge.exe") for p in pf if p] + \
+                [os.path.join(p, r"Google\Chrome\Application\chrome.exe") for p in pf if p]
+        for exe in cands:
+            if os.path.exists(exe):
+                subprocess.Popen([exe, "--app=" + url, "--window-size=1440,900"])
+                return
+    if IS_MAC:
+        for app in ("Google Chrome", "Microsoft Edge", "Brave Browser"):
+            exe = "/Applications/%s.app/Contents/MacOS/%s" % (app, app)
+            if os.path.exists(exe):
+                subprocess.Popen([exe, "--app=" + url, "--window-size=1440,900"],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                return
+    webbrowser.open(url)
+
+
+def _running_version(url):
+    """The version of the kosaksi.co already running here ("" for versions before 1.1), or None if it isn't ours."""
+    try:
+        req = urllib.request.Request(url + "/api/state", headers={"Host": "127.0.0.1:%d" % PORT})
+        with urllib.request.urlopen(req, timeout=3) as r:
+            data = json.loads(r.read().decode("utf-8"))
+        return str(data.get("version") or "") if isinstance(data, dict) and "config" in data else None
+    except Exception:
+        return None
+
+
+def _bind_or_take_over(url):
+    """Start the panel's server. If an older kosaksi.co still holds the port (you installed an update while it was
+    running), ask it to quit and take its place, so you always get the version you just opened."""
+    try:
+        return ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    except OSError:
+        pass
+    running = _running_version(url)
+    if running == APP_VERSION or running is None:
+        return None                       # same version (just show it), or another program we must not touch
+    print("Replacing an older kosaksi.co (%s) with %s..." % (running or "before 1.1", APP_VERSION))
+    try:
+        req = urllib.request.Request(url + "/api/quit", data=b"{}", method="POST",
+                                     headers={"Content-Type": "application/json", "Host": "127.0.0.1:%d" % PORT})
+        urllib.request.urlopen(req, timeout=3).read()
+    except Exception:
+        pass
+    for _ in range(40):
+        time.sleep(0.25)
+        try:
+            return ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+        except OSError:
+            continue
+    return None
+
+
+def quit_app():
+    time.sleep(0.3)
+    try:
+        manager.stop()
+    finally:
+        os._exit(0)
+
+
+def updates_info(info):
+    """What the Updates page shows, plus "what's new" once after you update."""
+    ups = manager.cfg.setdefault("updates", {})
+    seen = ups.get("seen_version")
+    if not seen:                                   # first run of a copy with updates: nothing to announce
+        ups["seen_version"] = APP_VERSION
+        save_config(manager.cfg)
+        seen = APP_VERSION
+    info = dict(info)
+    if updater.parse_version(APP_VERSION) > updater.parse_version(seen):
+        mine = next((h for h in info.get("history") or [] if h.get("version") == APP_VERSION), None)
+        info["whats_new"] = {"version": APP_VERSION, "notes": (mine or {}).get("notes", ""),
+                             "from": seen}
+    return info
+
+
+def selftest():
+    """kosaksi.co --selftest: checks that this copy (packaged or not) can reach the internet properly."""
+    import ssl
+    print("kosaksi.co", APP_VERSION, "frozen" if FROZEN else "source", sys.platform)
+    print("certificates:", os.environ.get("SSL_CERT_FILE") or ssl.get_default_verify_paths().cafile or "system")
+    ok = True
+    try:
+        res, err = games_db.search("bgmi")
+        print("search bgmi:", res[0]["name"] if res else "NOTHING", err or "")
+        ok = ok and bool(res)
+    except Exception as e:
+        print("search failed:", e)
+        ok = False
+    try:
+        rel = updater.releases()
+        print("updates: %d releases found" % len(rel))
+    except Exception as e:
+        code = getattr(e, "code", None)
+        print("updates:", "no releases published yet (GitHub says 404)" if code == 404 else "FAILED %s" % e)
+        ok = ok and code == 404
+    print("SELFTEST", "OK" if ok else "FAILED")
+    return 0 if ok else 1
+
+
+def main():
+    global manager
+    if "--version" in sys.argv:
+        print(APP_VERSION)
+        return
+    if "--selftest" in sys.argv:
+        return selftest()
+    url = "http://127.0.0.1:%d" % PORT
+    server = _bind_or_take_over(url)
+    if server is None:
+        # this same version is already running in the background: just open its panel
+        if "--background" not in sys.argv:
+            open_window(url)
+        return
+    manager = PresenceManager()
+    # updates install by themselves, but never while a game is showing on someone's Discord profile
+    threading.Thread(target=manager.updates.loop, args=(quit_app, lambda: manager.game is not None), daemon=True).start()
+    print("kosaksi.co is running at %s  (close this window to quit)" % url)
+    if "--no-browser" not in sys.argv and "--background" not in sys.argv:
+        threading.Timer(0.8, lambda: open_window(url)).start()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        manager.stop()
+
+
+if __name__ == "__main__":
+    sys.exit(main() or 0)

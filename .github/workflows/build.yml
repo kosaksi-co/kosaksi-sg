@@ -1,0 +1,115 @@
+name: Build and release
+
+# Every push to main: run the tests and build the installers (downloadable from the run's page).
+# Push a version tag (git tag v1.2.0 && git push origin v1.2.0): the same, then publish a GitHub release with the
+# installers and your notes from CHANGELOG.md. Every kosaksi.co checks these releases and offers the update.
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: The tag matches the version in app.py
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          V=$(python -c "import re;print(re.search(r'APP_VERSION = \"([^\"]+)\"', open('app.py').read()).group(1))")
+          if [ "v$V" != "${GITHUB_REF_NAME}" ]; then echo "::error::Tag ${GITHUB_REF_NAME} but app.py says $V. Change APP_VERSION first."; exit 1; fi
+          python tools/release_notes.py "$V" > /dev/null
+      - name: Unit tests
+        run: python -m unittest discover tests -v
+      - name: Control panel click-through
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+          python tests/ui_check.py
+
+  windows:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build kosaksi.co.exe
+        run: |
+          python -c "import tkinter"
+          pip install pyinstaller certifi
+          pyinstaller --onefile --collect-data certifi --noconsole --name kosaksi.co --icon assets/icon.ico --add-data "web;web" --add-data "assets/posters;assets/posters" --hidden-import tkinter --hidden-import tkinter.filedialog app.py
+      - name: The packaged app can reach the internet (search + updates)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist\kosaksi.co.exe -ArgumentList "--selftest" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Write-Error "selftest failed ($($p.ExitCode))"; exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kosaksi.co-windows
+          path: dist/kosaksi.co.exe
+
+  macos:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest       # Apple Silicon (M1/M2/M3/M4)
+            arch: apple-silicon
+          - runner: macos-15-intel     # Intel Macs
+            arch: intel
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build kosaksi.co.app
+        run: |
+          pip install pyinstaller certifi
+          pyinstaller --windowed --collect-data certifi --name kosaksi.co --icon assets/icon.icns --add-data "web:web" --add-data "assets/posters:assets/posters" \
+            --osx-bundle-identifier co.kosaksi.app app.py
+          # run as a background helper (no Dock icon); the panel opens in its own window
+          plutil -insert LSUIElement -bool true dist/kosaksi.co.app/Contents/Info.plist
+          codesign --force --deep --sign - dist/kosaksi.co.app
+      - name: The packaged app can reach the internet (search + updates)
+        run: dist/kosaksi.co.app/Contents/MacOS/kosaksi.co --selftest
+      - name: Make .dmg
+        run: |
+          mkdir dmg && cp -R dist/kosaksi.co.app dmg/ && ln -s /Applications dmg/Applications
+          hdiutil create -volname "kosaksi.co" -srcfolder dmg -ov -format UDZO "kosaksi.co-mac-${{ matrix.arch }}.dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kosaksi.co-mac-${{ matrix.arch }}
+          path: kosaksi.co-mac-${{ matrix.arch }}.dmg
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Release notes from CHANGELOG.md
+        run: python tools/release_notes.py "${GITHUB_REF_NAME#v}" > notes.md
+      - name: Publish the release (kosaksi.co apps see it within 6 hours, or at once with "Check for updates")
+        uses: softprops/action-gh-release@v2
+        with:
+          name: kosaksi.co ${{ github.ref_name }}
+          body_path: notes.md
+          files: |
+            out/kosaksi.co.exe
+            out/kosaksi.co-mac-apple-silicon.dmg
+            out/kosaksi.co-mac-intel.dmg

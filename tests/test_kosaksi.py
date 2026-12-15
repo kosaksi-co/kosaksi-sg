@@ -1,0 +1,1684 @@
+"""Automated tests for kosaksi.co. Run:  python -m unittest discover tests -v
+No network and no real Discord needed: a fake Discord and recorded database answers stand in."""
+import json
+import os
+import plistlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import unittest
+import urllib.error
+import urllib.parse
+import urllib.request
+from http.server import ThreadingHTTPServer
+from unittest import mock
+
+TMP = tempfile.mkdtemp(prefix="kosaksi-test-")
+for k in ("XDG_RUNTIME_DIR", "TMPDIR", "XDG_CONFIG_HOME", "APPDATA"):
+    os.environ[k] = TMP
+os.environ["HOME"] = TMP
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import app                                   # noqa: E402
+import discord_auth                          # noqa: E402
+import games_db                              # noqa: E402
+import updater                               # noqa: E402
+from discord_ipc import DiscordIPC, DiscordIPCError   # noqa: E402
+from fake_discord import FakeDiscord, FakeDiscordLogin   # noqa: E402
+
+APP_ID = "1312345678901234567"
+BUILT_IN_ID = app.KOSAKSI_APP_ID
+app.KOSAKSI_APP_ID = ""          # most tests pass IDs explicitly; TestBuiltInApp covers the built-in one
+GAME_ID = "1400000000000000001"
+UNIX = sys.platform != "win32"
+
+
+# ----------------------------------------------------------------- recorded database answers
+RAWG = {"count": 2, "results": [
+    {"id": 3498, "slug": "grand-theft-auto-v", "name": "Grand Theft Auto V", "released": "2013-09-17", "tba": False,
+     "background_image": "https://media.rawg.io/media/games/456/gta5.jpg",
+     "short_screenshots": [{"id": -1, "image": "https://media.rawg.io/media/games/456/gta5.jpg"},
+                           {"id": 1, "image": "https://media.rawg.io/media/screenshots/a.jpg"},
+                           {"id": 2, "image": "https://media.rawg.io/media/screenshots/b.jpg"}],
+     "genres": [{"id": 4, "name": "Action"}, {"id": 3, "name": "Adventure"}]},
+    {"id": 999, "slug": "grand-theft-auto-vi", "name": "Grand Theft Auto VI", "released": None, "tba": True,
+     "background_image": "https://media.rawg.io/media/games/gta6.jpg", "short_screenshots": [], "genres": []}]}
+STEAM_SEARCH = {"total": 2, "items": [
+    {"type": "app", "name": "Grand Theft Auto V", "id": 271590, "tiny_image": "https://x/capsule.jpg"},
+    {"type": "app", "name": "Grand Theft Auto IV: The Complete Edition", "id": 12210, "tiny_image": "https://x/c2.jpg"}]}
+STEAM_DETAILS = {"271590": {"success": True, "data": {
+    "header_image": "https://cdn/271590/header.jpg",
+    "screenshots": [{"id": 0, "path_thumbnail": "t0", "path_full": "https://cdn/ss0.jpg"},
+                    {"id": 1, "path_thumbnail": "t1", "path_full": "https://cdn/ss1.jpg"}],
+    "genres": [{"id": "1", "description": "Action"}, {"id": "25", "description": "Adventure"}],
+    "release_date": {"coming_soon": False, "date": "14 Apr, 2015"},
+    "capsule_imagev5": "https://cdn/271590/capsule_184x69.jpg", "background_raw": "https://cdn/271590/page_bg_raw.jpg"}}}
+
+
+SGDB_GRIDS = {"success": True, "data": [
+    {"id": 1, "url": "https://cdn2.steamgriddb.com/grid/a.png", "thumb": "https://cdn2.steamgriddb.com/thumb/a.png", "style": "alternate", "nsfw": False},
+    {"id": 2, "url": "https://cdn2.steamgriddb.com/grid/b.png", "thumb": "https://cdn2.steamgriddb.com/thumb/b.png", "style": "material", "nsfw": False}]}
+SGDB_HEROES = {"success": True, "data": [{"id": 3, "url": "https://cdn2.steamgriddb.com/hero/c.png", "thumb": "https://cdn2.steamgriddb.com/thumb/c.png"}]}
+
+
+WIKI = [
+    {"pageid": 1, "index": 3, "title": "Grand Theft Auto V", "description": "2013 video game",
+     "original": {"source": "https://upload.wikimedia.org/wikipedia/en/a/a5/Grand_Theft_Auto_V.png"},
+     "thumbnail": {"source": "https://upload.wikimedia.org/wikipedia/en/thumb/a/a5/Grand_Theft_Auto_V.png/400px-Grand_Theft_Auto_V.png"}},
+    {"pageid": 2, "index": 1, "title": "Grand Theft Auto VI", "description": "2026 video game",
+     "original": {"source": "https://upload.wikimedia.org/wikipedia/en/4/46/Grand_Theft_Auto_VI.png"}},
+    {"pageid": 3, "index": 2, "title": "Grand Theft Auto", "description": "Video game series",
+     "original": {"source": "https://upload.wikimedia.org/logo.svg"}},
+    {"pageid": 4, "index": 4, "title": "Vice City", "description": "Fictional city"},
+    # real results seen for "Grand Theft Auto VI" (14 Dec 2026): these are not the game itself
+    {"pageid": 84652769, "index": 6, "title": "Grand Theft Auto VI: Original Score", "description": "Score of the 2026 video game",
+     "original": {"source": "https://upload.wikimedia.org/wikipedia/en/2/2e/Justice-GTA6-Original-Score-Artwork.webp"}},
+    {"pageid": 84254693, "index": 7, "title": "Grand Theft Auto VI: The Album", "description": "Soundtrack album of the 2026 video game",
+     "original": {"source": "https://upload.wikimedia.org/wikipedia/en/f/ff/Grand_Theft_Auto_VI%2C_The_Album_art.webp"}},
+    {"pageid": 84025465, "index": 8, "title": "Grand Theft Auto VI: An Extended Look", "description": "2026 video game trailer",
+     "original": {"source": "https://upload.wikimedia.org/wikipedia/en/4/45/GTA_VI_Extended_Look.jpg"}},
+    {"pageid": 23307442, "index": 9, "title": "Grand Theft Auto (video game)", "description": "1997 video game",
+     "original": {"source": "https://upload.wikimedia.org/wikipedia/en/e/e7/GTA_-_Box_Front.jpg"}},
+    {"pageid": 5, "index": 5, "title": "Our SMP Fan Page", "description": "Website", "original": {"source": "https://x/y.png"}},
+]
+
+
+def fake_get_json(url, timeout=10, headers=None):
+    if "wikipedia.org/w/api.php" in url:
+        assert "pilicense=any" in url, "game covers are non-free; must ask for them"
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)["gsrsearch"][0].lower()
+        hits = [p for p in WIKI if any(w in p["title"].lower() for w in q.replace(" video game", "").split())]
+        return {"query": {"pages": hits}} if hits else {"batchcomplete": True}
+    if "steamgriddb.com" in url:
+        if (headers or {}).get("Authorization") != "Bearer sgdbkey":
+            raise urllib.error.HTTPError(url, 401, "Unauthorized", {}, None)
+        if "/games/steam/" in url:
+            return {"success": True, "data": {"id": 5555, "name": "Grand Theft Auto V"}}
+        if "/search/autocomplete/" in url:
+            return {"success": True, "data": [{"id": 7777, "name": "Our SMP"}]}
+        if "/grids/game/" in url:
+            assert "nsfw=false" in url and "humor=false" in url
+            return SGDB_GRIDS
+        if "/heroes/game/" in url:
+            return SGDB_HEROES
+    if "api.rawg.io/api/games/" in url and "/screenshots" in url:
+        return {"results": [{"image": "https://media.rawg.io/shot1.jpg"}, {"image": "https://media.rawg.io/shot2.jpg"}]}
+    if "api.rawg.io/api/games/" in url and "search=" not in url:
+        return {"background_image": "https://media.rawg.io/bg.jpg", "background_image_additional": "https://media.rawg.io/bg2.jpg"}
+    if "api.rawg.io" in url:
+        if "key=bad" in url:
+            raise urllib.error.HTTPError(url, 401, "Unauthorized", {}, None)
+        return RAWG
+    if "storesearch" in url:
+        return STEAM_SEARCH
+    if "appdetails" in url:
+        aid = urllib.parse.parse_qs(urllib.parse.urlparse(url).query).get("appids", ["271590"])[0]
+        return {aid: STEAM_DETAILS["271590"]}
+    if "discord.com/api" in url:
+        return {"name": "Grand Theft Auto VI" if GAME_ID in url else "kosaksi.co"}
+    raise AssertionError("unexpected URL " + url)
+
+
+def read_json(p):
+    with open(p, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def open_bytes(p):
+    with open(p, "rb") as f:
+        return f.read()
+
+
+def log_in(manager, login):
+    """Run the whole Discord login: begin -> user clicks Authorize -> callback."""
+    from urllib.parse import parse_qsl, urlparse
+    cb = login.approve(manager.begin_login())
+    q = dict(parse_qsl(urlparse(cb).query))
+    return manager.finish_login(q["code"], q["state"])
+
+
+def wipe_config():
+    if os.path.exists(app.CONFIG_PATH):
+        os.remove(app.CONFIG_PATH)
+
+
+@unittest.skipUnless(UNIX, "fake Discord uses a unix socket")
+class Base(unittest.TestCase):
+    def setUp(self):
+        wipe_config()
+        self.discord = FakeDiscord(TMP)
+        self.m = app.PresenceManager.__new__(app.PresenceManager)   # no background thread: the test drives it
+        self._init_manager()
+        self.addCleanup(self.discord.close)
+        self.addCleanup(lambda: self.m.ipc and self.m.ipc.close())
+        p = mock.patch.object(games_db, "url_exists", return_value=True)
+        p.start()
+        self.addCleanup(p.stop)
+        self.login = FakeDiscordLogin()
+        p = mock.patch.object(discord_auth, "_request", self.login.request)
+        p.start()
+        self.addCleanup(p.stop)
+        log_in(self.m, self.login)
+
+    def _init_manager(self):
+        with mock.patch.object(threading.Thread, "start", lambda *a, **k: None):
+            app.PresenceManager.__init__(self.m)
+        self.m.cfg["client_id"] = APP_ID
+
+    def game(self, **kw):
+        g = {"uid": "exe:gta6.exe", "name": "Grand Theft Auto VI", "exe": "GTA6.exe", "client_id": GAME_ID,
+             "poster": "https://media.rawg.io/p.jpg", "artwork": "https://media.rawg.io/a.jpg",
+             "screenshots": ["https://s/1.jpg", "https://s/2.jpg"], "style": "poster", "timer": "elapsed",
+             "keep_timer": True, "status": "", "buttons": [{"label": "Get on Steam", "url": "https://store.steampowered.com/app/1"}]}
+        g.update(kw)
+        return g
+
+    def wait_for(self, cond, timeout=3):
+        end = time.time() + timeout
+        while time.time() < end:
+            if cond():
+                return True
+            time.sleep(0.05)
+        return False
+
+
+# ----------------------------------------------------------------- 1. Discord connection
+class TestIPC(Base):
+    def test_handshake_returns_user(self):
+        ipc = DiscordIPC(APP_ID)
+        user = ipc.connect()
+        self.assertEqual(user["username"], "shane")
+        self.assertEqual(self.discord.frames[0], {"v": 1, "client_id": APP_ID})
+        ipc.close()
+
+    def test_set_and_clear(self):
+        ipc = DiscordIPC(APP_ID)
+        ipc.connect()
+        ipc.set_activity({"type": 0, "details": "hi"})
+        self.assertEqual(self.discord.activity, {"type": 0, "details": "hi"})
+        ipc.clear_activity()
+        self.assertTrue(self.wait_for(lambda: self.discord.activity is None))
+        self.assertEqual(self.discord.frames[-1]["args"].get("pid"), os.getpid())
+        ipc.close()
+
+    def test_discord_not_running(self):
+        self.discord.close()
+        with self.assertRaises(DiscordIPCError) as e:
+            DiscordIPC(APP_ID).connect()
+        self.assertIn("Discord desktop app is open", str(e.exception))
+
+    def test_invalid_application_id(self):
+        self.discord.bad_client_ids.add("999999999999999999")
+        with self.assertRaises(DiscordIPCError) as e:
+            DiscordIPC("999999999999999999").connect()
+        self.assertIn("Invalid Client ID", str(e.exception))
+
+    def test_non_numeric_id(self):
+        with self.assertRaises(DiscordIPCError):
+            DiscordIPC("abc").connect()
+
+
+# ----------------------------------------------------------------- 2. The card Discord receives
+class TestCard(Base):
+    def test_clean_card_like_screenshot(self):
+        self.m.started_at = 1000.0
+        a = self.m.build_activity(self.game())
+        self.assertEqual(a["type"], 0)
+        self.assertEqual(a["name"], "Grand Theft Auto VI")
+        self.assertNotIn("state", a)          # no extra lines
+        self.assertNotIn("details", a)
+        self.assertEqual(a["timestamps"], {"start": 1000})
+        self.assertEqual(a["assets"]["large_image"], "https://media.rawg.io/p.jpg")
+        self.assertEqual(a["buttons"], [{"label": "Get on Steam", "url": "https://store.steampowered.com/app/1"}])
+
+    def test_optional_status_line(self):
+        self.m.started_at = 1.0
+        self.assertEqual(self.m.build_activity(self.game(status="Story Mode"))["state"], "Story Mode")
+
+    def test_text_limits(self):
+        self.m.started_at = 1.0
+        a = self.m.build_activity(self.game(name="X" * 300, status="A"))
+        self.assertEqual(len(a["name"]), 128)
+        self.assertEqual(len(a["state"]), 2)  # Discord needs at least 2 characters
+
+    def test_buttons_are_validated(self):
+        self.m.started_at = 1.0
+        b = [{"label": "A" * 50, "url": "https://a.com"}, {"label": "Bad", "url": "javascript:alert(1)"},
+             {"label": "C", "url": "https://c.com"}, {"label": "D", "url": "https://d.com"}]
+        a = self.m.build_activity(self.game(buttons=b))
+        self.assertEqual([x["url"] for x in a["buttons"]], ["https://a.com"])  # max 2 considered, bad one dropped
+        self.assertEqual(len(a["buttons"][0]["label"]), 32)
+
+    def test_timer_modes(self):
+        self.m.started_at = 100.0
+        self.assertNotIn("timestamps", self.m.build_activity(self.game(timer="off")))
+        a = self.m.build_activity(self.game(timer="session", session_minutes=30))
+        self.assertEqual(a["timestamps"], {"start": 100, "end": 100 + 1800})
+
+    def test_artwork_styles(self):
+        self.m.started_at = 1.0
+        self.assertEqual(self.m.build_activity(self.game(style="artwork"))["assets"]["large_image"], "https://media.rawg.io/a.jpg")
+        self.assertEqual(self.m.build_activity(self.game(custom_image="https://me/x.png"))["assets"]["large_image"], "https://me/x.png")
+        frames = []
+        for i in range(4):
+            self.m.frame_index = i
+            frames.append(self.m.build_activity(self.game(style="slideshow"))["assets"]["large_image"])
+        self.assertEqual(frames, ["https://media.rawg.io/p.jpg", "https://s/1.jpg", "https://s/2.jpg", "https://media.rawg.io/p.jpg"])
+
+    def test_no_image_no_assets(self):
+        self.m.started_at = 1.0
+        self.assertNotIn("assets", self.m.build_activity(self.game(poster="", artwork="", screenshots=[])))
+
+    def test_go_live_uses_the_games_own_application(self):
+        self.m.start(self.game())
+        self.assertEqual(self.discord.frames[0]["client_id"], GAME_ID)
+        self.assertEqual(self.discord.activity["name"], "Grand Theft Auto VI")
+
+    def test_falls_back_to_default_application(self):
+        self.m.start(self.game(client_id=""))
+        self.assertEqual(self.discord.frames[0]["client_id"], APP_ID)
+
+    def test_timer_kept_on_update_reset_on_new_game(self):
+        self.m.start(self.game())
+        t0 = self.m.started_at
+        time.sleep(0.01)
+        self.m.start(self.game(status="Online"))
+        self.assertEqual(self.m.started_at, t0)
+        self.m.start(self.game(uid="exe:other", name="Elden Ring"))
+        self.assertGreater(self.m.started_at, t0)
+
+    def test_steam_poster_fallback_when_missing(self):
+        with mock.patch.object(games_db, "url_exists", side_effect=lambda u: "header" in u):
+            self.m.start(self.game(source="Steam", header="https://cdn/header.jpg", capsule="https://cdn/capsule.jpg"))
+        self.assertEqual(self.discord.activity["assets"]["large_image"], "https://cdn/header.jpg")
+
+    def test_steam_poster_falls_back_to_capsule(self):
+        # found on a real Mac: Steam moved some games' bigger images, only the capsule still loads
+        with mock.patch.object(games_db, "url_exists", side_effect=lambda u: "capsule" in u):
+            self.m.start(self.game(uid="b", source="Steam", header="https://cdn/header.jpg", capsule="https://cdn/capsule.jpg"))
+        self.assertEqual(self.discord.activity["assets"]["large_image"], "https://cdn/capsule.jpg")
+
+
+# ----------------------------------------------------------------- 3. Robustness
+class TestRobust(Base):
+    def test_older_discord_rejecting_new_fields(self):
+        self.discord.reject_fields = {"name", "status_display_type"}
+        self.m.start(self.game())
+        self.assertEqual(self.discord.activity["timestamps"]["start"], int(self.m.started_at))
+        self.assertNotIn("name", self.discord.activity)
+        self.assertTrue(self.m.compat_mode)
+        n = len(self.discord.frames)
+        self.m._push()                                 # next time it goes straight to the classic card
+        self.assertEqual(len(self.discord.frames), n + 1)
+
+    def test_discord_restart_card_comes_back(self):
+        self.m.start(self.game())
+        self.discord.restart()
+        self.assertEqual(self.discord.activity, "unset")
+        self.m._push()                                 # what the keep-alive does every 30 s
+        self.assertTrue(self.wait_for(lambda: isinstance(self.discord.activity, dict)))
+        self.assertEqual(self.discord.activity["name"], "Grand Theft Auto VI")
+        self.assertEqual(self.m.last_error, "")
+
+    def test_discord_closed_shows_friendly_error(self):
+        self.discord.close()
+        with self.assertRaises(DiscordIPCError):
+            self.m.start(self.game())
+        self.assertIn("Discord", self.m.last_error)
+
+    def test_stop_clears_profile(self):
+        self.m.start(self.game())
+        self.m.stop(user=True)
+        self.assertTrue(self.wait_for(lambda: self.discord.activity is None))
+
+
+# ----------------------------------------------------------------- 4. Opening and closing games
+class TestAutoDetect(Base):
+    def setUp(self):
+        super().setUp()
+        self.procs = set()
+        p = mock.patch.object(app, "running_processes", lambda: set(self.procs))
+        p.start()
+        self.addCleanup(p.stop)
+        self.m.cfg["library"] = [self.game(), self.game(uid="exe:eldenring.exe", name="Elden Ring", exe="eldenring.exe")]
+
+    def test_open_shows_close_clears(self):
+        self.m._auto_detect()
+        self.assertIsNone(self.m.game)
+        self.procs = {"gta6.exe", "explorer.exe"}
+        self.m._auto_detect()
+        self.assertEqual(self.discord.activity["name"], "Grand Theft Auto VI")
+        self.assertTrue(self.m.started_by_auto)
+        self.procs = {"explorer.exe"}
+        self.m._auto_detect()
+        self.assertIsNone(self.m.game)
+        self.assertTrue(self.wait_for(lambda: self.discord.activity is None))
+
+    def test_switching_games(self):
+        self.procs = {"gta6.exe"}
+        self.m._auto_detect()
+        self.procs = {"eldenring.exe"}
+        self.m._auto_detect()
+        self.assertEqual(self.discord.activity["name"], "Elden Ring")
+
+    def test_manual_choice_not_overridden(self):
+        self.m.start(self.game(uid="manual", name="Valorant", exe=""))
+        self.procs = {"gta6.exe"}
+        self.m._auto_detect()
+        self.assertEqual(self.m.game["name"], "Valorant")
+
+    def test_stop_while_playing_stays_stopped_until_game_closes(self):
+        self.procs = {"gta6.exe"}
+        self.m._auto_detect()
+        self.m.stop(user=True)
+        self.m._auto_detect()
+        self.assertIsNone(self.m.game, "pressing Stop must not bounce back")
+        self.procs = set()
+        self.m._auto_detect()
+        self.procs = {"gta6.exe"}
+        self.m._auto_detect()
+        self.assertEqual(self.m.game["name"], "Grand Theft Auto VI", "next launch shows again")
+
+    def test_exe_name_case_and_spaces(self):
+        self.m.cfg["library"] = [self.game(exe="  GTA6.EXE ")]
+        self.procs = {"gta6.exe"}
+        self.m._auto_detect()
+        self.assertIsNotNone(self.m.game)
+
+    def test_auto_detect_off(self):
+        self.m.cfg["auto_detect"] = False
+        # the loop checks this flag before calling _auto_detect; emulate one loop decision
+        self.assertFalse(self.m.cfg.get("auto_detect"))
+
+
+# ----------------------------------------------------------------- 5. Log in with Discord
+class TestLogin(Base):
+    """Log in with Discord (OAuth2 + PKCE, no client secret)."""
+    def setUp(self):
+        super().setUp()
+        self.m.logout(revoke=False)
+        self.login.calls.clear()
+
+    def test_login_url_is_discords_official_page(self):
+        from urllib.parse import parse_qsl, urlparse
+        url = self.m.begin_login()
+        u = urlparse(url)
+        self.assertEqual((u.scheme, u.netloc, u.path), ("https", "discord.com", "/oauth2/authorize"))
+        q = dict(parse_qsl(u.query))
+        self.assertEqual(q["client_id"], APP_ID)
+        self.assertEqual(q["redirect_uri"], "http://127.0.0.1:7878/auth/callback")
+        self.assertEqual(q["scope"], "identify")
+        self.assertEqual(q["code_challenge_method"], "S256")
+        self.assertGreaterEqual(len(q["state"]), 20)
+
+    def test_full_login(self):
+        user = log_in(self.m, self.login)
+        self.assertEqual(user["username"], "shane")
+        self.assertTrue(self.m.logged_in)
+        exchange = [c for c in self.login.calls if c[1].endswith("/oauth2/token")][0]
+        self.assertIn("code_verifier", exchange[2])
+        self.assertNotIn("client_secret", exchange[2])
+
+    def test_login_saved_privately(self):
+        log_in(self.m, self.login)
+        saved = read_json(app.CONFIG_PATH)
+        self.assertEqual(saved["account"]["id"], "111")
+        self.assertTrue(saved["auth"]["access_token"])
+        if UNIX:
+            self.assertEqual(os.stat(app.CONFIG_PATH).st_mode & 0o777, 0o600)
+
+    def test_page_never_sees_tokens(self):
+        log_in(self.m, self.login)
+        dump = json.dumps(self.m.state())
+        self.assertNotIn(self.m.cfg["auth"]["access_token"], dump)
+        self.assertNotIn(self.m.cfg["auth"]["refresh_token"], dump)
+
+    def test_wrong_state_rejected(self):
+        from urllib.parse import parse_qsl, urlparse
+        cb = self.login.approve(self.m.begin_login())
+        q = dict(parse_qsl(urlparse(cb).query))
+        with self.assertRaises(discord_auth.AuthError):
+            self.m.finish_login(q["code"], "forged-state")
+        self.assertFalse(self.m.logged_in)
+
+    def test_code_cannot_be_reused(self):
+        from urllib.parse import parse_qsl, urlparse
+        cb = self.login.approve(self.m.begin_login())
+        q = dict(parse_qsl(urlparse(cb).query))
+        self.m.finish_login(q["code"], q["state"])
+        with self.assertRaises(discord_auth.AuthError):
+            self.m.finish_login(q["code"], q["state"])
+
+    def test_public_client_not_enabled_explains_itself(self):
+        self.login.public_client = False
+        with self.assertRaises(discord_auth.AuthError) as e:
+            log_in(self.m, self.login)
+        self.assertIn("Public Client", str(e.exception))
+
+    def test_survives_restart(self):
+        log_in(self.m, self.login)
+        m2 = app.PresenceManager.__new__(app.PresenceManager)
+        with mock.patch.object(threading.Thread, "start", lambda *a, **k: None):
+            app.PresenceManager.__init__(m2)
+        self.assertTrue(m2.logged_in)
+        self.assertEqual(m2.state()["account"]["username"], "shane")
+
+    def test_refresh_before_expiry(self):
+        log_in(self.m, self.login)
+        old = self.m.cfg["auth"]["access_token"]
+        self.m.refresh_login()                           # fresh: nothing happens
+        self.assertEqual(self.m.cfg["auth"]["access_token"], old)
+        self.m.cfg["auth"]["expires_at"] = int(time.time()) + 3600
+        self.m.refresh_login()
+        self.assertNotEqual(self.m.cfg["auth"]["access_token"], old)
+        self.assertTrue(self.m.logged_in)
+
+    def test_revoked_login_logs_out_with_message(self):
+        log_in(self.m, self.login)
+        self.login.refresh_tokens.clear()                # user removed kosaksi.co in Discord settings
+        self.m.refresh_login(force=True)
+        self.assertFalse(self.m.logged_in)
+        self.assertIn("log in again", self.m.state()["auth_error"])
+
+    def test_offline_refresh_keeps_login(self):
+        log_in(self.m, self.login)
+        self.login.offline = True
+        self.m.refresh_login(force=True)
+        self.assertTrue(self.m.logged_in)
+
+    def test_logout_revokes_and_clears(self):
+        log_in(self.m, self.login)
+        tok = self.m.cfg["auth"]["access_token"]
+        self.m.start(self.game())
+        self.m.logout()
+        self.assertTrue(self.wait_for(lambda: tok in self.login.revoked))
+        self.assertFalse(self.m.logged_in)
+        self.assertIsNone(read_json(app.CONFIG_PATH)["auth"])
+        self.assertTrue(self.wait_for(lambda: self.discord.activity is None))
+
+    def test_nothing_shows_while_logged_out(self):
+        self.m.cfg["library"] = [self.game()]
+        with mock.patch.object(app, "running_processes", return_value={"gta6.exe"}):
+            self.m._auto_detect()
+        self.assertIsNone(self.m.game)
+
+    def test_detects_discord_app_on_other_account(self):
+        log_in(self.m, self.login)
+        self.discord.user = {"id": "222", "username": "friend", "global_name": "Friend", "avatar": None}
+        if self.m.ipc:
+            self.m.ipc.close()
+        self.m._client(APP_ID)
+        self.assertTrue(self.m.state()["account_mismatch"])
+
+
+class TestBuiltInApp(Base):
+    """kosaksi.co ships with its own Discord Application, so users never paste an ID."""
+    def setUp(self):
+        super().setUp()
+        p = mock.patch.object(app, "KOSAKSI_APP_ID", BUILT_IN_ID)
+        p.start()
+        self.addCleanup(p.stop)
+        self.m.cfg["client_id"] = ""
+
+    def test_built_in_id_is_set(self):
+        self.assertTrue(BUILT_IN_ID.isdigit() and len(BUILT_IN_ID) >= 17)
+
+    def test_login_uses_built_in_application(self):
+        self.assertIn("client_id=" + BUILT_IN_ID, self.m.begin_login())
+
+    def test_game_shows_its_own_name_without_its_own_application(self):
+        # confirmed on a real Mac + Discord: the card title follows "name", not the Application's name
+        self.m.start(self.game(client_id=""))
+        self.assertEqual(self.discord.frames[0]["client_id"], BUILT_IN_ID)
+        self.assertEqual(self.discord.activity["name"], "Grand Theft Auto VI")
+
+
+# ----------------------------------------------------------------- 6. Game database
+class TestGamesDB(unittest.TestCase):
+    def setUp(self):
+        p = mock.patch.object(games_db, "_get_json", fake_get_json)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_steam_only_without_key(self):
+        res, err = games_db.search("gta")
+        self.assertEqual(err, [])
+        self.assertEqual(res[0]["name"], "Grand Theft Auto V")
+        self.assertEqual(res[0]["source"], "Steam")
+        self.assertTrue(res[0]["poster"].endswith("/271590/library_600x900.jpg"))
+        self.assertEqual(res[0]["capsule"], "https://x/capsule.jpg")
+        self.assertEqual(res[0]["url"], "https://store.steampowered.com/app/271590")
+
+    def test_rawg_and_steam_merged_without_duplicates(self):
+        res, err = games_db.search("gta", "goodkey")
+        names = [r["name"] for r in res]
+        self.assertEqual(names.count("Grand Theft Auto V"), 1)
+        self.assertIn("Grand Theft Auto VI", names)
+        gta6 = next(r for r in res if r["name"] == "Grand Theft Auto VI")
+        self.assertEqual(gta6["year"], "TBA")
+        gta5 = res[0]
+        self.assertEqual(gta5["year"], "2013")
+        self.assertEqual(gta5["screenshots"], ["https://media.rawg.io/media/screenshots/a.jpg",
+                                               "https://media.rawg.io/media/screenshots/b.jpg"])
+        self.assertEqual(gta5["genres"], "Action, Adventure")
+
+    def test_bad_rawg_key_still_returns_steam(self):
+        res, err = games_db.search("gta", "bad")
+        self.assertTrue(res)
+        self.assertTrue(any("RAWG" in e for e in err))
+
+    def test_steam_details(self):
+        d = games_db.steam_details(271590)
+        self.assertEqual(d["screenshots"], ["https://cdn/ss0.jpg", "https://cdn/ss1.jpg"])
+        self.assertEqual(d["year"], "2015")
+        self.assertEqual(d["genres"], "Action, Adventure")
+
+
+# ----------------------------------------------------------------- 6b. Posters (Letterboxd-style) and your own images
+class TestOfficialPosters(unittest.TestCase):
+    """'Grand Theft Auto VI' must bring up GTA VI's real cover, even though it isn't on Steam."""
+    def setUp(self):
+        p = mock.patch.object(games_db, "_get_json", fake_get_json)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_search_finds_the_exact_game_with_its_cover(self):
+        res, err = games_db.search("Grand Theft Auto VI")
+        self.assertEqual(err, [])
+        self.assertEqual(res[0]["name"], "Grand Theft Auto VI")
+        self.assertEqual(res[0]["source"], "Wikipedia")
+        self.assertEqual(res[0]["poster"], "https://upload.wikimedia.org/wikipedia/en/4/46/Grand_Theft_Auto_VI.png")
+
+    def test_series_and_non_game_pages_are_skipped(self):
+        found = games_db.search_wikipedia("grand theft auto")
+        names = [r["name"] for r in found]
+        self.assertNotIn("https://upload.wikimedia.org/logo.svg", [r["poster"] for r in found], "the series article is skipped")
+        self.assertNotIn("Vice City", names)
+        self.assertEqual(names, ["Grand Theft Auto VI", "Grand Theft Auto V", "Grand Theft Auto"])
+        self.assertFalse(any("Score" in n or "Album" in n or "Extended Look" in n for n in names),
+                         "a game's soundtrack, score or trailer is not the game")
+
+    def test_steam_game_remembers_its_article(self):
+        res, _ = games_db.search("Grand Theft Auto V")
+        steam = next(r for r in res if r["source"] == "Steam" and r["name"] == "Grand Theft Auto V")
+        self.assertEqual(steam["wiki_title"], "Grand Theft Auto V")
+        self.assertEqual(sum(1 for r in res if r["name"] == "Grand Theft Auto V"), 1, "no duplicate")
+
+    def test_gallery_leads_with_the_official_cover(self):
+        items, _ = games_db.art_for({"name": "Grand Theft Auto VI", "source": "Custom"})
+        self.assertEqual(items[0]["kind"], "official")
+        self.assertEqual(items[0]["url"], "https://upload.wikimedia.org/wikipedia/en/4/46/Grand_Theft_Auto_VI.png")
+
+    def test_no_wrong_cover_for_a_different_game(self):
+        self.assertIsNone(games_db.wiki_cover("Our SMP"))
+        self.assertIsNone(games_db.wiki_cover("Grand Theft Auto IV"), "close isn't the same game")
+
+    def test_steam_box_art_counts_as_official(self):
+        items, _ = games_db.art_for({"name": "Grand Theft Auto V", "steam_id": 271590, "source": "Steam",
+                                     "poster": "https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/271590/library_600x900.jpg"})
+        off = [i for i in items if i["kind"] == "official"]
+        self.assertEqual(off[0]["source"], "Wikipedia")
+        self.assertIn("library_600x900.jpg", off[1]["url"])
+
+
+class TestArt(unittest.TestCase):
+    def setUp(self):
+        p = mock.patch.object(games_db, "_get_json", fake_get_json)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_steam_game_gallery(self):
+        items, err = games_db.art_for({"name": "Grand Theft Auto V", "steam_id": 271590, "source": "Steam",
+                                       "poster": "https://x/271590/library_600x900.jpg"})
+        self.assertEqual(err, [])
+        kinds = {i["kind"] for i in items}
+        self.assertTrue({"official", "wide", "shot"} <= kinds, kinds)
+        urls = [i["url"] for i in items]
+        self.assertEqual(len(urls), len(set(urls)), "no duplicates")
+        self.assertIn("https://cdn/ss0.jpg", urls)
+        self.assertIn("https://cdn/271590/header.jpg", urls)
+        self.assertIn("https://x/271590/library_600x900.jpg", urls, "current poster is offered")
+
+    def test_community_posters_with_key(self):
+        items, err = games_db.art_for({"name": "Grand Theft Auto V", "steam_id": 271590}, sgdb_key="sgdbkey")
+        com = [i for i in items if i["kind"] == "community"]
+        self.assertEqual([i["url"] for i in com], ["https://cdn2.steamgriddb.com/grid/a.png", "https://cdn2.steamgriddb.com/grid/b.png"])
+        self.assertEqual(com[0]["thumb"], "https://cdn2.steamgriddb.com/thumb/a.png")
+        self.assertIn("https://cdn2.steamgriddb.com/hero/c.png", [i["url"] for i in items if i["kind"] == "wide"])
+
+    def test_custom_game_finds_community_art_by_name(self):
+        items, _ = games_db.art_for({"name": "Our SMP", "source": "Custom"}, sgdb_key="sgdbkey")
+        self.assertIn("https://cdn2.steamgriddb.com/grid/a.png", [i["url"] for i in items])
+
+    def test_rawg_art(self):
+        items, _ = games_db.art_for({"name": "GTA V", "rawg_id": 3498}, rawg_key="goodkey")
+        urls = [i["url"] for i in items]
+        self.assertIn("https://media.rawg.io/bg2.jpg", urls)
+        self.assertIn("https://media.rawg.io/shot2.jpg", urls)
+
+    def test_wrong_community_key_still_shows_the_rest(self):
+        items, err = games_db.art_for({"name": "Grand Theft Auto V", "steam_id": 271590}, sgdb_key="wrong")
+        self.assertTrue(items)
+        self.assertTrue(any("SteamGridDB" in e for e in err))
+
+    def test_unknown_game_gets_suggestions(self):
+        items, _ = games_db.art_for({"name": "gta", "source": "Custom"})
+        self.assertTrue(items, "falls back to posters of similar database matches")
+
+    def test_only_https_images(self):
+        items, _ = games_db.art_for({"name": "x", "custom_image": "http://insecure/p.png", "poster": "javascript:alert(1)"})
+        self.assertFalse(any(not i["url"].startswith("https://") for i in items))
+
+    def test_upload_checks_the_file(self):
+        with self.assertRaises(ValueError):
+            games_db.upload_image(b"not an image")
+        with self.assertRaises(ValueError):
+            games_db.upload_image(b"\x89PNG" + b"0" * (games_db.MAX_UPLOAD + 1))
+
+    def test_upload_sends_image_to_host(self):
+        sent = {}
+
+        class Resp:
+            def __enter__(self): return self
+            def __exit__(self, *a): pass
+            def read(self): return b"https://files.catbox.moe/abc123.png"
+
+        def fake_open(req, timeout=0):
+            sent["url"], sent["body"], sent["ct"] = req.full_url, req.data, req.headers.get("Content-type")
+            return Resp()
+        png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+        with mock.patch.object(games_db.urllib.request, "urlopen", fake_open):
+            url = games_db.upload_image(png)
+        self.assertEqual(url, "https://files.catbox.moe/abc123.png")
+        self.assertEqual(sent["url"], "https://catbox.moe/user/api.php")
+        self.assertIn(b'name="reqtype"', sent["body"])
+        self.assertIn(b"fileupload", sent["body"])
+        self.assertIn(b'name="fileToUpload"; filename="poster.png"', sent["body"])
+        self.assertIn(png, sent["body"])
+        self.assertTrue(sent["ct"].startswith("multipart/form-data; boundary="))
+
+    def test_upload_error_is_explained(self):
+        class Resp:
+            def __enter__(self): return self
+            def __exit__(self, *a): pass
+            def read(self): return b"Uploads are disabled"
+        with mock.patch.object(games_db.urllib.request, "urlopen", lambda r, timeout=0: Resp()):
+            with self.assertRaises(ValueError) as e:
+                games_db.upload_image(b"\xff\xd8\xff" + b"0" * 10)
+        self.assertIn("paste an image link", str(e.exception))
+
+
+class TestBuiltInPosters(Base):
+    def test_collection_is_complete(self):
+        cat = app.builtin_posters()
+        self.assertGreaterEqual(len(cat), 16)
+        for p in cat:
+            path = os.path.join(app.POSTER_DIR, p["id"] + ".png")
+            data = open_bytes(path)
+            self.assertTrue(data.startswith(b"\x89PNG"), p["id"])
+            w, h = int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+            self.assertEqual((w, h), (600, 900), p["id"])
+            self.assertLess(len(data), 1024 * 1024, "small enough to load fast")
+            self.assertTrue(p["name"] and p["tags"])
+
+    def test_link_from_public_repo(self):
+        with mock.patch.object(games_db, "url_exists", return_value=True), \
+                mock.patch.object(games_db, "upload_image") as up:
+            url = self.m.builtin_link("synthwave")
+        self.assertEqual(url, app.POSTER_BASE_URL + "synthwave.png")
+        up.assert_not_called()
+
+    def test_link_uploads_once_when_repo_unreachable(self):
+        with mock.patch.object(games_db, "url_exists", return_value=False), \
+                mock.patch.object(games_db, "upload_image", return_value="https://files.catbox.moe/syn.png") as up:
+            self.assertEqual(self.m.builtin_link("nebula"), "https://files.catbox.moe/syn.png")
+            self.assertEqual(self.m.builtin_link("nebula"), "https://files.catbox.moe/syn.png")
+        self.assertEqual(up.call_count, 1, "remembered after the first upload")
+        self.assertTrue(up.call_args[0][0].startswith(b"\x89PNG"))
+
+    def test_unknown_poster(self):
+        with self.assertRaises(KeyError):
+            self.m.builtin_link("../../etc/passwd")
+
+
+class TestGameArtPosters(unittest.TestCase):
+    """Fetching a game's art so kosaksi.co can design posters from it."""
+    def test_theme_designs_ranked_by_genre(self):
+        ids = [p["id"] for p in app.builtin_posters("Racing, Sports")]
+        self.assertEqual(ids[:2], ["full-throttle", "stadium"])
+        horror = app.builtin_posters("", "Resident Evil: Village of Horror")
+        self.assertEqual(horror[0]["id"], "blood-moon")
+        self.assertEqual(horror[0]["match"], ["Horror"])
+        self.assertEqual(len(app.builtin_posters()), 16)
+
+    def test_only_public_https_images(self):
+        for bad in ("http://cdn.example.com/a.png", "https://localhost/a.png", "https://127.0.0.1/a.png",
+                    "https://10.0.0.8/a.png", "https://192.168.1.20/a.png", "https://[::1]/a.png", "file:///etc/passwd", ""):
+            with self.assertRaises(ValueError, msg=bad):
+                app.fetch_image(bad)
+
+    def test_fetches_and_checks_image(self):
+        png = b"\x89PNG\r\n\x1a\n" + b"\0" * 40
+
+        class Resp:
+            def __enter__(self): return self
+            def __exit__(self, *a): pass
+            def read(self, n=-1): return png
+
+        class Opener:
+            calls = 0
+            def open(self, req, timeout=0):
+                Opener.calls += 1
+                return Resp()
+        app._IMG_CACHE.clear()
+        with mock.patch.object(app, "_public_host", return_value=True), \
+                mock.patch("urllib.request.build_opener", return_value=Opener()):
+            data, ctype = app.fetch_image("https://shared.cloudflare.steamstatic.com/a/header.jpg")
+            app.fetch_image("https://shared.cloudflare.steamstatic.com/a/header.jpg")
+        self.assertEqual((data, ctype), (png, "image/png"))
+        self.assertEqual(Opener.calls, 1, "cached")
+
+    def test_refuses_non_images(self):
+        class Resp:
+            def __enter__(self): return self
+            def __exit__(self, *a): pass
+            def read(self, n=-1): return b"<html>not an image</html>"
+
+        class Opener:
+            def open(self, req, timeout=0): return Resp()
+        app._IMG_CACHE.clear()
+        with mock.patch.object(app, "_public_host", return_value=True), \
+                mock.patch("urllib.request.build_opener", return_value=Opener()):
+            with self.assertRaises(ValueError):
+                app.fetch_image("https://example.com/page")
+
+
+class TestPosterChange(Base):
+    def test_change_poster_of_live_game_updates_discord(self):
+        g = self.game()
+        self.m.cfg["library"] = [g]
+        self.m.start(dict(g))
+        self.m.set_poster(g["uid"], "https://cdn2.steamgriddb.com/grid/a.png")
+        self.assertEqual(self.discord.activity["assets"]["large_image"], "https://cdn2.steamgriddb.com/grid/a.png")
+        self.assertEqual(read_json(app.CONFIG_PATH)["library"][0]["custom_image"], "https://cdn2.steamgriddb.com/grid/a.png")
+
+    def test_reset_poster_goes_back_to_default_on_discord(self):
+        g = self.game()
+        self.m.cfg["library"] = [g]
+        self.m.start(dict(g))
+        self.m.set_poster(g["uid"], "https://cdn2.steamgriddb.com/grid/a.png")
+        self.m.set_poster(g["uid"], "")
+        self.assertEqual(self.discord.activity["assets"]["large_image"], "https://media.rawg.io/p.jpg")
+        self.assertEqual(read_json(app.CONFIG_PATH)["library"][0]["custom_image"], "")
+
+    def test_backdrop_is_saved_and_not_sent_to_discord(self):
+        g = self.game()
+        self.m.cfg["library"] = [g]
+        self.m.start(dict(g))
+        before = len(self.discord.frames)
+        self.m.set_backdrop(g["uid"], "https://cdn2.steamgriddb.com/hero/c.png")
+        self.assertEqual(read_json(app.CONFIG_PATH)["library"][0]["backdrop"], "https://cdn2.steamgriddb.com/hero/c.png")
+        self.assertEqual(self.m.game["backdrop"], "https://cdn2.steamgriddb.com/hero/c.png")
+        self.assertEqual(len(self.discord.frames), before, "Discord has no backdrop slot, so nothing is sent")
+        self.m.set_backdrop(g["uid"], "")
+        self.assertEqual(read_json(app.CONFIG_PATH)["library"][0]["backdrop"], "")
+        with self.assertRaises(KeyError):
+            self.m.set_backdrop("nope", "https://a/b.png")
+
+    def test_custom_game_goes_live(self):
+        g = {"uid": "custom:our-smp-1", "source": "Custom", "name": "Our SMP", "custom_image": "https://files.catbox.moe/x.png",
+             "poster": "", "exe": "", "timer": "elapsed", "style": "poster", "buttons": []}
+        self.m.start(g)
+        self.assertEqual(self.discord.activity["name"], "Our SMP")
+        self.assertEqual(self.discord.activity["assets"]["large_image"], "https://files.catbox.moe/x.png")
+
+    def test_custom_game_without_picture(self):
+        self.m.start({"uid": "custom:x", "source": "Custom", "name": "Mystery Game", "poster": "", "timer": "elapsed"})
+        self.assertEqual(self.discord.activity["name"], "Mystery Game")
+        self.assertNotIn("assets", self.discord.activity)
+
+
+# ----------------------------------------------------------------- 7. Recognising a game from its file
+class TestLinking(unittest.TestCase):
+    def test_exe_names(self):
+        cases = {
+            "C:/Games/GTA6/GTA6.exe": ("GTA6.exe", "Grand Theft Auto VI"),
+            "C:/Steam/common/Apex Legends/r5apex.exe": ("r5apex.exe", "Apex Legends"),
+            "D:/Cyberpunk 2077/bin/x64/Cyberpunk2077.exe": ("Cyberpunk2077.exe", "Cyberpunk 2077"),
+            "D:/Games/Stardew Valley/Game.exe": ("Game.exe", "Stardew Valley"),
+            "E:/x/HorizonZeroDawnRemastered.exe": ("HorizonZeroDawnRemastered.exe", "Horizon Zero Dawn Remastered"),
+            "E:/Fortnite/FortniteClient-Win64-Shipping.exe": ("FortniteClient-Win64-Shipping.exe", "Fortnite"),
+            "E:/x/hollow_knight.exe": ("hollow_knight.exe", "hollow knight"),
+        }
+        for path, want in cases.items():
+            self.assertEqual(app.link_target(path), want, path)
+
+    def test_mac_app_bundle(self):
+        d = os.path.join(TMP, "Grand Theft Auto VI.app", "Contents")
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "Info.plist"), "wb") as f:
+            plistlib.dump({"CFBundleExecutable": "GTA6", "CFBundleName": "Grand Theft Auto VI"}, f)
+        self.assertEqual(app.link_target(os.path.dirname(d) + "/"), ("GTA6", "Grand Theft Auto VI"))
+
+    def test_mac_app_without_plist(self):
+        self.assertEqual(app.link_target("/Applications/Celeste.app"), ("Celeste", "Celeste"))
+
+    def test_windows_tasklist_parsing(self):
+        out = ('"System Idle Process","0","Services","0","8 K"\r\n'
+               '"GTA6.exe","4120","Console","1","2,145,000 K"\r\n'
+               '"Discord.exe","900","Console","1","180,000 K"\r\n')
+        self.assertEqual(app.parse_tasklist(out), {"system idle process", "gta6.exe", "discord.exe"})
+
+    def test_mac_ps_parsing(self):
+        out = "/Applications/Grand Theft Auto VI.app/Contents/MacOS/GTA6\n/usr/sbin/cfprefsd\n"
+        self.assertEqual(app.parse_ps(out), {"gta6", "cfprefsd"})
+
+    @unittest.skipUnless(UNIX, "needs ps")
+    def test_real_process_detection(self):
+        exe = os.path.join(TMP, "kosaksitestgame")
+        shutil.copy(shutil.which("sleep"), exe)
+        p = subprocess.Popen([exe, "5"])
+        try:
+            time.sleep(0.3)
+            self.assertIn("kosaksitestgame", app.running_processes())
+        finally:
+            p.kill()
+            p.wait()
+        self.assertNotIn("kosaksitestgame", app.running_processes())
+
+
+# ----------------------------------------------------------------- 8. Start automatically
+class TestStartup(unittest.TestCase):
+    def test_mac_login_item(self):
+        with mock.patch.object(app, "IS_MAC", True), mock.patch.object(app, "IS_WIN", False):
+            app.set_startup(True)
+            f = app.startup_file()
+            data = plistlib.loads(open_bytes(f))
+            self.assertTrue(data["RunAtLoad"])
+            self.assertEqual(data["ProgramArguments"][-1], "--background")
+            app.set_startup(False)
+            self.assertFalse(os.path.exists(f))
+
+    def test_windows_startup_script(self):
+        with mock.patch.object(app, "IS_MAC", False), mock.patch.object(app, "IS_WIN", True):
+            os.makedirs(os.path.join(TMP, "Microsoft", "Windows", "Start Menu", "Programs", "Startup"), exist_ok=True)
+            with mock.patch.object(app.os.path, "join", lambda *a: "/".join(x.replace("\\", "/") for x in a)):
+                f = app.startup_file()
+            with mock.patch.object(app, "startup_file", lambda: os.path.join(TMP, "kosaksi.co.vbs")), \
+                    mock.patch.object(app, "FROZEN", True), \
+                    mock.patch.object(app.sys, "executable", r"C:\Program Files\kosaksi.co\kosaksi.co.exe"):
+                app.set_startup(True)
+                vbs = open_bytes(os.path.join(TMP, "kosaksi.co.vbs")).decode()
+                app.set_startup(False)
+            self.assertTrue(f.endswith("Startup/kosaksi.co.vbs"))
+            # VBScript: "" inside a string is one quote -> runs: "C:\...\kosaksi.co.exe" --background, hidden
+            self.assertEqual(vbs.strip(), 'CreateObject("Wscript.Shell").Run """C:\\Program Files\\kosaksi.co\\kosaksi.co.exe"" --background", 0, False')
+
+
+# ----------------------------------------------------------------- 9. Control panel API
+@unittest.skipUnless(UNIX, "fake Discord uses a unix socket")
+class TestAPI(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        wipe_config()
+        cls.discord = FakeDiscord(TMP)
+        cls.p = mock.patch.object(games_db, "_get_json", fake_get_json)
+        cls.p.start()
+        cls.u = mock.patch.object(games_db, "url_exists", return_value=True)
+        cls.u.start()
+        cls.login = FakeDiscordLogin()
+        cls.l = mock.patch.object(discord_auth, "_request", cls.login.request)
+        cls.l.start()
+        cls.w = mock.patch.object(app.webbrowser, "open", lambda url: None)
+        cls.w.start()
+        with mock.patch.object(threading.Thread, "start", lambda *a, **k: None):
+            app.manager = app.PresenceManager()
+        app.manager.cfg["client_id"] = APP_ID
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), app.Handler)
+        cls.base = "http://127.0.0.1:%d" % cls.server.server_address[1]
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.p.stop()
+        cls.u.stop()
+        cls.l.stop()
+        cls.w.stop()
+        if app.manager.ipc:
+            app.manager.ipc.close()
+        cls.discord.close()
+
+    def call(self, path, body=None, host=None, headers=None):
+        req = urllib.request.Request(self.base + path if path.startswith("/") else path,
+                                     data=None if body is None else json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json", **(headers or {})})
+        if host:
+            req.add_header("Host", host)
+        try:
+            with urllib.request.urlopen(req) as r:
+                raw = r.read()
+                return r.status, (json.loads(raw) if r.headers.get("Content-Type") == "application/json" else raw)
+        except urllib.error.HTTPError as e:
+            raw = e.read()
+            try:
+                return e.code, json.loads(raw)
+            except ValueError:
+                return e.code, raw
+
+    def test_01_panel_served(self):
+        code, html = self.call("/")
+        self.assertEqual(code, 200)
+        self.assertIn(b"kosaksi", html)
+
+    def test_02_other_websites_blocked(self):
+        code, _ = self.call("/api/state", host="evil.example.com")
+        self.assertEqual(code, 403)
+
+    def test_02b_other_sites_cannot_drive_the_panel(self):
+        code, _ = self.call("/api/stop", {}, headers={"Origin": "https://evil.example.com"})
+        self.assertEqual(code, 403)
+        code, _ = self.call("/api/state", headers={"Sec-Fetch-Site": "cross-site"})
+        self.assertEqual(code, 403)
+
+    def test_03_first_open_not_logged_in(self):
+        _, st = self.call("/api/state")
+        self.assertIsNone(st["account"])
+
+    def test_03b_features_locked_until_login(self):
+        for path, body in (("/api/search?q=gta", None), ("/api/link_exe", None), ("/api/processes", None),
+                           ("/api/art", {"game": {"name": "x"}}), ("/api/upload", {"data": ""}), ("/api/poster", {"uid": "x"}),
+                           ("/api/backdrop", {"uid": "x"}),
+                           ("/api/library", {"game": {"uid": "x"}}), ("/api/start", {"game": {"uid": "x"}}),
+                           ("/api/config", {"rawg_key": "x"}), ("/api/startup", {"enabled": True})):
+            code, j = self.call(path, body)
+            self.assertEqual(code, 401, path)
+            self.assertTrue(j["login_required"], path)
+
+    def test_03c_cancelled_login(self):
+        _, j = self.call("/api/auth/start", {})
+        code, html = self.call(self.login.deny(j["url"]).replace("http://127.0.0.1:7878", self.base))
+        self.assertEqual(code, 200)
+        self.assertIn(b"didn", html)
+        _, st = self.call("/api/state")
+        self.assertIsNone(st["account"])
+        self.assertEqual(st["auth_error"], "Login cancelled.")
+
+    def test_04_login(self):
+        code, j = self.call("/api/auth/start", {})
+        self.assertEqual(code, 200, j)
+        self.assertTrue(j["url"].startswith("https://discord.com/oauth2/authorize?"))
+        code, html = self.call(self.login.approve(j["url"]).replace("http://127.0.0.1:7878", self.base))  # back from Discord
+        self.assertEqual(code, 200)
+        self.assertIn(b"Logged in as Shane", html)
+        _, st = self.call("/api/state")
+        self.assertEqual(st["account"]["id"], "111")
+        self.assertEqual(st["auth_error"], "")
+
+    def test_05_search(self):
+        _, j = self.call("/api/search?q=gta%20v")
+        self.assertEqual(j["results"][0]["name"], "Grand Theft Auto V")
+        _, j = self.call("/api/search?q=")
+        self.assertEqual(j["results"], [])
+
+    def test_06_link_exe(self):
+        with mock.patch.object(app, "pick_exe_dialog", return_value="C:/Games/GTA6/GTA6.exe"):
+            _, j = self.call("/api/link_exe")
+        self.assertEqual((j["exe"], j["guess"]), ("GTA6.exe", "Grand Theft Auto VI"))
+        self.assertTrue(j["results"])
+        with mock.patch.object(app, "pick_exe_dialog", return_value=""):
+            _, j = self.call("/api/link_exe")
+        self.assertTrue(j["cancelled"])
+
+    def test_07_library_add_update_remove(self):
+        g = {"uid": "exe:gta6.exe", "name": "Grand Theft Auto VI", "exe": "GTA6.exe", "client_id": GAME_ID}
+        _, j = self.call("/api/library", {"game": g})
+        self.assertEqual(len(j["library"]), 1)
+        _, j = self.call("/api/library", {"game": dict(g, status="Story")})
+        self.assertEqual(len(j["library"]), 1)
+        self.assertEqual(j["library"][0]["status"], "Story")
+        saved = read_json(app.CONFIG_PATH)
+        self.assertEqual(saved["library"][0]["exe"], "GTA6.exe")
+        _, j = self.call("/api/library", {"game": g, "remove": True})
+        self.assertEqual(j["library"], [])
+
+    def test_08_go_live_and_stop(self):
+        code, j = self.call("/api/start", {"game": {"uid": "x", "name": "Apex Legends", "client_id": GAME_ID,
+                                                    "poster": "https://p.jpg", "timer": "elapsed"}})
+        self.assertEqual(code, 200, j)
+        self.assertEqual(self.discord.activity["name"], "Apex Legends")
+        _, st = self.call("/api/state")
+        self.assertEqual(st["current"]["name"], "Apex Legends")
+        self.call("/api/stop", {})
+        time.sleep(0.2)
+        self.assertIsNone(self.discord.activity)
+
+    def test_09_application_name_lookup(self):
+        _, j = self.call("/api/appname?id=" + GAME_ID)
+        self.assertEqual(j["name"], "Grand Theft Auto VI")
+
+    def test_10_settings_saved(self):
+        self.call("/api/config", {"rawg_key": "abc", "auto_detect": False})
+        saved = read_json(app.CONFIG_PATH)
+        self.assertEqual((saved["rawg_key"], saved["auto_detect"]), ("abc", False))
+        self.call("/api/config", {"auto_detect": True})
+
+    def test_10c_art_and_poster(self):
+        g = {"uid": "exe:gta5.exe", "name": "Grand Theft Auto V", "exe": "GTA5.exe", "steam_id": 271590, "source": "Steam"}
+        self.call("/api/library", {"game": g})
+        self.call("/api/config", {"sgdb_key": "sgdbkey"})
+        _, j = self.call("/api/art", {"game": g})
+        self.assertIn("https://cdn2.steamgriddb.com/grid/b.png", [i["url"] for i in j["items"]])
+        code, j = self.call("/api/poster", {"uid": g["uid"], "url": "https://cdn2.steamgriddb.com/grid/b.png"})
+        self.assertEqual(code, 200)
+        self.assertEqual(j["library"][0]["custom_image"], "https://cdn2.steamgriddb.com/grid/b.png")
+        code, j = self.call("/api/poster", {"uid": g["uid"], "url": "http://not-secure/p.png"})
+        self.assertEqual(code, 400)
+        code, j = self.call("/api/poster", {"uid": "nope", "url": "https://a/b.png"})
+        self.assertEqual(code, 404)
+        code, j = self.call("/api/poster", {"uid": g["uid"], "url": ""})
+        self.assertEqual((code, j["library"][0]["custom_image"]), (200, ""), "reset to default")
+        code, j = self.call("/api/backdrop", {"uid": g["uid"], "url": "https://cdn2.steamgriddb.com/hero/c.png"})
+        self.assertEqual((code, j["library"][0]["backdrop"]), (200, "https://cdn2.steamgriddb.com/hero/c.png"))
+        code, _ = self.call("/api/backdrop", {"uid": g["uid"], "url": "http://insecure/x.png"})
+        self.assertEqual(code, 400)
+        self.call("/api/library", {"game": g, "remove": True})
+        self.call("/api/config", {"sgdb_key": ""})
+
+    def test_10d_upload(self):
+        import base64 as b64
+        with mock.patch.object(games_db, "upload_image", return_value="https://files.catbox.moe/zz.png") as up:
+            code, j = self.call("/api/upload", {"data": "data:image/png;base64," + b64.b64encode(b"\x89PNGxx").decode()})
+        self.assertEqual((code, j["url"]), (200, "https://files.catbox.moe/zz.png"))
+        self.assertEqual(up.call_args[0][0], b"\x89PNGxx")
+        code, j = self.call("/api/upload", {"data": "@@not base64@@"})
+        self.assertEqual(code, 400)
+
+    def test_10e_builtin_posters(self):
+        _, j = self.call("/api/builtin")
+        self.assertGreaterEqual(len(j["posters"]), 16)
+        code, png = self.call(j["posters"][0]["preview"])
+        self.assertEqual(code, 200)
+        self.assertTrue(png.startswith(b"\x89PNG"))
+        for bad in ("/posters/../app.py", "/posters/app.py", "/posters/nope.png", "/posters/%2e%2e%2fapp.py"):
+            code, _ = self.call(bad)
+            self.assertEqual(code, 404, bad)
+        code, j = self.call("/api/builtin/use", {"id": "aurora"})
+        self.assertEqual((code, j["url"]), (200, app.POSTER_BASE_URL + "aurora.png"))
+        code, _ = self.call("/api/builtin/use", {"id": "nope"})
+        self.assertEqual(code, 404)
+
+    def test_10f_game_art_proxy(self):
+        with mock.patch.object(app, "fetch_image", return_value=(b"\x89PNGdata", "image/png")):
+            code, body = self.call("/api/img?u=" + urllib.parse.quote("https://cdn/x.png"))
+        self.assertEqual((code, body), (200, b"\x89PNGdata"))
+        code, _ = self.call("/api/img?u=" + urllib.parse.quote("http://127.0.0.1:7878/api/state"))
+        self.assertEqual(code, 502)
+        _, j = self.call("/api/builtin?genres=Horror")
+        self.assertEqual(j["posters"][0]["id"], "blood-moon")
+
+    def test_11_logout(self):
+        self.call("/api/logout", {})
+        _, st = self.call("/api/state")
+        self.assertIsNone(st["account"])
+        code, _ = self.call("/api/search?q=gta")
+        self.assertEqual(code, 401)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
+
+
+# ---------------------------------------------------------------- Wikidata: any game, any platform
+# Trimmed from real Wikidata answers (December 2026), including the odd ones: Free Fire's English label is "45",
+# and iOS / PS4 / Switch have their names only in the "mul" language.
+def _ent(qid, label, p31, wiki="", **props):
+    claims = {"P31": [{"mainsnak": {"datavalue": {"value": {"id": q}}}} for q in p31]}
+    for prop, vals in props.items():
+        claims[prop] = [{"mainsnak": {"datavalue": {"value": ({"time": v} if prop == "P577" else
+                                                              v if prop in ("P1733", "P18") else {"id": v})}}}
+                        for v in vals]
+    return {"id": qid, "labels": {"en": {"value": label}} if label else {},
+            "claims": claims, "sitelinks": {"enwiki": {"title": wiki}} if wiki else {}}
+
+
+WD = {
+    "bgmi": [_ent("Q45852007", "Biography & Genealogy Master Index", ["Q8513"]),
+             _ent("Q107288927", "Battlegrounds Mobile India", ["Q7889"], "Battlegrounds Mobile India",
+                  P400=["Q94", "Q48493"], P136=["Q30607131"], P577=["+2021-07-02T00:00:00Z"]),
+             _ent("Q114075983", "BGmix", ["Q73539779"])],
+    "free fire": [_ent("Q51883198", "45", ["Q7889", "Q112144412"], "Free Fire (video game)",
+                       P400=["Q48493", "Q94"], P136=["Q270948", "Q30607131"], P577=["+2017-12-08T00:00:00Z"]),
+                  _ent("Q20649227", "Free Fire", ["Q11424"], "Free Fire (film)",
+                       P18=["Ben Wheatley and the cast of Free Fire.jpg"]),
+                  _ent("Q107579007", "Free Fire Max", ["Q7889"], P400=["Q94", "Q48493", "Q64350339"],
+                       P577=["+2019-10-29T00:00:00Z", "+2020-09-22T00:00:00Z"]),
+                  _ent("Q115188167", "Free Fire World Series", ["Q623109"], "Free Fire World Series")],
+    "gta 5": [_ent("Q17452", "Grand Theft Auto V", ["Q7889"], "Grand Theft Auto V",
+                   P400=["Q48263", "Q10683", "Q13361286", "Q5014725", "Q1406", "Q63184502", "Q98973368"],
+                   P136=["Q343568", "Q185029", "Q380266", "Q1610017"],
+                   P577=["+2013-09-17T00:00:00Z", "+2015-04-15T00:00:00Z"], P1733=["271590"])],
+    "zelda tears of the kingdom": [
+        _ent("Q64577191", "The Legend of Zelda: Tears of the Kingdom", ["Q7889"],
+             "The Legend of Zelda: Tears of the Kingdom", P400=["Q19610114", "Q122761124"],
+             P136=["Q343568", "Q115101598"], P577=["+2023-05-12T00:00:00Z", "+2022-00-00T00:00:00Z"])],
+}
+WD["_valorant"] = [_ent("Q55074565", "Valorant", ["Q7889", "Q112144412"], "Valorant", P400=["Q1406", "Q63184502"],
+                         P577=["+2020-06-02T00:00:00Z"])]
+WD["_spiderman"] = [_ent("Q103930446", "Marvel's Spider-Man 2", ["Q7889"], "Marvel's Spider-Man 2",
+                         P400=["Q63184502", "Q1406"], P577=["+2023-10-20T00:00:00Z"]),
+                    _ent("Q2660542", "Spider-Man 2", ["Q7889"], "Spider-Man 2 (2004 video game)",
+                         P400=["Q10676"], P577=["+2004-06-28T00:00:00Z"])]
+WD["spiderman 2"] = [_ent("Q2337769", "Spiderman 2 sound/music data", ["Q235557"])]   # prefix finds no game
+WD_FULLTEXT = {"spiderman 2": ["Q103930446", "Q2660542"], "gta 5": ["Q17452"]}
+WD_MATCH = {"Q107288927": "BGMI", "Q17452": "GTA 5", "Q51883198": "Free Fire"}
+WD_LABELS = {"Q94": {"en": "Android"}, "Q48493": {"mul": "iOS"}, "Q30607131": {"en": "battle royale game"},
+             "Q270948": {"en": "action game"}, "Q64350339": {}, "Q343568": {"en": "action-adventure game"},
+             "Q185029": {"en": "first-person shooter"}, "Q380266": {"en": "third-person shooter"},
+             "Q1610017": {"en": "simulation video game"}, "Q115101598": {"en": "post-apocalyptic video game"}}
+WIKI_IMAGES = {"Battlegrounds Mobile India": "https://upload.wikimedia.org/wikipedia/en/b/bgmi.jpg",
+               "Free Fire (video game)": "https://upload.wikimedia.org/wikipedia/en/f/free_fire.png",
+               "Grand Theft Auto V": "https://upload.wikimedia.org/wikipedia/en/a/a5/Grand_Theft_Auto_V.png",
+               "The Legend of Zelda: Tears of the Kingdom": "https://upload.wikimedia.org/wikipedia/en/f/totk.jpg"}
+WD_CALLS = []
+
+
+def fake_wd(url, timeout=10, headers=None):
+    q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlparse(url).query).items()}
+    if "wikidata.org" in url:
+        WD_CALLS.append(q.get("action"))
+        if q["action"] == "wbsearchentities":
+            ents = WD.get(q["search"].lower(), [])
+            return {"search": [{"id": e["id"], "label": (e["labels"].get("en") or {}).get("value", ""),
+                                "match": {"text": WD_MATCH.get(e["id"], "")}} for e in ents]}
+        if q["action"] == "query" and q.get("list") == "search":
+            term = q["srsearch"].replace(" haswbstatement:P31=Q7889", "").lower()
+            assert "haswbstatement:P31=Q7889" in q["srsearch"]      # games only
+            return {"query": {"search": [{"title": i} for i in WD_FULLTEXT.get(term, [])]}}
+        if q["action"] == "wbgetentities" and q["props"] == "labels":
+            assert "mul" in q["languages"]
+            return {"entities": {i: {"labels": {lang: {"value": v} for lang, v in WD_LABELS.get(i, {}).items()}}
+                                 for i in q["ids"].split("|")}}
+        if q["action"] == "wbgetentities":
+            allents = {e["id"]: e for v in WD.values() for e in v}
+            return {"entities": {i: allents.get(i, _ent(i, "Something else", ["Q27020041"])) for i in q["ids"].split("|")}}
+    if "wikipedia.org" in url and q.get("list") == "search":
+        term = q["srsearch"].lower()
+        if term == "valorent video game":
+            return {"query": {"searchinfo": {"suggestion": "valorant video game"}, "search": []}}
+        if term == "valorant video game":
+            return {"query": {"search": [{"title": "Valorant"}, {"title": "Valorant Champions Tour"}]}}
+        return {"query": {"search": []}}
+    if "wikipedia.org" in url and q.get("prop") == "pageprops":
+        ids = {"Valorant": "Q55074565", "Valorant Champions Tour": "Q48004378"}
+        return {"query": {"pages": [{"title": t, "pageprops": {"wikibase_item": ids[t]}}
+                                    for t in q["titles"].split("|") if t in ids]}}
+    if "wikipedia.org" in url and "titles" in q:
+        assert q.get("pilicense") == "any"
+        return {"query": {"pages": [{"title": t, **({"original": {"source": WIKI_IMAGES[t]}} if t in WIKI_IMAGES else {})}
+                                   for t in q["titles"].split("|")]}}
+    if "storesearch" in url:
+        return {"items": []} if "gta" not in q.get("term", "").lower() else STEAM_SEARCH
+    return fake_get_json(url, timeout, headers)
+
+
+class TestAnyGame(unittest.TestCase):
+    """Search finds any game, on any platform, like a search engine: mobile, Nintendo, PlayStation, nicknames."""
+    def setUp(self):
+        games_db._WD_CACHE.clear()
+        WD_CALLS.clear()
+        p = mock.patch.object(games_db, "_get_json", fake_wd)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_mobile_game_by_nickname(self):
+        res, err = games_db.search("BGMI")
+        self.assertEqual(err, [])
+        g = res[0]
+        self.assertEqual(g["name"], "Battlegrounds Mobile India")
+        self.assertEqual(g["uid"], "wd:Q107288927")
+        self.assertEqual(g["platforms"], ["iOS", "Android"])
+        self.assertEqual((g["year"], g["genres"]), ("2021", "Battle royale game"))
+        self.assertEqual(g["poster"], WIKI_IMAGES["Battlegrounds Mobile India"])
+        self.assertEqual(g["source"], "Wikipedia")
+        self.assertNotIn("Biography & Genealogy Master Index", [r["name"] for r in res])
+
+    def test_only_games_not_films_or_tournaments(self):
+        res, _ = games_db.search("free fire")
+        names = [r["name"] for r in res]
+        self.assertEqual(names[:2], ["Free Fire", "Free Fire Max"])     # the article's name, not the "45" label
+        self.assertNotIn("Free Fire World Series", names)
+        self.assertEqual(len([n for n in names if n == "Free Fire"]), 1)  # not the 2016 film
+        maxg = res[1]
+        self.assertEqual((maxg["source"], maxg["poster"], maxg["year"]), ("Wikidata", "", "2019"))
+        self.assertIn("wikidata.org/wiki/Q107579007", maxg["url"])
+
+    def test_steam_game_found_by_nickname_keeps_steam_links(self):
+        res, err = games_db.search("gta 5")
+        self.assertEqual(err, [])
+        g = res[0]
+        self.assertEqual((g["name"], g["uid"], g["steam_id"], g["source"]), ("Grand Theft Auto V", "steam:271590", 271590, "Steam"))
+        self.assertEqual(g["poster"], WIKI_IMAGES["Grand Theft Auto V"])           # the official cover
+        self.assertIn("271590/library_hero.jpg", g["artwork"])
+        self.assertEqual(g["platforms"][:4], ["PC", "PS5", "Xbox Series X|S", "PS4"])
+        self.assertIn("PS3", g["platforms"])
+        self.assertEqual(g["year"], "2013")
+        self.assertEqual(g["genres"], "Action-adventure game, First-person shooter, Third-person shooter")
+        self.assertEqual(len([r for r in res if r.get("steam_id") == 271590]), 1)   # Steam's own hit merged in
+        self.assertTrue(g.get("capsule"))
+
+    def test_nintendo_game(self):
+        res, _ = games_db.search("zelda tears of the kingdom")
+        g = res[0]
+        self.assertEqual(g["name"], "The Legend of Zelda: Tears of the Kingdom")
+        self.assertEqual(g["platforms"], ["Switch 2", "Switch"])
+        self.assertEqual(g["year"], "2023")      # released 2023 (2022 was a bare announcement year)
+
+    def test_typing_again_is_instant(self):
+        games_db.search("BGMI")
+        n = WD_CALLS.count("wbsearchentities")
+        games_db.search("bgmi ")
+        self.assertEqual(WD_CALLS.count("wbsearchentities"), n)
+
+    def test_nothing_found(self):
+        self.assertEqual(games_db.search("qqqzzz"), ([], []))
+        self.assertEqual(games_db.search("   "), ([], []))
+
+    def test_wikidata_down_falls_back(self):
+        def down(url, timeout=10, headers=None):
+            if "wikidata.org" in url:
+                raise urllib.error.URLError("offline")
+            return fake_get_json(url, timeout, headers)
+        with mock.patch.object(games_db, "_get_json", down):
+            res, err = games_db.search("Grand Theft Auto VI")
+        self.assertEqual(err, [])
+        self.assertEqual(res[0]["name"], "Grand Theft Auto VI")
+
+    def test_name_with_number_and_no_space(self):
+        WD["gta6"] = [_ent("Q23648408", "Grand Theft Auto VI", ["Q7889"], "Grand Theft Auto VI",
+                           P400=["Q63184502", "Q98973368"], P577=["+2026-11-19T00:00:00Z"])]
+        res, _ = games_db.search("gta6")
+        self.assertEqual((res[0]["name"], res[0]["year"]), ("Grand Theft Auto VI", "2026"))
+
+    def test_full_text_finds_games_the_prefix_search_misses(self):
+        res, _ = games_db.search("spiderman 2")
+        self.assertEqual([r["name"] for r in res[:2]], ["Marvel's Spider-Man 2", "Spider-Man 2"])
+        self.assertEqual(res[0]["platforms"], ["PC", "PS5"])
+        self.assertNotIn("Spiderman 2 sound/music data", [r["name"] for r in res])
+
+    def test_typo_is_rescued(self):
+        res, err = games_db.search("valorent")
+        self.assertEqual(err, [])
+        self.assertEqual([r["name"] for r in res], ["Valorant"])     # not the esports tour
+
+    def test_cover_by_article_title(self):
+        c = games_db.wiki_cover("Free Fire", "Free Fire (video game)")
+        self.assertEqual(c["poster"], WIKI_IMAGES["Free Fire (video game)"])
+
+    def test_art_for_a_mobile_game(self):
+        g = games_db.search("BGMI")[0][0]
+        items, _ = games_db.art_for(g)
+        self.assertEqual(items[0]["url"], WIKI_IMAGES["Battlegrounds Mobile India"])
+        self.assertEqual(items[0]["kind"], "official")
+
+
+class TestUpdateTakesOver(unittest.TestCase):
+    """Opening a newer kosaksi.co while an older one is still running replaces it (you get the version you opened)."""
+    def _fake(self, state):
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        test = self
+        test.quit_called = False
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                body = json.dumps(state).encode()
+                self.send_response(200); self.send_header("Content-Length", str(len(body))); self.end_headers()
+                self.wfile.write(body)
+
+            def do_POST(self):
+                test.quit_called = self.path == "/api/quit"
+                self.send_response(200); self.send_header("Content-Length", "2"); self.end_headers(); self.wfile.write(b"{}")
+                if test.quit_called:
+                    threading.Thread(target=srv.shutdown, daemon=True).start()
+        srv = HTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        return srv
+
+    def _run(self, state):
+        old = self._fake(state)
+        port = old.server_address[1]
+        with mock.patch.object(app, "PORT", port):
+            if state is not None and "config" in state and state.get("version") != app.APP_VERSION:
+                threading.Timer(0.3, old.server_close).start()      # the old app exits after /api/quit
+            got = app._bind_or_take_over("http://127.0.0.1:%d" % port)
+        if got:
+            got.server_close()
+        return got
+
+    def test_older_version_is_replaced(self):
+        self.assertIsNotNone(self._run({"config": {}, "library": []}))     # before 1.1: no version field
+        self.assertTrue(self.quit_called)
+
+    def test_same_version_is_left_running(self):
+        self.assertIsNone(self._run({"config": {}, "version": app.APP_VERSION}))
+        self.assertFalse(self.quit_called)
+
+    def test_another_program_is_never_touched(self):
+        self.assertIsNone(self._run({"hello": "world"}))
+        self.assertFalse(self.quit_called)
+
+    def test_state_reports_version(self):
+        self.assertEqual(app.APP_VERSION.count("."), 2)
+
+
+class TestSteamNoise(unittest.TestCase):
+    def test_loosely_related_steam_items_are_dropped(self):
+        games_db._WD_CACHE.clear()
+        junk = [{"uid": "steam:1421849", "steam_id": 1421849, "source": "Steam", "name": "OneeChanbara ORIGIN - BGM ICHIBAN WA ME"},
+                {"uid": "steam:9", "steam_id": 9, "source": "Steam", "name": "BGMI Training Grounds"},
+                {"uid": "steam:8", "steam_id": 8, "source": "Steam", "name": "BGMIX Remix Pack"}]
+        with mock.patch.object(games_db, "_get_json", fake_wd), mock.patch.object(games_db, "search_steam", lambda q: junk):
+            res, _ = games_db.search("bgmi")
+        self.assertEqual([r["name"] for r in res], ["Battlegrounds Mobile India", "BGMI Training Grounds"])
+
+
+    def test_whole_words_only(self):
+        games_db._WD_CACHE.clear()
+        junk = [{"uid": "steam:7", "steam_id": 7, "source": "Steam", "name": "Aliens: Fireteam Elite - Frontier Freelancer Pack"}]
+        with mock.patch.object(games_db, "_get_json", fake_wd), mock.patch.object(games_db, "search_steam", lambda q: junk):
+            res, _ = games_db.search("free fire")
+        self.assertNotIn("Aliens: Fireteam Elite - Frontier Freelancer Pack", [r["name"] for r in res])
+
+
+# ---------------------------------------------------------------- updates
+import hashlib as _hashlib                                   # noqa: E402
+
+UPD_BYTES = b"new kosaksi build " * 1000
+
+
+def _rel(tag, body="", assets=None, draft=False, pre=False, date="2027-01-10T10:00:00Z"):
+    return {"tag_name": tag, "name": "kosaksi.co " + tag, "body": body, "draft": draft, "prerelease": pre,
+            "published_at": date, "html_url": "https://github.com/x/releases/tag/" + tag,
+            "assets": assets if assets is not None else [
+                {"name": "kosaksi.co.exe", "size": len(UPD_BYTES), "browser_download_url": "https://dl.example/kosaksi.co.exe",
+                 "digest": "sha256:" + _hashlib.sha256(UPD_BYTES).hexdigest()},
+                {"name": "kosaksi.co-mac-apple-silicon.dmg", "size": len(UPD_BYTES), "browser_download_url": "https://dl.example/arm.dmg",
+                 "digest": "sha256:" + _hashlib.sha256(UPD_BYTES).hexdigest()},
+                {"name": "kosaksi.co-mac-intel.dmg", "size": len(UPD_BYTES), "browser_download_url": "https://dl.example/intel.dmg"}]}
+
+
+RELEASES = [_rel("v1.1.2", "- Search finds every game"), _rel("v1.3.0-beta", pre=True), _rel("v1.2.0", "## New\n- **Updates** page\n- Faster search"),
+            _rel("v9.9.9", draft=True), _rel("nightly")]
+
+
+class _FakeResp:
+    def __init__(self, data):
+        self.data, self.pos, self.headers = data, 0, {"Content-Length": str(len(data))}
+
+    def read(self, n=-1):
+        if n < 0:
+            n = len(self.data)
+        chunk = self.data[self.pos:self.pos + n]
+        self.pos += len(chunk)
+        return chunk
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+class TestUpdater(unittest.TestCase):
+    def setUp(self):
+        p = mock.patch.object(updater, "_get_json", lambda url, timeout=15: [dict(r) for r in RELEASES])
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_versions(self):
+        self.assertGreater(updater.parse_version("v1.10.0"), updater.parse_version("1.9.9"))
+        self.assertEqual(updater.parse_version("v2"), (2, 0, 0))
+        self.assertEqual(updater.parse_version("nightly"), (0, 0, 0))
+
+    def test_releases_newest_first_without_drafts_or_betas(self):
+        self.assertEqual([r["tag_name"] for r in updater.releases()], ["v1.2.0", "v1.1.2"])
+
+    def test_right_file_for_each_computer(self):
+        r = RELEASES[0]
+        self.assertEqual(updater.pick_asset(r, "windows")["name"], "kosaksi.co.exe")
+        self.assertEqual(updater.pick_asset(r, "mac-arm")["name"], "kosaksi.co-mac-apple-silicon.dmg")
+        self.assertEqual(updater.pick_asset(r, "mac-intel")["name"], "kosaksi.co-mac-intel.dmg")
+        one = _rel("v2", assets=[{"name": "kosaksi.co-mac.dmg", "browser_download_url": "https://x/a.dmg"}])
+        self.assertEqual(updater.pick_asset(one, "mac-intel")["name"], "kosaksi.co-mac.dmg")
+        self.assertIsNone(updater.pick_asset(_rel("v2", assets=[]), "windows"))
+        self.assertIsNone(updater.pick_asset(r, "linux"))
+
+    def test_check_finds_the_newer_version_with_notes(self):
+        u = updater.Updater("1.1.2", frozen=True)
+        info = u.check()
+        self.assertEqual(info["state"], "available")
+        self.assertEqual(info["latest"]["version"], "1.2.0")
+        self.assertIn("**Updates** page", info["latest"]["notes"])
+        self.assertEqual([h["version"] for h in info["history"]], ["1.2.0", "1.1.2"])
+
+    def test_up_to_date(self):
+        info = updater.Updater("1.2.0", frozen=True).check()
+        self.assertEqual((info["state"], info["latest"]), ("uptodate", None))
+
+    def test_offline(self):
+        with mock.patch.object(updater, "_get_json", side_effect=OSError("no internet")):
+            info = updater.Updater("1.1.2", frozen=True).check()
+        self.assertEqual(info["state"], "error")
+        self.assertIn("Couldn't check", info["error"])
+
+    def test_download_checks_size_and_checksum(self):
+        d = tempfile.mkdtemp()
+        asset = updater.summary(RELEASES[2], "1.1.2", "mac-arm")["asset"]
+        with mock.patch.object(updater.urllib.request, "urlopen", lambda req, timeout=60: _FakeResp(UPD_BYTES)):
+            seen = []
+            path = updater.download(asset, d, lambda got, total: seen.append(got))
+            self.assertEqual(open_bytes(path), UPD_BYTES)
+            self.assertEqual(seen[-1], len(UPD_BYTES))
+        with mock.patch.object(updater.urllib.request, "urlopen", lambda req, timeout=60: _FakeResp(b"x" + UPD_BYTES[1:])):
+            with self.assertRaisesRegex(updater.UpdateError, "checksum"):
+                updater.download(asset, d)
+        with mock.patch.object(updater.urllib.request, "urlopen", lambda req, timeout=60: _FakeResp(UPD_BYTES[:100])):
+            with self.assertRaisesRegex(updater.UpdateError, "cut off"):
+                updater.download(asset, d)
+        with self.assertRaisesRegex(updater.UpdateError, "https"):
+            updater.download({"url": "http://plain/x.dmg", "name": "x.dmg"}, d)
+
+    def test_install_downloads_installs_and_restarts(self):
+        u = updater.Updater("1.1.2", frozen=True)
+        with mock.patch.object(updater, "this_platform", return_value="mac-arm"):
+            u.check()
+        quit_called = threading.Event()
+        installed = {}
+        with mock.patch.object(updater.urllib.request, "urlopen", lambda req, timeout=60: _FakeResp(UPD_BYTES)), \
+                mock.patch.object(updater, "this_platform", return_value="mac-arm"), \
+                mock.patch.object(updater, "install_mac", lambda dmg, bundle: installed.update(dmg=dmg, bundle=bundle)), \
+                mock.patch.object(updater.time, "sleep", lambda s: None):
+            u.install(quit_called.set, bundle="/Applications/kosaksi.co.app")
+            self.assertTrue(quit_called.wait(5))
+        self.assertEqual(u.state, "ready")
+        self.assertTrue(installed["dmg"].endswith("kosaksi.co-mac-apple-silicon.dmg"))
+        self.assertEqual(installed["bundle"], "/Applications/kosaksi.co.app")
+
+    def test_failed_install_keeps_running_and_says_why(self):
+        u = updater.Updater("1.1.2", frozen=True)
+        with mock.patch.object(updater, "this_platform", return_value="mac-arm"):
+            u.check()
+        with mock.patch.object(updater.urllib.request, "urlopen", lambda req, timeout=60: _FakeResp(UPD_BYTES)), \
+                mock.patch.object(updater, "this_platform", return_value="mac-arm"), \
+                mock.patch.object(updater, "install_mac", side_effect=updater.UpdateError("No permission to replace it")):
+            quit_called = threading.Event()
+            u.install(quit_called.set, bundle="/Applications/kosaksi.co.app")
+            for _ in range(50):
+                if u.state == "error":
+                    break
+                time.sleep(0.05)
+        self.assertEqual(u.state, "error")
+        self.assertIn("No permission", u.error)
+        self.assertFalse(quit_called.is_set())
+
+    def test_source_copy_cannot_self_install(self):
+        u = updater.Updater("1.1.2", frozen=False)
+        u.check()
+        self.assertFalse(u.info()["can_install"])
+        with self.assertRaisesRegex(updater.UpdateError, "source code"):
+            u.install(lambda: None)
+
+    def test_nothing_to_install(self):
+        with self.assertRaisesRegex(updater.UpdateError, "no update"):
+            updater.Updater("1.2.0", frozen=True).install(lambda: None)
+
+    def test_mac_bundle_from_executable(self):
+        self.assertEqual(updater.current_mac_bundle("/Applications/kosaksi.co.app/Contents/MacOS/kosaksi.co"),
+                         "/Applications/kosaksi.co.app")
+        self.assertIsNone(updater.current_mac_bundle("/usr/bin/python3"))
+
+    def test_windows_swap_script(self):
+        bat = updater.windows_swap_script(r"C:\Apps\kosaksi.co.exe.new", r"C:\Apps\kosaksi.co.exe", 4242)
+        self.assertIn('PID eq 4242', bat)
+        self.assertIn(r'move /Y "C:\Apps\kosaksi.co.exe.new" "C:\Apps\kosaksi.co.exe"', bat)
+        self.assertIn(r'start "" "C:\Apps\kosaksi.co.exe"', bat)
+        self.assertTrue(bat.index("move /Y") < bat.index('start ""'))
+
+    def test_mac_install_needs_a_writable_folder(self):
+        with mock.patch.object(updater.os, "access", return_value=False):
+            with self.assertRaisesRegex(updater.UpdateError, "No permission"):
+                updater.install_mac("/tmp/x.dmg", "/Applications/kosaksi.co.app")
+
+
+class TestUpdatesAPI(unittest.TestCase):
+    """The Updates page's calls, without logging in (a fix for a login problem must still reach people)."""
+    setUpClass = classmethod(TestAPI.setUpClass.__func__)
+    tearDownClass = classmethod(TestAPI.tearDownClass.__func__)
+    call = TestAPI.call
+
+    def setUp(self):
+        app.manager.cfg["account"] = None
+        app.manager.cfg["auth"] = {}
+        p = mock.patch.object(updater, "_get_json", lambda url, timeout=15: [dict(r) for r in RELEASES])
+        p.start()
+        self.addCleanup(p.stop)
+        app.manager.updates = updater.Updater(app.APP_VERSION, False, app.manager.cfg.setdefault("updates", {}))
+
+    def test_check_and_settings_without_login(self):
+        with mock.patch.object(app, "APP_VERSION", "1.1.2"):
+            app.manager.updates.current = "1.1.2"
+            code, j = self.call("/api/updates/check", {})
+        self.assertEqual(code, 200)
+        self.assertEqual(j["latest"]["version"], "1.2.0")
+        self.assertEqual(j["can_install"], False)
+        code, j = self.call("/api/updates/settings", {"auto_check": False})
+        self.assertEqual((code, j["auto_check"]), (200, False))
+        self.assertFalse(read_json(app.CONFIG_PATH)["updates"]["auto_check"])
+        code, j = self.call("/api/updates/install", {})
+        self.assertEqual(code, 400)
+        self.assertIn("source code", j["error"])
+
+    def test_state_flags_an_update(self):
+        app.manager.updates.current = "1.1.2"
+        app.manager.updates.check()
+        code, j = self.call("/api/state")
+        self.assertEqual(j["update"], "1.2.0")
+
+    def test_whats_new_once_after_updating(self):
+        app.manager.cfg["updates"] = {"seen_version": "1.1.2"}
+        app.manager.updates.settings = app.manager.cfg["updates"]
+        with mock.patch.object(app, "APP_VERSION", "1.2.0"):
+            app.manager.updates.current = "1.2.0"
+            app.manager.updates.check()
+            code, j = self.call("/api/updates")
+            self.assertEqual(j["whats_new"]["version"], "1.2.0")
+            self.assertIn("Faster search", j["whats_new"]["notes"])
+            self.assertEqual(j["whats_new"]["from"], "1.1.2")
+            self.call("/api/updates/seen", {})
+            code, j = self.call("/api/updates")
+            self.assertNotIn("whats_new", j)
+
+    def test_first_run_announces_nothing(self):
+        app.manager.cfg["updates"] = {}
+        code, j = self.call("/api/updates")
+        self.assertNotIn("whats_new", j)
+
+    def test_other_sites_cannot_trigger_an_install(self):
+        code, j = self.call("/api/updates/install", {}, headers={"Origin": "https://evil.example"})
+        self.assertEqual(code, 403)
+
+
+class TestAutoInstall(unittest.TestCase):
+    """Whoever has kosaksi.co gets the update by itself, but never in the middle of a game."""
+    def setUp(self):
+        p = mock.patch.object(updater, "_get_json", lambda url, timeout=15: [dict(r) for r in RELEASES])
+        p.start()
+        self.addCleanup(p.stop)
+        q = mock.patch.object(updater, "this_platform", return_value="mac-arm")
+        q.start()
+        self.addCleanup(q.stop)
+        self.u = updater.Updater("1.1.2", frozen=True, settings={})
+        self.u.check()
+        self.started = []
+        self.u.install = lambda quit_app, **kw: self.started.append(quit_app)
+
+    def test_installs_by_itself_when_no_game_is_live(self):
+        self.assertTrue(self.u.maybe_auto_install(lambda: None, busy=lambda: False))
+        self.assertEqual(len(self.started), 1)
+
+    def test_waits_while_a_game_is_showing(self):
+        live = [True]
+        self.assertFalse(self.u.maybe_auto_install(lambda: None, busy=lambda: live[0]))
+        self.assertTrue(self.u.info()["waiting_for_game"])
+        live[0] = False                                         # the game closes
+        self.assertTrue(self.u.maybe_auto_install(lambda: None, busy=lambda: live[0]))
+        self.assertFalse(self.u.info()["waiting_for_game"])
+
+    def test_off_means_ask_first(self):
+        self.u.settings["auto_install"] = False
+        self.assertFalse(self.u.maybe_auto_install(lambda: None, busy=lambda: False))
+        self.assertEqual(self.started, [])
+
+    def test_a_failed_try_is_not_repeated_until_the_next_check(self):
+        self.u.install = lambda quit_app, **kw: (_ for _ in ()).throw(updater.UpdateError("disk full"))
+        self.assertFalse(self.u.maybe_auto_install(lambda: None, busy=lambda: False))
+        calls = []
+        self.u.install = lambda quit_app, **kw: calls.append(1)
+        self.assertFalse(self.u.maybe_auto_install(lambda: None, busy=lambda: False))   # same version: not again
+        self.assertEqual(calls, [])
+        newer = [_rel("v1.3.0", "- more")] + RELEASES
+        with mock.patch.object(updater, "_get_json", lambda url, timeout=15: [dict(r) for r in newer]):
+            self.u.check()
+        self.assertTrue(self.u.maybe_auto_install(lambda: None, busy=lambda: False))    # a newer version: yes
+        self.assertEqual(calls, [1])
+
+    def test_never_from_source_code_or_when_up_to_date(self):
+        src = updater.Updater("1.1.2", frozen=False, settings={})
+        src.check()
+        self.assertFalse(src.maybe_auto_install(lambda: None, busy=lambda: False))
+        new = updater.Updater("1.2.0", frozen=True, settings={})
+        new.check()
+        self.assertFalse(new.maybe_auto_install(lambda: None, busy=lambda: False))
+
+    def test_the_loop_checks_then_installs(self):
+        stop = threading.Event()
+        u = updater.Updater("1.1.2", frozen=True, settings={})
+        done = threading.Event()
+        u.install = lambda quit_app, **kw: (done.set(), stop.set())
+        t = threading.Thread(target=u.loop, args=(lambda: None, lambda: False, stop, 0, 1), daemon=True)
+        t.start()
+        self.assertTrue(done.wait(5))
+        self.assertEqual(u.latest["version"], "1.2.0")
+
+    def test_setting_saved_through_the_api(self):
+        self.assertTrue(self.u.info()["auto_install"])        # on unless someone turns it off

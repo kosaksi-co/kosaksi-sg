@@ -1,0 +1,174 @@
+[
+ {
+  "id": "synthwave",
+  "name": "Synthwave",
+  "tags": "retro, 80s, neon",
+  "genres": [
+   "Arcade",
+   "Music",
+   "Retro",
+   "Rhythm"
+  ]
+ },
+ {
+  "id": "neon-city",
+  "name": "Neon City",
+  "tags": "cyberpunk, night, city",
+  "genres": [
+   "Cyberpunk",
+   "Action",
+   "Open World",
+   "Crime"
+  ]
+ },
+ {
+  "id": "nebula",
+  "name": "Nebula",
+  "tags": "space, sci-fi",
+  "genres": [
+   "Space",
+   "Sci-fi",
+   "Simulation",
+   "Strategy"
+  ]
+ },
+ {
+  "id": "pixel-pal",
+  "name": "Pixel Pal",
+  "tags": "retro, platformer, 8-bit",
+  "genres": [
+   "Platformer",
+   "Arcade",
+   "Indie",
+   "Family",
+   "Casual"
+  ]
+ },
+ {
+  "id": "dark-fantasy",
+  "name": "Dark Fantasy",
+  "tags": "rpg, castle, moon",
+  "genres": [
+   "RPG",
+   "Adventure",
+   "Fantasy",
+   "Souls"
+  ]
+ },
+ {
+  "id": "blood-moon",
+  "name": "Blood Moon",
+  "tags": "horror, survival",
+  "genres": [
+   "Horror",
+   "Survival",
+   "Zombie"
+  ]
+ },
+ {
+  "id": "full-throttle",
+  "name": "Full Throttle",
+  "tags": "racing, speed",
+  "genres": [
+   "Racing",
+   "Driving",
+   "Speed"
+  ]
+ },
+ {
+  "id": "tactical",
+  "name": "Tactical",
+  "tags": "shooter, fps, battle royale",
+  "genres": [
+   "Shooter",
+   "Action",
+   "Fighting",
+   "Battle Royale",
+   "War",
+   "Massively Multiplayer"
+  ]
+ },
+ {
+  "id": "stadium",
+  "name": "Stadium Lights",
+  "tags": "sports, football",
+  "genres": [
+   "Sports",
+   "Football",
+   "Soccer",
+   "Basketball",
+   "Cricket"
+  ]
+ },
+ {
+  "id": "cozy",
+  "name": "Cozy Days",
+  "tags": "farming, chill, cute",
+  "genres": [
+   "Casual",
+   "Simulation",
+   "Family",
+   "Farming",
+   "Life"
+  ]
+ },
+ {
+  "id": "circuit",
+  "name": "Circuit",
+  "tags": "tech, hacking, sci-fi",
+  "genres": [
+   "Strategy",
+   "Puzzle",
+   "Educational",
+   "Hacking"
+  ]
+ },
+ {
+  "id": "sunset-tide",
+  "name": "Sunset Tide",
+  "tags": "ocean, adventure",
+  "genres": [
+   "Adventure",
+   "Exploration",
+   "Ocean",
+   "Pirate"
+  ]
+ },
+ {
+  "id": "peaks",
+  "name": "Peaks",
+  "tags": "open world, exploration",
+  "genres": [
+   "Open World",
+   "Adventure",
+   "Exploration",
+   "Survival"
+  ]
+ },
+ {
+  "id": "kosaksi",
+  "name": "kosaksi.co",
+  "tags": "default, any game",
+  "genres": []
+ },
+ {
+  "id": "aurora",
+  "name": "Aurora",
+  "tags": "winter, survival, calm",
+  "genres": [
+   "Survival",
+   "Winter",
+   "Puzzle"
+  ]
+ },
+ {
+  "id": "glitch",
+  "name": "Glitch",
+  "tags": "indie, experimental",
+  "genres": [
+   "Indie",
+   "Experimental",
+   "Puzzle"
+  ]
+ }
+]
