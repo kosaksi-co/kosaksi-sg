@@ -341,6 +341,97 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
 .cd .when{margin-top:12px;font-size:12.5px;color:var(--muted)}.cd .when b{color:var(--text)}
 .cd .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.cd .chips span{font:600 11.5px Inter,sans-serif;padding:5px 10px;border-radius:99px;border:1px solid var(--line);background:rgba(255,255,255,.04)}
 .cd.live .digits div{animation:soonPulse 1.6s ease-out infinite}
+
+/* ---------------- Character DNA ---------------- */
+.em{position:relative;aspect-ratio:1}.em svg{width:100%;height:100%;display:block;overflow:visible}
+.em *{transform-box:view-box}
+.a-sun{animation:emSun 9s ease-in-out infinite}.a-glow{animation:emGlow 9s ease-in-out infinite}
+@keyframes emSun{0%,100%{transform:translateY(-16px)}45%,55%{transform:translateY(34px)}}
+@keyframes emGlow{0%,100%{opacity:.04}30%{opacity:.2}50%{opacity:0}75%{opacity:.16}}
+.k-axe{transform-origin:60px 62px;animation:emAxe 4.2s cubic-bezier(.5,0,.5,1) infinite}
+@keyframes emAxe{0%,16%{transform:translate(0,0) rotate(0) scale(1)}48%,52%{transform:translate(34px,-30px) rotate(1080deg) scale(.45)}84%,100%{transform:translate(0,0) rotate(2160deg) scale(1)}}
+.k-frost path{animation:emTwinkle 2.4s ease-in-out infinite}
+@keyframes emTwinkle{0%,100%{opacity:.15}50%{opacity:1}}
+.l-flame{transform-origin:44px 58px;animation:emFlick .32s ease-in-out infinite alternate}.l-light{animation:emFlickL .32s ease-in-out infinite alternate}
+@keyframes emFlick{from{transform:scale(1,1)}to{transform:scale(.86,1.1) skewX(5deg)}}@keyframes emFlickL{from{opacity:.05}to{opacity:.13}}
+.l-needle{transform-origin:80px 74px;animation:emNeedle 6s ease-in-out infinite}
+@keyframes emNeedle{0%{transform:rotate(-80deg)}14%{transform:rotate(55deg)}28%{transform:rotate(-35deg)}42%{transform:rotate(18deg)}56%{transform:rotate(-6deg)}66%,90%{transform:rotate(0)}100%{transform:rotate(-80deg)}}
+.g-ph{animation:emPh 9s steps(1) infinite;opacity:0}.g-p1{animation-delay:0s}.g-p2{animation-delay:-3s}.g-p3{animation-delay:-6s}
+@keyframes emPh{0%,33%{opacity:1}34%,100%{opacity:0}}
+.g-moon{animation:emRing 3s ease-in-out infinite}.g-shadow{animation:emPhase 11s linear infinite}@keyframes emPhase{from{transform:translateX(-56px)}to{transform:translateX(56px)}}
+.g-glint{animation:emGlint 3.2s ease-in infinite}@keyframes emGlint{0%,55%{transform:translateY(0);opacity:0}60%{opacity:1}90%{transform:translateY(52px);opacity:0}100%{opacity:0}}
+.y-string{transform-origin:46px 60px;animation:emString 3.4s ease-in-out infinite}
+@keyframes emString{0%{transform:scaleX(.04)}38%,54%{transform:scaleX(1)}57%{transform:scaleX(-.25)}62%{transform:scaleX(.12)}68%,100%{transform:scaleX(.04)}}
+.y-arrow{animation:emArrow 3.4s ease-in-out infinite}
+@keyframes emArrow{0%{transform:translateX(12px);opacity:1}38%,54%{transform:translateX(0);opacity:1}70%{transform:translateX(64px);opacity:0}71%,90%{transform:translateX(12px);opacity:0}100%{transform:translateX(12px);opacity:1}}
+.y-focus{transform-origin:98px 60px;animation:emFocus 3.4s ease-out infinite}
+@keyframes emFocus{0%,60%{transform:scale(.4);opacity:0}68%{opacity:1}90%,100%{transform:scale(1.5);opacity:0}}
+.e-feather{animation:emFall 7s linear infinite}
+@keyframes emFall{0%{transform:translate(62px,-20px) rotate(-28deg)}25%{transform:translate(76px,18px) rotate(22deg)}50%{transform:translate(54px,54px) rotate(-22deg)}75%{transform:translate(72px,90px) rotate(16deg)}100%{transform:translate(58px,136px) rotate(-12deg)}}
+.s-orbit{transform-origin:60px 60px;animation:emOrbit 7s linear infinite}@keyframes emOrbit{to{transform:rotate(360deg)}}
+.s-star{animation:emTwinkle 3s ease-in-out infinite}
+.x-ball{animation:emShot 3.6s cubic-bezier(.3,.1,.4,1) infinite}
+@keyframes emShot{0%{transform:translate(18px,106px) rotate(0);opacity:1}55%{transform:translate(80px,50px) rotate(540deg)}62%{transform:translate(83px,53px) rotate(560deg)}82%{transform:translate(82px,85px) rotate(600deg);opacity:1}92%,100%{transform:translate(82px,85px) rotate(600deg);opacity:0}}
+.x-net{transform-origin:60px 92px;animation:emNet 3.6s ease-out infinite}
+@keyframes emNet{0%,53%{transform:scale(1)}60%{transform:scale(1.07,1.05)}75%,100%{transform:scale(1)}}
+.p-scope{transform-origin:60px 60px;animation:emScope 5.5s cubic-bezier(.4,0,.2,1) infinite}
+@keyframes emScope{0%{transform:translate(-14px,10px) scale(1.35) rotate(-25deg)}38%,92%{transform:translate(0,0) scale(1) rotate(0)}100%{transform:translate(-14px,10px) scale(1.35) rotate(-25deg)}}
+.p-ticks{transform-origin:60px 60px;animation:emOrbit 14s linear infinite}
+.p-dot{transform-origin:60px 60px;animation:emLock 5.5s ease-out infinite}
+@keyframes emLock{0%,38%{transform:scale(.3);opacity:.3}44%{transform:scale(2.2);opacity:1}54%,90%{transform:scale(1);opacity:1}100%{transform:scale(.3);opacity:.3}}
+.m-pick{transform-origin:96px 65px;animation:emSwing 1.6s ease-in infinite}
+@keyframes emSwing{0%{transform:rotate(38deg)}40%{transform:rotate(-2deg)}48%{transform:rotate(3deg)}100%{transform:rotate(38deg)}}
+.m-crack{animation:emCrack 1.6s steps(1) infinite}@keyframes emCrack{0%,39%{opacity:0}40%,90%{opacity:1}100%{opacity:0}}
+.m-bit{animation:emBit 1.6s ease-out infinite}
+@keyframes emBit{0%,39%{transform:translate(0,0);opacity:0}41%{opacity:1}75%,100%{transform:translate(var(--dx),-22px);opacity:0}}
+.f-fly{animation:emFly 6s ease-in-out infinite}
+@keyframes emFly{0%{transform:translate(0,0);opacity:0}15%{opacity:1}50%{transform:translate(8px,-38px);opacity:.9}85%{opacity:.6}100%{transform:translate(-6px,-76px);opacity:0}}
+.n-flicker{animation:emNeon 7s steps(1) infinite}
+@keyframes emNeon{0%,61%,63%,65%,100%{opacity:1}62%,64%{opacity:.45}}
+.n-ring{animation:emRing 3.5s ease-in-out infinite}@keyframes emRing{0%,100%{opacity:.75}50%{opacity:1}}
+.n-draw{stroke-dasharray:240;animation:emDraw 9s ease-in-out infinite}@keyframes emDraw{0%{stroke-dashoffset:240}22%,100%{stroke-dashoffset:0}}
+.k-trail{transform-origin:77px 46px;animation:emTrail 4.2s linear infinite}@keyframes emTrail{0%,16%{opacity:0}30%{opacity:.8}70%{opacity:.8}84%,100%{opacity:0;transform:rotate(720deg)}}
+.g-run{animation:emRun 3.2s ease-in infinite}@keyframes emRun{0%,50%{stroke-dashoffset:10;opacity:0}55%{opacity:1}95%{stroke-dashoffset:-70;opacity:1}100%{opacity:0}}
+.y-trail{animation:emYT 3.4s ease-in-out infinite}@keyframes emYT{0%,55%{opacity:0}60%{opacity:.7}70%,100%{opacity:0}}
+.x-arc{stroke-dashoffset:0;animation:emArc 3.6s linear infinite}@keyframes emArc{0%{opacity:0}20%{opacity:.8}55%{opacity:.8;stroke-dashoffset:-40}70%,100%{opacity:0;stroke-dashoffset:-50}}
+@media (prefers-reduced-motion:reduce){.em *{animation:none!important}}
+
+.dna-hero{display:grid;grid-template-columns:200px 1fr;gap:26px;align-items:center}
+.dna-hero .em{width:200px}
+.dna-story{margin:10px 0 0;text-align:center;font-size:11.5px;color:var(--muted);font-style:italic}
+.dna-k{font:800 10.5px Inter,sans-serif;letter-spacing:.18em;color:var(--muted)}
+.dna-name{font-size:30px;line-height:1.1;font-weight:800;letter-spacing:-.02em;margin:2px 0 0;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.dna-game{color:var(--muted);font-size:14px}
+.dna-top{display:flex;align-items:flex-start;gap:16px}.dna-top>div:first-child{flex:1;min-width:0}
+.dna-match{text-align:right}.dna-match b{display:block;font-size:40px;font-weight:800;line-height:1}.dna-match small{font:700 10px Inter,sans-serif;letter-spacing:.14em;color:var(--muted)}
+.dna-traits{margin-top:18px;display:grid;gap:11px}
+.dna-tr{display:grid;grid-template-columns:96px 1fr 38px;gap:12px;align-items:center;font-size:13px;font-weight:600}
+.dna-tr .bar{position:relative;height:8px;border-radius:9px;background:rgba(255,255,255,.07)}
+.dna-tr .bar i{position:absolute;inset:0 auto 0 0;border-radius:9px;background:linear-gradient(90deg,var(--accent),var(--accent2));width:0;transition:width 1.1s cubic-bezier(.3,.8,.3,1)}
+.dna-tr .bar u{position:absolute;top:-4px;bottom:-4px;width:2px;border-radius:2px;background:#fff;opacity:.75}
+.dna-tr span:last-child{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.dna-legend{margin-top:8px;font-size:11px;color:var(--muted)}.dna-legend i{display:inline-block;width:2px;height:10px;background:#fff;opacity:.75;vertical-align:-1px;margin:0 5px 0 10px}
+.dna-why{display:grid;gap:12px;margin-top:6px}
+.dna-why div{display:grid;grid-template-columns:32px 1fr;gap:12px;align-items:start;font-size:13.5px;line-height:1.55}
+.dna-why .ic{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2))}.dna-why .ic svg{width:16px;height:16px}
+.dna-arc{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:8px}
+.dna-ch{position:relative;border:1px solid var(--line);border-radius:14px;padding:13px 13px 14px;background:rgba(255,255,255,.02)}
+.dna-ch small{font:800 9.5px Inter,sans-serif;letter-spacing:.14em;color:var(--muted)}.dna-ch b{display:block;font-size:14px;margin:4px 0 5px}.dna-ch p{margin:0;font-size:12px;color:var(--muted);line-height:1.45}
+.dna-ch.done{border-color:color-mix(in srgb,var(--accent) 30%,var(--line))}.dna-ch.done small{color:var(--accent)}
+.dna-ch.now{border-color:var(--accent);background:linear-gradient(160deg,color-mix(in srgb,var(--accent) 18%,transparent),transparent);box-shadow:0 14px 34px -18px var(--accent)}
+.dna-ch.now small{color:var(--accent2)}.dna-ch.next{opacity:.55}.dna-ch.next p{filter:blur(3px);user-select:none}
+.dna-prog{margin-top:14px;display:flex;align-items:center;gap:12px;font-size:12.5px;color:var(--muted)}
+.dna-prog .bar{flex:1;height:6px;border-radius:9px;background:rgba(255,255,255,.07);overflow:hidden}.dna-prog .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:9px}
+.dna-close{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:8px}
+.dna-close div{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.dna-close .em{width:54px;flex:none}.dna-close b{display:block;font-size:14px}.dna-close small{color:var(--muted);font-size:12px}.dna-close em{margin-left:auto;font-style:normal;font-weight:800;font-size:16px}
+.dna-wait{display:grid;grid-template-columns:160px 1fr;gap:24px;align-items:center}
+.dna-wait .helix{display:flex;gap:9px;height:130px;align-items:center;justify-content:center}
+.dna-wait .helix i{position:relative;width:2px;height:104px;background:linear-gradient(180deg,transparent,rgba(255,255,255,.18),transparent);animation:soonHelix 2.8s ease-in-out infinite}
+.dna-wait .helix i:before,.dna-wait .helix i:after{content:"";position:absolute;left:-4px;width:10px;height:10px;border-radius:50%}
+.dna-wait .helix i:before{top:0;background:var(--accent);box-shadow:0 0 12px var(--accent)}.dna-wait .helix i:after{bottom:0;background:var(--accent2);box-shadow:0 0 12px var(--accent2)}
+.dna-foot{font-size:11.5px;color:var(--muted);margin-top:4px}
+@media (max-width:860px){.dna-hero{grid-template-columns:1fr}.dna-hero .em{margin:0 auto}.dna-arc{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -351,6 +442,7 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
     <button class="nav on" data-page="library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>My Games</span></button>
     <button class="nav" data-page="discover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Discover</span></button>
     <button class="nav" data-page="customize"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Customize</span></button>
+    <button class="nav" data-page="dna"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 2c0 5 10 5 10 10S7 17 7 22M17 2c0 5-10 5-10 10s10 5 10 10"/><path d="M8.5 5h7M10 9h4M10 15h4M8.5 19h7"/></svg><span>Character DNA</span></button>
     <button class="nav" data-page="updates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 4v5h-5"/><path d="M12 8v5l3 2"/></svg><span>Updates</span><i class="udot" id="uDot"></i></button>
     <button class="nav" data-page="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg><span>Settings</span></button>
     <div class="status"><span class="dot" id="dot"></span><b id="connTxt">Not connected</b><div class="who" id="who">Open Discord desktop</div></div>
@@ -455,6 +547,26 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
     </section>
 
     <!-- SETTINGS -->
+    <section class="page" id="p-dna">
+      <h1><span>Character DNA</span></h1>
+      <p class="sub">Which video game character are you? Worked out from the games you play, how long, how late and which ones you keep coming back to.</p>
+      <div class="box" id="dnaWait" style="display:none"><div class="dna-wait"><div class="helix"><i style="animation-delay:-0.00s"></i><i style="animation-delay:-0.22s"></i><i style="animation-delay:-0.44s"></i><i style="animation-delay:-0.66s"></i><i style="animation-delay:-0.88s"></i><i style="animation-delay:-1.10s"></i><i style="animation-delay:-1.32s"></i><i style="animation-delay:-1.54s"></i><i style="animation-delay:-1.76s"></i><i style="animation-delay:-1.98s"></i><i style="animation-delay:-2.20s"></i></div>
+        <div><div class="dna-k">SEQUENCING YOUR DNA</div><h2 style="margin:6px 0 6px">Play a little more</h2><p class="hint" id="dnaWaitText"></p>
+        <div class="dna-prog"><div class="bar"><i id="dnaWaitBar" style="width:0"></i></div><span id="dnaWaitNum"></span></div></div></div></div>
+      <div id="dnaMain" style="display:none">
+        <div class="box"><div class="dna-hero"><div><div class="em" id="dnaEm"></div><p class="dna-story" id="dnaStory"></p></div>
+          <div><div class="dna-top"><div><div class="dna-k">YOU ARE</div><div class="dna-name" id="dnaName"></div><div class="dna-game" id="dnaGame"></div></div>
+            <div class="dna-match"><b id="dnaMatch"></b><small>MATCH</small></div></div>
+            <div class="dna-traits" id="dnaTraits"></div>
+            <div class="dna-legend">Bar: you<i></i><span id="dnaThem"></span></div></div></div></div>
+        <div class="box"><label class="f" style="margin:0 0 10px" id="dnaWhyT"></label><div class="dna-why" id="dnaWhy"></div></div>
+        <div class="box"><label class="f" style="margin:0" id="dnaArcT">Your arc</label><p class="hint" id="dnaBegan" style="margin:4px 0 0"></p>
+          <div class="dna-arc" id="dnaArc"></div><div class="dna-prog" id="dnaArcProg"></div></div>
+        <div class="box"><label class="f" style="margin:0">Also in your DNA</label><div class="dna-close" id="dnaClose"></div>
+          <p class="dna-foot" id="dnaFoot"></p></div>
+      </div>
+    </section>
+
     <section class="page" id="p-updates">
       <h1><span>Updates</span></h1>
       <p class="sub">New versions of kosaksi.co, with what's changed. Updating keeps your games, posters and login.</p>
@@ -673,6 +785,93 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
 <div class="toast" id="toast"></div>
 
 <script>
+// Character DNA emblems: neon line art, one per character, telling a piece of their story with objects
+// from it (a hat at sunset, a returning axe, a torch and compass...). No drawings of the characters themselves.
+(function () {
+  let n = 0;
+  // c = main neon colour, c2 = second colour
+  const frame = (c, c2, inner) => { const id = "ng" + (++n); return `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" style="--c:${c};--c2:${c2}">
+    <defs><filter id="${id}" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <clipPath id="${id}c"><circle cx="60" cy="60" r="54"/></clipPath></defs>
+    <circle cx="60" cy="60" r="57" fill="#050407"/>
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round" filter="url(#${id})">
+      <circle class="n-ring" cx="60" cy="60" r="55" stroke="var(--c)" stroke-width="1.6"/>
+      <g class="n-flicker" clip-path="url(#${id}c)">${inner}</g></g></svg>`; };
+  const C = (k) => `stroke="var(--${k})"`;
+  const E = {
+    arthur: frame("#ff9f43", "#ff4fa3", `
+      <g class="a-sun"><path d="M44 72 A16 16 0 0 1 76 72" ${C("c")} stroke-width="2.4"/>
+        ${[-60,-30,0,30,60].map(r=>`<path d="M60 50 V44" ${C("c")} stroke-width="1.8" transform="rotate(${r} 60 72)"/>`).join("")}</g>
+      <path d="M6 82 Q30 70 48 79 T90 75 T116 80 V122 H6Z" fill="#050407" ${C("c2")} stroke-width="1.6" stroke-opacity=".8"/>
+      <path class="n-draw" d="M26 96 Q60 108 94 96 Q84 98 78 92 L74 74 Q60 66 46 74 L42 92 Q36 98 26 96Z" fill="#050407" ${C("c2")} stroke-width="2.2"/>
+      <path d="M47 77 Q60 72 73 77" ${C("c")} stroke-width="1.6"/>`),
+    kratos: frame("#5ee7ff", "#ff4d5e", `
+      <circle class="k-trail" cx="77" cy="46" r="26" ${C("c")} stroke-width="1.4" stroke-dasharray="20 150" opacity=".7"/>
+      <g class="k-frost">${[[22,32],[96,28],[92,94],[28,92],[58,18]].map(([x,y],i)=>`<path d="M${x} ${y-4}V${y+4}M${x-4} ${y}H${x+4}" ${C("c")} stroke-width="1.3" style="animation-delay:${i*-.5}s"/>`).join("")}</g>
+      <g class="k-axe"><path d="M60 38 V92" ${C("c2")} stroke-width="2.4"/>
+        <path d="M60 40 Q80 34 86 46 Q80 58 60 56" ${C("c")} stroke-width="2.4"/><path d="M60 43 Q48 40 45 48 Q50 54 60 52" ${C("c")} stroke-width="1.8"/></g>`),
+    lara: frame("#ffb347", "#5ee7ff", `
+      <path d="M38 96 L44 60" ${C("c")} stroke-width="2.4"/><path d="M39 62 H50" ${C("c")} stroke-width="2"/>
+      <path class="l-flame" d="M44 58 C34 48 42 38 44 28 C48 38 56 44 50 54 C49 57 47 58 44 58Z" ${C("c")} stroke-width="2.2"/>
+      <path class="l-flame" d="M45 54 C41 48 44 43 45 38 C48 44 49 48 47 52Z" stroke="#fff3c4" stroke-width="1.2" style="animation-delay:-.15s"/>
+      <circle cx="80" cy="74" r="18" ${C("c2")} stroke-width="2"/>
+      ${[0,90,180,270].map(r=>`<path d="M80 58 V61" ${C("c2")} stroke-width="1.6" transform="rotate(${r} 80 74)"/>`).join("")}
+      <g class="l-needle"><path d="M80 62 L83.5 74 L80 86 L76.5 74Z" ${C("c2")} stroke-width="1.6"/><path d="M80 62 L83.5 74 H76.5Z" stroke="#ff4fa3" stroke-width="1.6"/></g>`),
+    geralt: frame("#dfe7ff", "#b388ff", `
+      <g class="g-moon"><circle class="g-ph g-p1" cx="84" cy="34" r="13" ${C("c2")} stroke-width="1.8"/>
+        <path class="g-ph g-p2" d="M84 21 A13 13 0 0 1 84 47 A6 13 0 0 0 84 21Z" ${C("c2")} stroke-width="1.8"/>
+        <path class="g-ph g-p3" d="M84 21 A13 13 0 0 1 84 47 A9 13 0 0 1 84 21Z" ${C("c2")} stroke-width="1.8"/></g>
+      ${[[24,26],[34,46],[100,62]].map(([x,y],i)=>`<path class="s-star" d="M${x} ${y-2}V${y+2}M${x-2} ${y}H${x+2}" ${C("c2")} stroke-width="1.1" style="animation-delay:${i*-.9}s"/>`).join("")}
+      <path d="M45 30 L49 26 L53 30 V84 L49 90 L45 84Z" ${C("c")} stroke-width="1.8"/>
+      <path d="M33 86 H65" ${C("c2")} stroke-width="2.4"/><path d="M49 90 V106" ${C("c2")} stroke-width="2.6"/><circle cx="49" cy="108" r="2" ${C("c2")} stroke-width="1.6"/>
+      <path class="g-run" d="M49 30 V84" stroke="#ffffff" stroke-width="2" stroke-dasharray="8 80"/>`),
+    aloy: frame("#44f2ff", "#ff9f43", `
+      <circle class="y-focus" cx="98" cy="60" r="10" ${C("c")} stroke-width="1.6"/>
+      <path d="M46 26 Q70 60 46 94" ${C("c2")} stroke-width="2.6"/>
+      <path class="y-string" d="M46 26 L32 60 L46 94" ${C("c")} stroke-width="1.2"/>
+      <g class="y-arrow"><path d="M32 60 H84" ${C("c")} stroke-width="2"/><path d="M90 60 L80 55 L80 65Z" ${C("c")} stroke-width="1.8"/>
+        <path d="M32 60 L26 55 M32 60 L26 65 M37 60 L31 55 M37 60 L31 65" ${C("c2")} stroke-width="1.6"/>
+        <path class="y-trail" d="M20 60 H-20" ${C("c")} stroke-width="1.4" opacity=".6"/></g>`),
+    ezio: frame("#f5f5f5", "#ff3b4e", `
+      <path d="M26 118 V54 L34 44 L42 54 V118 M26 70 H42 M26 86 H42" ${C("c2")} stroke-width="1.8"/>
+      <path d="M80 118 V72 H100 V118 M80 86 H100" ${C("c2")} stroke-width="1.4" opacity=".7"/>
+      <path d="M70 118 Q85 102 106 118" ${C("c2")} stroke-width="1.4" opacity=".6"/>
+      <g class="e-feather"><path d="M0 -20 C9 -12 9 6 1 18 L-1 18 C-8 6 -8 -12 0 -20Z" ${C("c")} stroke-width="1.8"/>
+        <path d="M0 -18 V24" ${C("c")} stroke-width="1.2"/><path d="M0 -8 L5 -12 M0 0 L6 -4 M0 8 L5 4 M0 -8 L-5 -12 M0 0 L-6 -4 M0 8 L-5 4" ${C("c")} stroke-width=".9" opacity=".7"/></g>`),
+    shepard: frame("#4dabff", "#ff4fa3", `
+      ${[[18,22],[100,30],[96,96],[22,92],[64,14],[40,104]].map(([x,y],i)=>`<path class="s-star" d="M${x} ${y-2}V${y+2}M${x-2} ${y}H${x+2}" ${C("c")} stroke-width="1.2" style="animation-delay:${i*-.7}s"/>`).join("")}
+      <circle cx="60" cy="60" r="18" ${C("c2")} stroke-width="2.2"/><path d="M47 54 Q60 60 73 54 M45 64 Q60 70 75 64" ${C("c2")} stroke-width="1.2" opacity=".6"/>
+      <ellipse cx="60" cy="60" rx="36" ry="11" ${C("c")} stroke-width="1.4" transform="rotate(-18 60 60)"/>
+      <circle cx="60" cy="60" r="44" ${C("c")} stroke-width=".8" stroke-dasharray="2 5" opacity=".5"/>
+      <g class="s-orbit"><path d="M60 16 l9 4 -9 4 2.5 -4Z" ${C("c")} stroke-width="1.6"/><path d="M57 20 A44 44 0 0 0 36 23" ${C("c")} stroke-width="1.4" opacity=".55"/></g>`),
+    alex: frame("#b6ff4d", "#ffffff", `
+      <path d="M8 92 H112" ${C("c")} stroke-width="1.6"/>
+      <g class="x-net"><path d="M30 92 V40 H90 V92" ${C("c2")} stroke-width="2.2"/>
+        ${[42,54,66,78].map(x=>`<path d="M${x} 40 V92" ${C("c2")} stroke-width=".7" opacity=".35"/>`).join("")}
+        ${[52,64,76].map(y=>`<path d="M30 ${y} H90" ${C("c2")} stroke-width=".7" opacity=".35"/>`).join("")}</g>
+      <path class="x-arc" d="M18 106 Q40 40 80 50" ${C("c")} stroke-width="1.6" stroke-dasharray="4 6"/>
+      <g class="x-ball"><circle r="7" ${C("c")} stroke-width="2"/><path d="M0 -3 L3 0 L1 4 L-2 4 L-3 0Z" ${C("c")} stroke-width="1.1"/></g>`),
+    price: frame("#ff4d5e", "#9dff7a", `
+      <g class="p-scope"><circle cx="60" cy="60" r="34" ${C("c")} stroke-width="1.8"/><circle cx="60" cy="60" r="24" ${C("c")} stroke-width=".8" opacity=".5"/>
+        <g class="p-ticks">${Array.from({length:12},(_,i)=>`<path d="M60 22 V27" ${C("c")} stroke-width="1.6" transform="rotate(${i*30} 60 60)"/>`).join("")}</g>
+        <path d="M60 30 V52 M60 68 V90 M30 60 H52 M68 60 H90" ${C("c")} stroke-width="1.6"/></g>
+      <circle class="p-dot" cx="60" cy="60" r="3" ${C("c2")} stroke-width="2"/>`),
+    steve: frame("#7dff6a", "#ffb347", `
+      <g transform="translate(60 78)"><path d="M0 -18 L22 -7 L0 4 L-22 -7Z" ${C("c")} stroke-width="2"/><path d="M-22 -7 V17 L0 28 V4 M22 -7 V17 L0 28" ${C("c")} stroke-width="2"/>
+        <path class="m-crack" d="M-12 6 L-6 12 L-10 18 M8 8 L4 14 L10 20" ${C("c2")} stroke-width="1.6"/></g>
+      ${[0,1,2].map(i=>`<rect class="m-bit" x="62" y="66" width="4" height="4" ${C("c")} stroke-width="1.2" style="--dx:${(i-1)*18}px;animation-delay:${i*.05}s"/>`).join("")}
+      <g class="m-pick"><path d="M96 65 L68 57" ${C("c2")} stroke-width="2.4"/><path d="M72 44 Q61 55 64 69" stroke="#e6f0ff" stroke-width="3"/></g>`),
+    ellie: frame("#e9ff6a", "#4dffd2", `
+      <circle cx="86" cy="30" r="8" ${C("c2")} stroke-width="1.6"/>
+      <path d="M2 118 V82 L12 66 L22 82 V118 M20 118 V76 L32 56 L44 76 V118 M78 118 V80 L90 60 L102 80 V118 M98 118 V88 L108 72 L118 88" ${C("c2")} stroke-width="1.5" opacity=".75"/>
+      ${[[50,96],[62,104],[72,92],[54,88],[66,100],[40,104]].map(([x,y],i)=>`<circle class="f-fly" cx="${x}" cy="${y}" r="1.8" fill="var(--c)" ${C("c")} stroke-width="1" style="animation-delay:${i*-1.1}s"/>`).join("")}`),
+  };
+  window.EMBLEMS = E;
+  window.emblem = id => E[id] || frame("#ff4fa3", "#ffb347", `<circle cx="60" cy="60" r="20" stroke="var(--c)" stroke-width="2"/>`);
+})();
+</script>
+<script>
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 let selFromLive = false;
 let S = {}, sel = null, results = [], tick = null, liveStart = null;
@@ -707,7 +906,7 @@ $("#themes").onclick=e=>{const t=e.target.dataset.t;if(t)applyTheme(t)};
 applyTheme(store("theme")||"Vice City");
 
 /* ---------- nav ---------- */
-function go(p){$$(".nav").forEach(n=>n.classList.toggle("on",n.dataset.page===p));$$(".page").forEach(x=>x.classList.toggle("on",x.id==="p-"+p));if(p==="library")renderLib()}
+function go(p){if(p==="dna")loadDNA();$$(".nav").forEach(n=>n.classList.toggle("on",n.dataset.page===p));$$(".page").forEach(x=>x.classList.toggle("on",x.id==="p-"+p));if(p==="library")renderLib()}
 $$(".nav").forEach(n=>n.onclick=()=>go(n.dataset.page));
 
 /* ---------- state polling ---------- */
@@ -1483,8 +1682,8 @@ function soonPreview(it, i){
     case "dna": {
       const t = DNA_TYPES[0];
       return `<div class="pv-dna"><div class="helix">${Array.from({length:11},(_,k)=>`<i style="animation-delay:${k*-.22}s"></i>`).join("")}</div>
-        <div class="who"><div class="top"><span class="mono" id="dnaMono">${dnaInitials(t[0])}</span><div><small>YOU ARE</small><b id="dnaName">${t[0]}</b><em id="dnaGame">${t[1]}</em></div><span class="match"><b id="dnaMatch">${t[3]}%</b>match</span></div>
-        ${DNA_TRAITS.map((n,k)=>`<div class="tr">${n}<span><i class="dnaBar" style="width:${t[2][k]}%"></i></span></div>`).join("")}</div></div>`;
+        <div class="who"><div class="top"><span class="mono" id="sdMono">${dnaInitials(t[0])}</span><div><small>YOU ARE</small><b id="sdName">${t[0]}</b><em id="sdGame">${t[1]}</em></div><span class="match"><b id="sdMatch">${t[3]}%</b>match</span></div>
+        ${DNA_TRAITS.map((n,k)=>`<div class="tr">${n}<span><i class="sdBar" style="width:${t[2][k]}%"></i></span></div>`).join("")}</div></div>`;
     }
     case "stats": {
       const h=[45,70,38,92,60,100,78], d=["M","T","W","T","F","S","S"];
@@ -1542,6 +1741,42 @@ function showNext(n){
   clearInterval(tickTimer);           // the My Games note shows the countdown instead of cycling names
   cdTick(); cdTimer = setInterval(cdTick, 1000);
 }
+// ---------------- Character DNA page ----------------
+const DNA_ICONS = {genre:'<rect x="3" y="6" width="18" height="12" rx="3"/><path d="M7 12h4M9 10v4M15.5 11h.01M17.5 13h.01"/>',
+  grit:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>', loyalty:'<path d="M12 21s-7-4.4-9.3-9A5 5 0 0 1 12 6a5 5 0 0 1 9.3 6c-2.3 4.6-9.3 9-9.3 9z"/>',
+  curiosity:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', night:'<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',
+  dedication:'<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/>'};
+const dnaIcon = k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${DNA_ICONS[k]||DNA_ICONS.genre}</svg>`;
+async function loadDNA(){
+  let d; try{ d = await (await fetch("/api/dna")).json(); }catch(e){ return; }
+  if(d.error) return;
+  $("#dnaWait").style.display = d.ready ? "none" : "";
+  $("#dnaMain").style.display = d.ready ? "" : "none";
+  if(!d.ready){
+    const left = Math.max(0, d.need - d.minutes);
+    $("#dnaWaitText").textContent = `Your Character DNA forms after ${d.need} minutes of play tracked by kosaksi.co. ${left} minute${left===1?"":"s"} to go: play any game you've linked, and it fills in by itself.`;
+    $("#dnaWaitBar").style.width = Math.min(100, d.minutes/d.need*100)+"%";
+    $("#dnaWaitNum").textContent = `${d.minutes} / ${d.need} min`;
+    return;
+  }
+  const c = d.character, first = c.name.split(" ")[0]==="Commander" ? "Shepard" : c.name.split(" ")[0];
+  $("#dnaEm").innerHTML = emblem(c.id); $("#dnaStory").textContent = c.story;
+  $("#dnaName").textContent = c.name; $("#dnaGame").textContent = c.game; $("#dnaMatch").textContent = d.match+"%";
+  $("#dnaThem").textContent = first;
+  $("#dnaTraits").innerHTML = d.traits.map(t=>`<div class="dna-tr"><span>${esc(t.label)}</span><div class="bar"><i data-w="${t.you}"></i><u style="left:calc(${t.them}% - 1px)"></u></div><span>${t.you}</span></div>`).join("");
+  requestAnimationFrame(()=>requestAnimationFrame(()=>$$("#dnaTraits .bar i").forEach(b=>b.style.width=b.dataset.w+"%")));
+  $("#dnaWhyT").textContent = `Why you're ${c.name}`;
+  $("#dnaWhy").innerHTML = d.why.map(w=>`<div><span class="ic">${dnaIcon(w.trait)}</span><span>${esc(w.text)}</span></div>`).join("");
+  const a = d.arc, began = new Date(a.began.start*1000).toLocaleDateString(undefined,{day:"numeric",month:"long",year:"numeric"});
+  $("#dnaArcT").textContent = `Your arc · Chapter ${a.stage} of 4`;
+  $("#dnaBegan").textContent = `Your story began on ${began} with ${a.began.name}.`;
+  $("#dnaArc").innerHTML = a.chapters.map(ch=>`<div class="dna-ch ${ch.state}"><small>${ch.state==="done"?"COMPLETED":ch.state==="now"?"YOU ARE HERE":"FROM "+ch.from_hours+" H"}</small><b>${esc(ch.title)}</b><p>${esc(ch.text)}</p></div>`).join("");
+  $("#dnaArcProg").innerHTML = a.next_in ? `<span>Next chapter</span><div class="bar"><i style="width:${Math.round(a.progress*100)}%"></i></div><span>${esc(a.next_in)} to go</span>`
+    : `<span>Final chapter reached. Your legend keeps growing as you play.</span>`;
+  $("#dnaClose").innerHTML = d.close.map(x=>`<div><span class="em">${emblem(x.id)}</span><span><b>${esc(x.name)}</b><small>${esc(x.game)}</small></span><em>${x.match}%</em></div>`).join("");
+  $("#dnaFoot").textContent = `From ${d.stats.sessions} session${d.stats.sessions===1?"":"s"} across ${d.stats.games} game${d.stats.games===1?"":"s"} (${d.stats.total}). Your DNA updates as you play.`;
+}
+
 async function loadRoadmap(){
   try{
     const r = await (await fetch("/api/roadmap")).json();
@@ -1553,13 +1788,13 @@ async function loadRoadmap(){
       <div class="bd"><b><span class="ic">${soonIcon(it.art)}</span>${esc(it.title)}</b><p>${esc(it.text||"")}</p></div></div>`).join("");
     $("#soonBox").style.display = "";
     clearInterval(dnaTimer);
-    if($("#dnaName") && !calm()){
+    if($("#sdName") && !calm()){
       let k = 0;
       dnaTimer = setInterval(()=>{
-        k = (k+1) % DNA_TYPES.length; const t = DNA_TYPES[k], n = $("#dnaName"); if(!n) return;
+        k = (k+1) % DNA_TYPES.length; const t = DNA_TYPES[k], n = $("#sdName"); if(!n) return;
         const box = n.closest(".who"); box.style.opacity = 0;
-        setTimeout(()=>{ n.textContent = t[0]; $("#dnaGame").textContent = t[1]; $("#dnaMatch").textContent = t[3]+"%";
-          $("#dnaMono").textContent = dnaInitials(t[0]); box.style.opacity = 1; $$(".dnaBar").forEach((b,j)=>b.style.width = t[2][j]+"%"); }, 380);
+        setTimeout(()=>{ n.textContent = t[0]; $("#sdGame").textContent = t[1]; $("#sdMatch").textContent = t[3]+"%";
+          $("#sdMono").textContent = dnaInitials(t[0]); box.style.opacity = 1; $$(".sdBar").forEach((b,j)=>b.style.width = t[2][j]+"%"); }, 380);
       }, 2800);
     }
     const sig = items.map(x=>x.title).join("|") + (r.next ? "|" + r.next.ts : "");

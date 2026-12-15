@@ -26,7 +26,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import app                                   # noqa: E402
 import discord_auth                          # noqa: E402
+import dna                                   # noqa: E402
 import games_db                              # noqa: E402
+import journal                               # noqa: E402
 import updater                               # noqa: E402
 from discord_ipc import DiscordIPC, DiscordIPCError   # noqa: E402
 from fake_discord import FakeDiscord, FakeDiscordLogin   # noqa: E402
@@ -1240,6 +1242,138 @@ class TestLaunchCountdown(unittest.TestCase):
             t = threading.Thread(target=u.loop, kwargs={"stop": stop, "first_delay": 0, "tick": 5}, daemon=True)
             t.start(); time.sleep(0.3); stop.set(); t.join(6)
         self.assertEqual(len(calls), 1)
+class TestJournal(unittest.TestCase):
+    """Every session kosaksi.co shows is saved, even if the app is closed suddenly."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.path = os.path.join(self.dir, "journal.json")
+
+    def test_start_stop_and_switching_games(self):
+        j = journal.Journal(self.path)
+        j.begin({"uid": "a", "name": "Red Dead Redemption 2", "genres": "Open world"}, now=1000)
+        j.begin({"uid": "a", "name": "Red Dead Redemption 2"}, now=1500)        # same game: same session
+        j.begin({"uid": "b", "name": "BGMI"}, now=4600)                         # switching ends the first
+        j.end(now=4630)                                                         # 30 s: too short, ignored
+        s = journal.Journal(self.path).sessions(now=9999)
+        self.assertEqual([(x["name"], x["secs"]) for x in s], [("Red Dead Redemption 2", 3600)])
+        self.assertEqual(s[0]["genres"], "Open world")
+
+    def test_a_crash_keeps_play_up_to_the_last_save(self):
+        j = journal.Journal(self.path)
+        j.begin({"uid": "a", "name": "Elden Ring"}, now=1000)
+        j.checkpoint(now=1000 + journal.CHECKPOINT_EVERY)
+        j.checkpoint(now=1000 + journal.CHECKPOINT_EVERY + 10)                  # too soon to save again
+        # the app dies here; next start closes the session at its last save
+        again = journal.Journal(self.path)
+        self.assertEqual([x["secs"] for x in again.sessions(now=99999)], [journal.CHECKPOINT_EVERY])
+        self.assertIsNone(again.data["open"])
+
+    def test_the_running_session_counts_until_now(self):
+        j = journal.Journal(self.path)
+        j.begin({"uid": "a", "name": "Minecraft"}, now=1000)
+        self.assertEqual(j.sessions(now=1030), [])
+        live = j.sessions(now=1000 + 7200)
+        self.assertEqual((live[0]["secs"], live[0]["live"]), (7200, True))
+
+    def test_a_broken_file_starts_fresh(self):
+        with open(self.path, "w") as f:
+            f.write("{not json")
+        self.assertEqual(journal.Journal(self.path).sessions(), [])
+
+    def test_the_app_records_what_it_shows(self):
+        with mock.patch.object(threading.Thread, "start", lambda *a, **k: None):
+            m = app.PresenceManager()
+        m.journal = journal.Journal(self.path)
+        with mock.patch.object(m, "_send"), mock.patch.object(games_db, "url_exists", return_value=True):
+            m.start({"uid": "x", "name": "Hades", "genres": "Roguelike", "client_id": GAME_ID})
+            m.journal.data["open"]["start"] -= 600
+            m.stop()
+        self.assertEqual([x["name"] for x in m.journal.sessions()], ["Hades"])
+
+
+def play(games, days=30, night=False, seed=1):
+    """A month of made-up play: list of (name, genres, hours a session)."""
+    import random
+    random.seed(seed)
+    out, base = [], time.mktime((2026, 11, 1, 18, 0, 0, 0, 0, -1))
+    for d in range(days):
+        name, genres, hrs = random.choice(games)
+        st = int(base + d * 86400 + (5 * 3600 if night else 0))
+        secs = int(hrs * 3600 * random.uniform(.7, 1.3))
+        out.append({"uid": name, "name": name, "genres": genres, "start": st, "end": st + secs, "secs": secs})
+    return out
+
+
+class TestCharacterDNA(unittest.TestCase):
+    def test_needs_an_hour_first(self):
+        d = dna.character_dna([{"name": "X", "start": 0, "secs": 1800}])
+        self.assertEqual((d["ready"], d["minutes"], d["need"]), (False, 30, 60))
+
+    def test_players_get_the_character_that_fits(self):
+        cases = [
+            ([("Red Dead Redemption 2", "Action-adventure game, Open world", 2.5)], False, "arthur"),
+            ([("BGMI", "", 2)], True, "price"),                                  # no genres: known by name
+            ([("eFootball 2024", "Association football video game", 1.5)], False, "alex"),
+            ([("Minecraft", "Sandbox game, Survival game", 3)], False, "steve"),
+            ([("The Witcher 3", "Action role-playing game, Open world", 4)], True, "geralt"),
+            ([("God of War", "Action-adventure game, Hack and slash", 3)], False, "kratos"),
+            ([("Assassin's Creed Unity", "Stealth game, Open world", 2)], False, "ezio"),
+            ([("The Last of Us Part I", "Survival horror", 2)], False, "ellie"),
+        ]
+        for games, night, who in cases:
+            with self.subTest(who=who):
+                self.assertEqual(dna.character_dna(play(games, night=night))["character"]["id"], who)
+
+    def test_reasons_use_your_own_numbers(self):
+        d = dna.character_dna(play([("Red Dead Redemption 2", "Action-adventure game, Open world", 2.5)]))
+        text = " ".join(w["text"] for w in d["why"])
+        self.assertIn("Red Dead Redemption 2", text)
+        self.assertIn("open-world", text)
+        self.assertIn("Arthur", text)
+        self.assertGreaterEqual(len(d["why"]), 3)
+        self.assertTrue(0 < d["match"] <= 100)
+        self.assertEqual(len(d["traits"]), 3)
+        self.assertEqual(len(d["close"]), 2)
+
+    def test_the_arc_moves_with_hours_played(self):
+        stages = []
+        for days in (3, 12, 40):
+            a = dna.character_dna(play([("Hades", "Action roguelike", 2)], days=days))["arc"]
+            stages.append(a["stage"])
+            self.assertEqual([c["state"] for c in a["chapters"]].count("now"), 1)
+        self.assertEqual(stages, sorted(stages))
+        self.assertLess(stages[0], stages[-1])
+
+    def test_every_character_is_complete(self):
+        for c in dna.CHARACTERS:
+            with self.subTest(c=c["id"]):
+                self.assertEqual(set(c["why"]), set(dna.TRAITS))
+                self.assertEqual(set(c["traits"]), set(dna.TRAITS))
+                self.assertEqual(len(c["arc"]), 4)
+                self.assertTrue(c["story"] and c["game"])
+
+    def test_every_character_has_an_emblem(self):
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web", "index.html")) as f:
+            html = f.read()
+        for c in dna.CHARACTERS:
+            self.assertIn("    %s: frame(" % c["id"], html)
+
+    def test_api(self):
+        TestAPI.setUpClass.__func__(TestCharacterDNA)
+        try:
+            app.manager.cfg["account"] = None
+            code, _ = TestAPI.call(self, "/api/dna")
+            self.assertEqual(code, 401)                          # your DNA is yours: login needed
+            app.manager.cfg["account"] = {"id": "1"}
+            app.manager.cfg["auth"] = {"access_token": "t"}
+            app.manager.journal.data = {"sessions": play([("Minecraft", "Sandbox game", 3)]), "open": None}
+            code, d = TestAPI.call(self, "/api/dna")
+            self.assertEqual((code, d["character"]["id"]), (200, "steve"))
+        finally:
+            app.manager.cfg["account"] = None
+            TestAPI.tearDownClass.__func__(TestCharacterDNA)
 
 
 if __name__ == "__main__":

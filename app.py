@@ -26,7 +26,9 @@ try:
 except ImportError:
     pass
 
+import dna
 import games_db
+import journal
 import updater
 from discord_auth import AuthError, DiscordAuth
 from discord_ipc import DiscordIPC, DiscordIPCError
@@ -418,6 +420,7 @@ class PresenceManager:
         self.dismissed_exe = None     # game the user pressed Stop on; don't re-show until it closes
         self.running_exes = []
         self.lock = threading.RLock()
+        self.journal = journal.Journal(os.path.join(os.path.dirname(CONFIG_PATH), "journal.json"))
         self.updates = updater.Updater(APP_VERSION, FROZEN, self.cfg.setdefault("updates", {}))
         threading.Thread(target=self._loop, daemon=True).start()
 
@@ -621,6 +624,7 @@ class PresenceManager:
                             break
             same_game = self.game and self.game.get("uid") == game.get("uid")
             self.game = game
+            self.journal.begin(game)          # counts as play time even if Discord isn't open
             if not (same_game and game.get("keep_timer", True)) or not self.started_at:
                 self.started_at = time.time()
             self.frame_index = 0
@@ -643,6 +647,7 @@ class PresenceManager:
             self.game = None
             self.started_at = None
             self.started_by_auto = False
+            self.journal.end()
             if self.ipc:
                 self.ipc.clear_activity()
 
@@ -662,6 +667,7 @@ class PresenceManager:
         while True:
             time.sleep(1)
             now = time.time()
+            self.journal.checkpoint(now)
             with self.lock:
                 g = self.game
                 if g and g.get("style") == "slideshow":
@@ -860,6 +866,8 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
         elif u.path == "/api/updates":
             self._json(updates_info(manager.updates.info()))
+        elif u.path == "/api/dna":
+            self._json(dna.character_dna(manager.journal.sessions()))
         elif u.path == "/api/roadmap":
             self._json(updater.roadmap(os.path.join(RES, "web", "roadmap.json")))
         elif u.path == "/api/state":

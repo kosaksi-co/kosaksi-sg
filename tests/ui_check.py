@@ -449,7 +449,7 @@ with sync_playwright() as pw:
         check("each planned feature has its own moving preview",
               all(pg.locator("#soonList " + c).count() == 1 for c in (".pv-dna", ".pv-stats", ".pv-anim", ".pv-rot", ".pv-share")))
         check("Character DNA names a video game character and their game",
-              pg.inner_text("#dnaName") and pg.inner_text("#dnaGame") and pg.inner_text("#dnaMatch").endswith("%"))
+              pg.inner_text("#sdName") and pg.inner_text("#sdGame") and pg.inner_text("#sdMatch").endswith("%"))
         check("no emojis anywhere in Coming soon", not __import__("re").search("[\U0001F000-\U0001FAFF\u2600-\u27BF]", pg.inner_text("#soonBox") + pg.inner_text("#soonStrip")))
         pg.click("[data-page=library]")
         check("My Games tells you features are coming", pg.is_visible("#soonStrip") and "coming soon" in pg.inner_text("#soonStrip").lower() and "Next update in" in pg.inner_text("#soonStrip"))
@@ -564,6 +564,25 @@ with sync_playwright() as pw:
     pg.click("#wGo")
     pg.wait_for_timeout(3500)
     check("switching account fixes it", not pg.is_visible("#mismatch") and T.read_json(app.CONFIG_PATH)["account"]["username"] == "friend")
+
+    # 9b. Character DNA
+    saved = m.journal.data
+    m.journal.data = {"sessions": [], "open": None}
+    pg.click("[data-page=dna]")
+    pg.wait_for_selector("#dnaWait", state="visible", timeout=5000)
+    check("Character DNA waits for an hour of play", "60 min" in pg.inner_text("#dnaWait") or "/ 60" in pg.inner_text("#dnaWait"))
+    m.journal.data = {"sessions": T.play([("Red Dead Redemption 2", "Action-adventure game, Open world", 2.5)]), "open": None}
+    pg.click("[data-page=library]"); pg.click("[data-page=dna]")
+    pg.wait_for_selector("#dnaMain .em svg", timeout=5000)
+    check("Character DNA names your character", pg.inner_text("#dnaName") == "Arthur Morgan" and pg.inner_text("#dnaMatch").endswith("%"))
+    check("it explains why", pg.locator("#dnaWhy > div").count() >= 3 and "Red Dead Redemption 2" in pg.inner_text("#dnaWhy"))
+    check("it shows your arc, one chapter at a time", pg.locator("#dnaArc .dna-ch").count() == 4 and pg.locator("#dnaArc .now").count() == 1)
+    check("the emblem is animated", pg.evaluate("document.querySelector('#dnaEm').getAnimations({subtree:true}).length") > 0)
+    check("close matches have emblems too", pg.locator("#dnaClose .em svg").count() == 2)
+    if shots:
+        pg.wait_for_timeout(1400)
+        pg.screenshot(path=os.path.join(shots, "15-character-dna.png"), full_page=True)
+    m.journal.data = saved
 
     # 10. settings + logout
     pg.click("[data-page=settings]")
