@@ -3,6 +3,10 @@
 Each version's notes appear in the app's **Updates** page and in the "What's new" note after updating.
 Write them for your users: short lines, what they can do now.
 
+## 1.4.3
+- **Character DNA** now matches you with a video game character: who you are, which game they're from and how
+  close the match is, from the games you play and how you play them. Still in research, coming soon.
+
 ## 1.4.2
 - **Character DNA** joins the Coming soon list: a character, traits and a story arc built from how you play.
 - Coming soon has a fresh look, with drawn icons in place of emojis and a note on My Games that cycles through

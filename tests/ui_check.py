@@ -441,6 +441,8 @@ with sync_playwright() as pw:
             pg.locator("#soonBox").screenshot(path=os.path.join(shots, "12b-coming-soon.png"))
         check("each planned feature has its own moving preview",
               all(pg.locator("#soonList " + c).count() == 1 for c in (".pv-dna", ".pv-stats", ".pv-anim", ".pv-rot", ".pv-share")))
+        check("Character DNA names a video game character and their game",
+              pg.inner_text("#dnaName") and pg.inner_text("#dnaGame") and pg.inner_text("#dnaMatch").endswith("%"))
         check("no emojis anywhere in Coming soon", not __import__("re").search("[\U0001F000-\U0001FAFF\u2600-\u27BF]", pg.inner_text("#soonBox") + pg.inner_text("#soonStrip")))
         pg.click("[data-page=library]")
         check("My Games tells you features are coming", pg.is_visible("#soonStrip") and "coming soon" in pg.inner_text("#soonStrip").lower() and "and 4 more" in pg.inner_text("#soonStrip"))

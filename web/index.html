@@ -163,11 +163,15 @@ label.f input:focus,label.f select:focus{border-color:color-mix(in srgb,var(--ac
 .pv-dna .helix i{position:relative;width:2px;height:100px;background:linear-gradient(180deg,transparent,rgba(255,255,255,.18),transparent);animation:soonHelix 2.8s ease-in-out infinite}
 .pv-dna .helix i:before,.pv-dna .helix i:after{content:"";position:absolute;left:-4px;width:10px;height:10px;border-radius:50%}
 .pv-dna .helix i:before{top:0;background:var(--accent);box-shadow:0 0 12px var(--accent)}.pv-dna .helix i:after{bottom:0;background:var(--accent2);box-shadow:0 0 12px var(--accent2)}
-.pv-dna .who{flex:1;min-width:0;border:1px solid var(--line);border-radius:14px;padding:13px 14px;background:rgba(0,0,0,.3)}
+.pv-dna .who{transition:opacity .38s;flex:1;min-width:0;border:1px solid var(--line);border-radius:14px;padding:13px 14px;background:rgba(0,0,0,.3)}
 .pv-dna .who small{font:800 9px Inter,sans-serif;letter-spacing:.16em;color:var(--muted)}
-.pv-dna .who b{display:block;font-size:17px;margin:3px 0 9px;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent;transition:opacity .4s}
+.pv-dna .who b{display:block;font-size:17px;margin:2px 0 1px;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent;transition:opacity .4s}
 .pv-dna .tr{display:grid;grid-template-columns:62px 1fr;align-items:center;gap:8px;font:600 10px Inter,sans-serif;color:var(--muted);margin-top:5px}
 .pv-dna .tr span{height:5px;border-radius:9px;background:rgba(255,255,255,.08);overflow:hidden}.pv-dna .tr span i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .9s cubic-bezier(.3,.8,.3,1)}
+.pv-dna .top{display:flex;align-items:center;gap:11px;margin-bottom:9px}.pv-dna .top>div{flex:1;min-width:0}
+.pv-dna .mono{width:42px;height:42px;flex:none;border-radius:12px;display:grid;place-items:center;font:900 15px Inter,sans-serif;color:#120a10;background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 6px 18px -6px var(--accent)}
+.pv-dna .who em{font-style:normal;font-size:11px;color:var(--muted)}
+.pv-dna .match{display:flex;flex-direction:column;align-items:flex-end;font:600 9px Inter,sans-serif;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}.pv-dna .match b{margin:0;font-size:20px;-webkit-text-fill-color:var(--text);color:var(--text);background:none}
 @keyframes soonHelix{0%,100%{transform:scaleY(1)}50%{transform:scaleY(-1)}}
 @keyframes soonPulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 70%,transparent)}100%{box-shadow:0 0 0 8px transparent}}
 @keyframes soonSweep{0%,40%{transform:translateX(-100%)}80%,100%{transform:translateX(100%)}}
@@ -1452,7 +1456,14 @@ const SOON_ICONS = {
   spark:    '<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/>'
 };
 const soonIcon = k=>SOON_SVG(SOON_ICONS[k]||SOON_ICONS.spark);
-const DNA_TYPES = [["The Strategist",[86,58,44]],["The Night Owl",[62,91,55]],["The Completionist",[74,80,38]],["The Explorer",[48,52,93]]];
+const DNA_TYPES = [
+  ["Arthur Morgan","Red Dead Redemption 2",[91,84,62],93],
+  ["Kratos","God of War",[96,70,48],88],
+  ["Lara Croft","Tomb Raider",[74,79,95],90],
+  ["Geralt of Rivia","The Witcher 3",[85,90,71],86],
+  ["Aloy","Horizon Forbidden West",[70,76,97],91]
+];
+const DNA_TRAITS = ["Grit","Stamina","Curiosity"];
 let dnaTimer = null, tickTimer = null;
 function soonPreview(it, i){
   const p = n=>`background-image:url('/posters/${SOON_POSTERS[(i+n)%SOON_POSTERS.length]}.png')`;
@@ -1460,8 +1471,8 @@ function soonPreview(it, i){
     case "dna": {
       const t = DNA_TYPES[0];
       return `<div class="pv-dna"><div class="helix">${Array.from({length:11},(_,k)=>`<i style="animation-delay:${k*-.22}s"></i>`).join("")}</div>
-        <div class="who"><small>YOUR CHARACTER</small><b id="dnaName">${t[0]}</b>
-        ${["Focus","Stamina","Curiosity"].map((n,k)=>`<div class="tr">${n}<span><i class="dnaBar" style="width:${t[1][k]}%"></i></span></div>`).join("")}</div></div>`;
+        <div class="who"><div class="top"><span class="mono" id="dnaMono">${dnaInitials(t[0])}</span><div><small>YOU ARE</small><b id="dnaName">${t[0]}</b><em id="dnaGame">${t[1]}</em></div><span class="match"><b id="dnaMatch">${t[3]}%</b>match</span></div>
+        ${DNA_TRAITS.map((n,k)=>`<div class="tr">${n}<span><i class="dnaBar" style="width:${t[2][k]}%"></i></span></div>`).join("")}</div></div>`;
     }
     case "stats": {
       const h=[45,70,38,92,60,100,78], d=["M","T","W","T","F","S","S"];
@@ -1474,6 +1485,7 @@ function soonPreview(it, i){
     default: return `<div class="si">${soonIcon(it.art)}</div>`;
   }
 }
+const dnaInitials = n=>n.split(" ").filter(w=>/^[A-Z]/.test(w)).slice(0,2).map(w=>w[0]).join("");
 function soonHidden(){ try{ return localStorage.getItem("kosaksiSoonHidden")||""; }catch(e){ return ""; } }
 const calm = ()=>window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 async function loadRoadmap(){
@@ -1491,8 +1503,9 @@ async function loadRoadmap(){
       let k = 0;
       dnaTimer = setInterval(()=>{
         k = (k+1) % DNA_TYPES.length; const t = DNA_TYPES[k], n = $("#dnaName"); if(!n) return;
-        n.style.opacity = 0;
-        setTimeout(()=>{ n.textContent = t[0]; n.style.opacity = 1; $$(".dnaBar").forEach((b,j)=>b.style.width = t[1][j]+"%"); }, 380);
+        const box = n.closest(".who"); box.style.opacity = 0;
+        setTimeout(()=>{ n.textContent = t[0]; $("#dnaGame").textContent = t[1]; $("#dnaMatch").textContent = t[3]+"%";
+          $("#dnaMono").textContent = dnaInitials(t[0]); box.style.opacity = 1; $$(".dnaBar").forEach((b,j)=>b.style.width = t[2][j]+"%"); }, 380);
       }, 2800);
     }
     const sig = items.map(x=>x.title).join("|");
