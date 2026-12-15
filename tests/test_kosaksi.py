@@ -1561,6 +1561,52 @@ class TestDNABadge(unittest.TestCase):
                 self.assertEqual(f.read(8), b"\x89PNG\r\n\x1a\n")
 
 
+
+class TestPosterRotation(unittest.TestCase):
+    A, B, C = "https://x/a.png", "https://x/b.png", "https://x/c.png"
+
+    def setUp(self):
+        wipe_config()
+        with mock.patch.object(threading.Thread, "start", lambda *a, **k: None):
+            self.m = app.PresenceManager()
+        self.m.cfg["library"] = [{"uid": "g", "name": "Elden Ring", "poster": "https://x/p.png", "client_id": GAME_ID}]
+        self.send = mock.patch.object(self.m, "_send"); self.send.start(); self.addCleanup(self.send.stop)
+        self.dir = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, self.dir, True)
+        self.m.journal = journal.Journal(os.path.join(self.dir, "j.json"))
+
+    def poster(self, g=None, now=None):
+        return self.m._frames(g or self.m.cfg["library"][0], now=now)[0]
+
+    def test_needs_two_posters_and_a_setting(self):
+        self.m.set_rotation("g", [self.A], "hour")
+        self.assertEqual(self.poster(), "https://x/p.png")
+        self.m.set_rotation("g", [self.A, self.B, "http://not-https", self.A], None)
+        self.assertEqual(self.m.cfg["library"][0]["rotation"], [self.A, self.B])
+        self.m.set_rotation("g", None, "off")
+        self.assertEqual(self.poster(), "https://x/p.png")
+
+    def test_every_hour(self):
+        self.m.set_rotation("g", [self.A, self.B, self.C], "hour")
+        got = [self.poster(now=h * 3600 + 5) for h in (0, 1, 2, 3)]
+        self.assertEqual(got, [self.A, self.B, self.C, self.A])
+
+    def test_every_session(self):
+        self.m.set_rotation("g", [self.A, self.B], "session")
+        seen = []
+        for _ in range(3):
+            self.m.start(dict(self.m.cfg["library"][0]))
+            seen.append(self.m.build_activity(self.m.game)["assets"]["large_image"])
+            self.m.stop()
+        self.assertEqual(seen, [self.B, self.A, self.B])
+        self.assertEqual(self.m.cfg["library"][0]["rot_i"], 3)              # remembered between sessions
+
+    def test_bad_settings_and_unknown_games(self):
+        self.m.set_rotation("g", [self.A, self.B], "every minute")
+        self.assertEqual(self.m.cfg["library"][0]["rotate"], "off")
+        with self.assertRaises(KeyError):
+            self.m.set_rotation("nope", [self.A], "hour")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 

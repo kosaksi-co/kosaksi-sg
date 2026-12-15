@@ -320,6 +320,28 @@ with sync_playwright() as pw:
     lib0 = T.read_json(app.CONFIG_PATH)["library"][0]
     check("Reset on the game page clears both", lib0["custom_image"] == "" and lib0["backdrop"] == "")
 
+    # 5b+. poster rotation: ↻ two posters, then "Every hour"
+    pg.click("[data-page=library]"); pg.wait_for_timeout(300)
+    open_menu_item("Grand Theft Auto VI", "Change poster")
+    pg.wait_for_selector("#ppGrid .pp .rotb", state="attached", timeout=8000)
+    urls = pg.eval_on_selector_all("#ppGrid .pp[data-u]", "els => els.map(e => e.dataset.u).filter(u => u.startsWith('https://'))")[:2]
+    for u_ in urls:
+        pg.locator('#ppGrid .pp[data-u="%s"]' % u_).hover()
+        pg.locator('#ppGrid .pp[data-u="%s"] .rotb' % u_).click()
+        pg.wait_for_timeout(300)
+    check("↻ adds posters to the rotation", len(urls) == 2 and T.read_json(app.CONFIG_PATH)["library"][0].get("rotation") == urls
+          and pg.locator("#ppGrid .rotb.on").count() == 2)
+    check("clicking ↻ doesn't pick the poster", pg.is_disabled("#ppSave"))
+    pg.click("#ppClose"); pg.wait_for_selector("#pp.on", state="hidden", timeout=4000)
+    pg.locator("#libGrid .card", has_text="Grand Theft Auto VI").first.click()
+    pg.click("[data-page=customize]"); pg.wait_for_timeout(400)
+    check("Customize offers rotation", pg.is_visible("#rotWrap") and pg.locator("#rotThumbs i").count() == 2)
+    pg.click('#rotSeg button[data-v="hour"]'); pg.wait_for_timeout(500)
+    check("every hour is saved", T.read_json(app.CONFIG_PATH)["library"][0].get("rotate") == "hour")
+    check("the preview shows a poster from the rotation", any(x in pg.eval_on_selector("#pvImg", "e => e.src") for x in urls))
+    pg.click('#rotSeg button[data-v="off"]'); pg.wait_for_timeout(400)
+    pg.click("[data-page=library]")
+
     # 5c. a custom game that isn't in any database
     pg.click("[data-page=library]")
     pg.click("#addCustom")

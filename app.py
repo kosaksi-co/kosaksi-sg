@@ -401,6 +401,12 @@ def _win_processes():
     return names or None
 
 
+def rotation_of(g):
+    """The posters a game rotates through on Discord, if rotation is on and there are at least two."""
+    rot = [u for u in (g.get("rotation") or []) if isinstance(u, str) and u.startswith("https://")]
+    return rot if g.get("rotate") in ("session", "hour") and len(rot) >= 2 else []
+
+
 def running_processes():
     try:
         if sys.platform == "win32":
@@ -585,6 +591,31 @@ class PresenceManager:
         save_config(self.cfg)
         return url
 
+    def set_rotation(self, uid, urls=None, rotate=None):
+        """Posters to take turns on Discord, and how often: "off", "session" or "hour"."""
+        with self.lock:
+            game = next((g for g in self.cfg.get("library", []) if g.get("uid") == uid), None)
+            if not game:
+                raise KeyError("That game isn't in your library.")
+            if urls is not None:
+                clean = []
+                for u in urls:
+                    u = str(u or "").strip()
+                    if u.startswith("https://") and u not in clean:
+                        clean.append(u[:600])
+                game["rotation"] = clean[:12]
+            if rotate is not None:
+                game["rotate"] = rotate if rotate in ("off", "session", "hour") else "off"
+            if rotation_of(game):
+                game["style"] = "poster"
+            save_config(self.cfg)
+            if self.game and self.game.get("uid") == uid:
+                for k in ("rotation", "rotate", "style"):
+                    if k in game:
+                        self.game[k] = game[k]
+                self._push()
+            return self.cfg["library"]
+
     def set_poster(self, uid, url):
         """Your preferred poster for a game (Letterboxd-style). An empty url resets it to the default."""
         with self.lock:
@@ -615,9 +646,14 @@ class PresenceManager:
                 self.game["backdrop"] = url
             return lib
 
-    def _frames(self, g):
+    def _frames(self, g, now=None):
         style = g.get("style", "poster")
         poster = g.get("custom_image") or g.get("poster") or g.get("artwork")
+        rot = rotation_of(g)
+        if style == "poster" and rot:
+            now = time.time() if now is None else now
+            i = int(now // 3600) if g.get("rotate") == "hour" else int(g.get("rot_i") or 0)
+            return [rot[i % len(rot)]]
         if style == "artwork":
             return [g.get("artwork") or poster]
         if style == "slideshow":
@@ -686,6 +722,13 @@ class PresenceManager:
                             game["poster"] = alt
                             break
             same_game = self.game and self.game.get("uid") == game.get("uid")
+            if not same_game and game.get("rotate") == "session" and rotation_of(game):
+                lib_entry = next((g for g in self.cfg.get("library", []) if g.get("uid") == game.get("uid")), None)
+                n = int((lib_entry or game).get("rot_i") or 0) + 1
+                game["rot_i"] = n
+                if lib_entry is not None:
+                    lib_entry["rot_i"] = n
+                    save_config(self.cfg)
             self.game = game
             self.journal.begin(game)          # counts as play time even if Discord isn't open
             if not (same_game and game.get("keep_timer", True)) or not self.started_at:
@@ -737,6 +780,13 @@ class PresenceManager:
             last_tick = now
             self.journal.checkpoint(now)
             self.check_still_playing(now)
+            with self.lock:
+                g = self.game
+                if g and g.get("rotate") == "hour" and rotation_of(g) and g.get("style", "poster") == "poster":
+                    hour = int(now // 3600)
+                    if getattr(self, "_rot_hour", None) not in (None, hour):
+                        self._push()
+                    self._rot_hour = hour
             with self.lock:
                 g = self.game
                 if g and g.get("style") == "slideshow":
@@ -1062,6 +1112,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"ok": False, "error": "Discord can only show images from https:// links."}, 400)
             try:
                 return self._json({"ok": True, "library": manager.set_poster(data.get("uid"), url)})
+            except KeyError as e:
+                return self._json({"ok": False, "error": e.args[0]}, 404)
+        if path == "/api/rotation":
+            try:
+                return self._json({"ok": True, "library": manager.set_rotation(
+                    data.get("uid"), data.get("urls"), data.get("rotate"))})
             except KeyError as e:
                 return self._json({"ok": False, "error": e.args[0]}, 404)
         if path == "/api/config":

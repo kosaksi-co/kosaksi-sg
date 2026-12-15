@@ -512,6 +512,9 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
 .sharebox{display:grid;grid-template-columns:auto 1fr;gap:24px;align-items:start}
 .sharebox img{display:block;border-radius:14px;box-shadow:0 30px 60px -20px #000;max-height:68vh;max-width:min(380px,40vw)}
 .sharebox .opts{display:grid;gap:10px;align-content:start}
+.pp .rotb{position:absolute;z-index:3;top:6px;right:6px;width:26px;height:26px;border-radius:8px;border:0;display:grid;place-items:center;cursor:pointer;background:rgba(0,0,0,.65);color:#fff;opacity:0;transition:opacity .15s,background .15s}
+.pp:hover .rotb,.pp .rotb.on{opacity:1}.pp .rotb.on{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#120a10}.pp .rotb svg{width:14px;height:14px}
+.rotrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px}.rotthumbs{display:flex;gap:6px}.rotthumbs i{width:30px;height:45px;border-radius:5px;background:#1c1824 center/cover}
 </style>
 </head>
 <body>
@@ -579,6 +582,9 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
             <button data-v="poster">Poster</button><button data-v="artwork">Wide art</button><button data-v="slideshow">Slideshow</button>
           </div>
           <div id="framesWrap"><div class="hint" style="margin-bottom:8px">Click any frame to use it as the main image</div><div class="frames" id="frames"></div></div>
+          <div id="rotWrap" style="display:none;margin:4px 0 12px"><label class="f" style="margin:0">Rotate posters</label>
+            <div class="seg" id="rotSeg" style="margin-bottom:6px"><button data-v="off">Off</button><button data-v="session">Every session</button><button data-v="hour">Every hour</button></div>
+            <div class="rotrow"><div class="rotthumbs" id="rotThumbs"></div><span class="hint" id="rotHint"></span></div></div>
           <label class="f" id="slideWrap" style="display:none">Change frame every <b id="slideVal">30</b> seconds<input type="range" id="c_slide" min="20" max="120" step="5" value="30" style="padding:0"></label>
           <div class="row">
             <label class="f">Badge image URL (small circle)<input id="c_small" placeholder="optional, e.g. a platform logo"></label>
@@ -1202,6 +1208,7 @@ function fillForm(){
   $("#c_name").value=sel.name||""; $("#c_status").value=sel.status||"";
   $("#c_small").value=sel.small_image||""; $("#c_smalltext").value=sel.small_text||""; $("#c_sess").value=sel.session_minutes||60;
   $("#c_slide").value=sel.slide_seconds||30; $("#slideVal").textContent=$("#c_slide").value;
+  rotUI();
   $("#c_exe").value=sel.exe||""; $("#c_appid").value=sel.client_id||"";
   $("#c_keep").classList.toggle("on", sel.keep_timer!==false);
   const b=sel.buttons||[]; ["1","2"].forEach((n,i)=>{$("#b"+n+"l").value=b[i]?.label||"";$("#b"+n+"u").value=b[i]?.url||"";});
@@ -1217,6 +1224,7 @@ function segGet(id){ return $(id+" button.on")?.dataset.v; }
 function showConditional(){
   const st=segGet("#styleSeg");
   $("#slideWrap").style.display = st==="slideshow" ? "" : "none";
+  if(typeof rotUI==="function") rotUI();
   $("#framesWrap").style.display = st==="custom" ? "none" : "";
   $("#sessWrap").style.display = segGet("#timerSeg")==="session" ? "" : "none";
 }
@@ -1257,7 +1265,9 @@ function preview(){
   $("#pvDetails").textContent = "";
   $("#pvState").textContent = g ? (g.status||"") : "";
   $("#pvMemTxt").innerHTML = g ? "Playing <b style='display:inline'>"+esc(g.name)+"</b>" : "Not playing";
-  let frames = g ? (g.style==="artwork" ? [g.artwork||g.poster] : g.style==="slideshow" ? [g.custom_image||g.poster,...(g.screenshots||[])] : [g.custom_image||g.poster||g.artwork]) : [];
+  const rot = g && (g.style||"poster")==="poster" && ["session","hour"].includes(g.rotate) && (g.rotation||[]).length>=2 ? g.rotation : null;
+  let frames = g ? (rot ? [rot[(g.rotate==="hour" ? Math.floor(Date.now()/3600000) : (g.rot_i||0)) % rot.length]]
+    : g.style==="artwork" ? [g.artwork||g.poster] : g.style==="slideshow" ? [g.custom_image||g.poster,...(g.screenshots||[])] : [g.custom_image||g.poster||g.artwork]) : [];
   frames = frames.filter(Boolean);
   const img = frames.length ? frames[pvFrame % frames.length] : "";
   if($("#pvImg").getAttribute("src")!==img){ img ? $("#pvImg").src = img : $("#pvImg").removeAttribute("src"); }
@@ -1412,7 +1422,8 @@ const MODES={
 function gDefault(g,mode){ return mode==="poster" ? (g.poster||"") : (g.artwork||g.header||g.background||""); }
 function gCurrent(g,mode){ return mode==="poster" ? (g.custom_image||g.poster||"") : (g.backdrop||gDefault(g,"backdrop")); }
 async function openArt(game, mode, onSave){
-  PP={game, mode, onSave, items:[], kind:"all", artReady:false, made:[],
+  const libg=(S.library||[]).find(x=>x.uid===game.uid);
+  PP={game, mode, onSave, items:[], kind:"all", artReady:false, made:[], rot:[...((libg&&libg.rotation)||[])],
       def:gDefault(game,mode), cur:gCurrent(game,mode), sel:{type:"url", url:gCurrent(game,mode)}};
   const m=MODES[mode];
   $("#lbKicker").textContent=m.kicker; $("#lbTitle").textContent=game.name||"Your game";
@@ -1458,7 +1469,7 @@ function cardFor(i){
                   i.kind==="official"&&i.url!==PP.def&&i.url!==PP.cur?'<span class="badge off">OFFICIAL</span>':""].join("");
   return `<div class="pp ${P?"":"wide"} ${on?"on":""}" data-u="${esc(i.url)}" title="${esc(i.source+(i.label?" · "+i.label:""))}">
     <img src="${esc(i.thumb||i.url)}" loading="lazy" data-fb="${esc(i.thumb&&i.thumb!==i.url?i.url:"")}" onerror="if(this.dataset.fb){this.src=this.dataset.fb;this.dataset.fb=''}else{this.closest('.pp').remove()}">
-    ${badges}<span class="name">${esc(i.source||"")}${i.label?" · "+esc(i.label):""}</span></div>`;
+    ${badges}${ppCanRotate()?`<button class="rotb ${(PP.rot||[]).includes(i.url)?"on":""}" data-rot="${esc(i.url)}" title="${(PP.rot||[]).includes(i.url)?"Remove from rotation":"Add to rotation: takes turns on Discord"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button>`:""}<span class="name">${esc(i.source||"")}${i.label?" · "+esc(i.label):""}</span></div>`;
 }
 function ppRender(){
   if(PP.kind==="yours") return ppFoot();
@@ -1504,6 +1515,13 @@ function ppPreview(){
 function ppSelect(sel){ PP.sel=sel; ppRender(); ppPreview(); }
 $("#ppTabs").onclick=e=>{ const b=e.target.closest("button"); if(b) ppTab(b.dataset.k); };
 $("#ppGrid").onclick=async e=>{
+  const rb=e.target.closest(".rotb");
+  if(rb){ e.stopPropagation(); const u=rb.dataset.rot, list=[...(PP.rot||[])];
+    const at=list.indexOf(u); if(at>=0) list.splice(at,1); else { if(list.length>=12) return toast("Up to 12 posters can take turns.",true); list.push(u); }
+    try{ const j=await api("/api/rotation",{uid:PP.game.uid, urls:list}); S.library=j.library; PP.rot=list; ppRender();
+      const n=list.length; toast(n>=2 ? `${n} posters in rotation. Choose how often they change in Customize.` : n===1 ? "Add one more poster to start a rotation." : "Rotation cleared.");
+      if(sel&&sel.uid===PP.game.uid){ const g=S.library.find(x=>x.uid===sel.uid); if(g){ sel.rotation=g.rotation; sel.rotate=g.rotate; } rotUI(); }
+    }catch(err){ toast(err.message,true); } return; }
   const c=e.target.closest(".pp"); if(!c) return;
   if(c.dataset.u) return ppSelect({type:"url", url:c.dataset.u});
   if(c.dataset.made) return ppSelect({type:"made", i:+c.dataset.made});
@@ -1971,6 +1989,26 @@ const DNA_ICONS = {genre:'<rect x="3" y="6" width="18" height="12" rx="3"/><path
 const dnaIcon = k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${DNA_ICONS[k]||DNA_ICONS.genre}</svg>`;
 $("#stillYes").onclick=async()=>{ try{ await api("/api/still_playing",{}); $("#stillBar").classList.remove("on"); toast("Got it, keep playing."); refresh(); }catch(e){ toast(e.message,true) } };
 $("#stillNo").onclick=async()=>{ try{ await api("/api/stop",{}); $("#stillBar").classList.remove("on"); refresh(); }catch(e){ toast(e.message,true) } };
+// ---------- poster rotation ----------
+function ppCanRotate(){ return PP && PP.mode==="poster" && (S.library||[]).some(x=>x.uid===PP.game.uid); }
+function rotUI(){
+  if(!sel) return;
+  const lg=(S.library||[]).find(x=>x.uid===sel.uid), st=sel.style||"poster";
+  $("#rotWrap").style.display = lg && st==="poster" ? "" : "none";
+  if(!lg) return;
+  sel.rotation = lg.rotation||[]; sel.rotate = lg.rotate||"off"; sel.rot_i = lg.rot_i||0;
+  const rot=sel.rotation, mode=sel.rotate;
+  $$("#rotSeg button").forEach(b=>b.classList.toggle("on", b.dataset.v===mode));
+  $("#rotThumbs").innerHTML = rot.slice(0,6).map(u=>`<i style="background-image:url('${esc(u)}')"></i>`).join("");
+  $("#rotHint").textContent = rot.length>=2 ? `${rot.length} posters take turns${mode==="off"?" once you pick how often":""}. Add or remove them with the ↻ button in Change poster.`
+    : "Pick at least two posters with the ↻ button in Change poster, then choose how often they change.";
+}
+$$("#rotSeg button").forEach(b=>b.onclick=async()=>{
+  if(!sel) return;
+  const lg=(S.library||[]).find(x=>x.uid===sel.uid);
+  if(b.dataset.v!=="off" && ((lg&&lg.rotation)||[]).length<2) return toast("First pick at least two posters with the ↻ button in Change poster.",true);
+  try{ const j=await api("/api/rotation",{uid:sel.uid, rotate:b.dataset.v}); S.library=j.library; sel.rotate=b.dataset.v; rotUI(); preview();
+    toast(b.dataset.v==="off"?"Rotation off.":b.dataset.v==="session"?"A different poster every time you play.":"A new poster every hour."); }catch(err){ toast(err.message,true); } });
 // ---------------- shareable Character DNA card ----------------
 let DNA = null, shareFmt = "story", shareBlob = null;
 function svgImage(svg){
