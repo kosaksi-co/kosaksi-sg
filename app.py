@@ -62,7 +62,7 @@ IS_WINDOWS = sys.platform == "win32"
 # kosaksi.co's own Discord Application ID, used for "Log in with Discord" and as the default.
 # Create it once at https://discord.com/developers/applications (name it "kosaksi.co") and paste the ID here.
 KOSAKSI_APP_ID = "1582012219107975180"
-APP_VERSION = "1.4.0"   # a newer kosaksi.co replaces an older one that is still running
+APP_VERSION = "1.4.1"   # a newer kosaksi.co replaces an older one that is still running
 
 DEFAULT_CONFIG = {
     "client_id": "",          # Discord Application ID
@@ -796,7 +796,7 @@ class Handler(BaseHTTPRequestHandler):
     # updates work without logging in, so a fix for a login problem can always reach you
     OPEN_PATHS = {"/", "/index.html", "/api/builtin", "/api/state", "/api/auth/start", "/auth/callback", "/api/quit",
                   "/api/logout", "/api/updates", "/api/updates/check", "/api/updates/install", "/api/updates/settings",
-                  "/api/updates/seen"}
+                  "/api/updates/seen", "/api/roadmap"}
 
     def _need_login(self, path):
         if path in self.OPEN_PATHS or path.startswith("/posters/") or manager.logged_in:
@@ -860,6 +860,8 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
         elif u.path == "/api/updates":
             self._json(updates_info(manager.updates.info()))
+        elif u.path == "/api/roadmap":
+            self._json(updater.roadmap(os.path.join(RES, "web", "roadmap.json")))
         elif u.path == "/api/state":
             self._json(manager.state())
         elif u.path == "/api/search":

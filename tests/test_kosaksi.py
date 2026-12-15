@@ -1131,6 +1131,65 @@ class TestAPI(unittest.TestCase):
         self.assertEqual(code, 401)
 
 
+
+class TestComingSoon(unittest.TestCase):
+    """The 'Coming soon' list on the Updates page."""
+    BUNDLED = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web", "roadmap.json")
+
+    def setUp(self):
+        updater._roadmap_cache.update(at=0.0, data=None)
+        self.addCleanup(updater._roadmap_cache.update, at=0.0, data=None)
+
+    def test_bundled_list_has_the_four_planned_features(self):
+        with open(self.BUNDLED, encoding="utf-8") as f:
+            r = updater.clean_roadmap(json.load(f))
+        self.assertEqual([i["title"] for i in r["items"]],
+                         ["Playtime stats", "Animated posters", "Poster rotation", "Shareable card"])
+
+    def test_online_copy_wins_and_is_cached(self):
+        calls = []
+        def fetch(url):
+            calls.append(url)
+            return json.dumps({"items": [{"title": "Friends list", "text": "See friends", "icon": "👥"}]})
+        r = updater.roadmap(self.BUNDLED, fetch=fetch, now=1000)
+        self.assertEqual((r["source"], r["items"][0]["title"]), ("online", "Friends list"))
+        updater.roadmap(self.BUNDLED, fetch=fetch, now=1000 + 3600)
+        self.assertEqual(len(calls), 1)                       # cached for 6 hours
+        updater.roadmap(self.BUNDLED, fetch=fetch, now=1000 + 7 * 3600)
+        self.assertEqual(len(calls), 2)
+
+    def test_offline_or_broken_online_copy_uses_the_built_in_list(self):
+        def offline(url):
+            raise OSError("no internet")
+        for fetch in (offline, lambda url: "not json", lambda url: json.dumps({"items": "x"})):
+            updater._roadmap_cache.update(at=0.0, data=None)
+            r = updater.roadmap(self.BUNDLED, fetch=fetch, now=5)
+            self.assertEqual(r["source"], "built-in")
+            self.assertEqual(len(r["items"]), 4)
+
+    def test_nothing_anywhere_gives_an_empty_list(self):
+        r = updater.roadmap("/nonexistent/roadmap.json", fetch=lambda url: b"{}", now=5)
+        self.assertEqual((r["items"], r["source"]), ([], "none"))
+
+    def test_odd_fields_are_trimmed_and_dropped(self):
+        r = updater.clean_roadmap({"items": [{"title": "  A  ", "text": "x" * 999, "icon": 5},
+                                             {"text": "no title"}, "junk"] + [{"title": "t"}] * 20})
+        self.assertEqual(r["items"][0], {"icon": "", "title": "A", "text": "x" * 300})
+        self.assertEqual(len(r["items"]), 12)
+        self.assertEqual(r["title"], "Coming soon")
+
+    def test_api_works_without_login(self):
+        TestAPI.setUpClass.__func__(TestComingSoon)
+        try:
+            app.manager.cfg["account"] = None
+            with mock.patch.object(updater, "ROADMAP_URL", "http://127.0.0.1:9/none"):
+                code, j = TestAPI.call(self, "/api/roadmap")
+            self.assertEqual(code, 200)
+            self.assertEqual(j["items"][0]["title"], "Playtime stats")
+        finally:
+            TestAPI.tearDownClass.__func__(TestComingSoon)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 

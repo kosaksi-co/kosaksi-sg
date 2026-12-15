@@ -41,6 +41,66 @@ class UpdateError(Exception):
     pass
 
 
+# ---- "Coming soon" list -------------------------------------------------------------------------------
+# The list lives in web/roadmap.json. The app shows the newest copy from GitHub (so it can change without a
+# release) and falls back to the copy it was built with when offline.
+ROADMAP_URL = os.environ.get("KOSAKSI_ROADMAP_URL") or \
+    "https://raw.githubusercontent.com/%s/main/web/roadmap.json" % UPDATE_REPO
+ROADMAP_TTL = 6 * 3600
+_roadmap_cache = {"at": 0.0, "data": None}
+_roadmap_lock = threading.Lock()
+
+
+def clean_roadmap(data):
+    """Keep only short plain-text fields; anything odd gives None."""
+    if not isinstance(data, dict) or not isinstance(data.get("items"), list):
+        return None
+
+    def s(v, n):
+        return v.strip()[:n] if isinstance(v, str) else ""
+    items = []
+    for it in data["items"][:100]:
+        if len(items) == 12:
+            break
+        if isinstance(it, dict) and s(it.get("title"), 80):
+            items.append({"icon": s(it.get("icon"), 8), "title": s(it.get("title"), 80),
+                          "text": s(it.get("text"), 300)})
+    if not items:
+        return None
+    return {"title": s(data.get("title"), 60) or "Coming soon", "note": s(data.get("note"), 200), "items": items}
+
+
+def roadmap(bundled_path, fetch=None, now=None):
+    """The 'Coming soon' list: online copy (cached 6 h), else the bundled one, else an empty list."""
+    now = time.time() if now is None else now
+    with _roadmap_lock:
+        if _roadmap_cache["data"] and now - _roadmap_cache["at"] < ROADMAP_TTL:
+            return _roadmap_cache["data"]
+    data = None
+    try:
+        if fetch is None:
+            req = urllib.request.Request(ROADMAP_URL, headers={"User-Agent": UA["User-Agent"]})
+            with urllib.request.urlopen(req, timeout=8) as r:
+                raw = r.read(64 * 1024)
+        else:
+            raw = fetch(ROADMAP_URL)
+        data = clean_roadmap(json.loads(raw.decode("utf-8") if isinstance(raw, bytes) else raw))
+    except Exception:
+        data = None
+    if data:
+        with _roadmap_lock:
+            _roadmap_cache.update(at=now, data=dict(data, source="online"))
+            return _roadmap_cache["data"]
+    try:
+        with open(bundled_path, encoding="utf-8") as f:
+            local = clean_roadmap(json.load(f))
+        if local:
+            return dict(local, source="built-in")
+    except Exception:
+        pass
+    return {"title": "Coming soon", "note": "", "items": [], "source": "none"}
+
+
 def parse_version(v):
     """'v1.2.10' -> (1, 2, 10). Anything unreadable sorts lowest."""
     m = re.match(r"^\s*v?(\d+)(?:\.(\d+))?(?:\.(\d+))?", str(v or ""))
