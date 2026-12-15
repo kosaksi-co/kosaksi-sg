@@ -332,6 +332,8 @@ with sync_playwright() as pw:
     check("↻ adds posters to the rotation", len(urls) == 2 and T.read_json(app.CONFIG_PATH)["library"][0].get("rotation") == urls
           and pg.locator("#ppGrid .rotb.on").count() == 2)
     check("clicking ↻ doesn't pick the poster", pg.is_disabled("#ppSave"))
+    pg.click('#ppTabs button[data-k="animated"]'); pg.wait_for_timeout(300)
+    check("Animated tab lists moving posters", pg.locator("#ppGrid .pp .badge.anim").count() >= 1 and "moving.gif" in pg.inner_html("#ppGrid"))
     pg.click("#ppClose"); pg.wait_for_selector("#pp.on", state="hidden", timeout=4000)
     pg.locator("#libGrid .card", has_text="Grand Theft Auto VI").first.click()
     pg.click("[data-page=customize]"); pg.wait_for_timeout(400)

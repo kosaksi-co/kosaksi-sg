@@ -106,6 +106,10 @@ def fake_get_json(url, timeout=10, headers=None):
             return {"success": True, "data": [{"id": 7777, "name": "Our SMP"}]}
         if "/grids/game/" in url:
             assert "nsfw=false" in url and "humor=false" in url
+            if "types=animated" in url:
+                assert "mimes=image/gif" in url
+                return {"success": True, "data": [{"url": "https://cdn2.steamgriddb.com/grid/moving.gif",
+                                                   "thumb": "https://cdn2.steamgriddb.com/thumb/moving.png", "author": {"name": "Mover"}}]}
             return SGDB_GRIDS
         if "/heroes/game/" in url:
             return SGDB_HEROES
@@ -1605,6 +1609,27 @@ class TestPosterRotation(unittest.TestCase):
         self.assertEqual(self.m.cfg["library"][0]["rotate"], "off")
         with self.assertRaises(KeyError):
             self.m.set_rotation("nope", [self.A], "hour")
+
+
+
+class TestAnimatedPosters(unittest.TestCase):
+    def test_animated_gifs_come_with_their_artist(self):
+        with mock.patch.object(games_db, "_get_json", fake_get_json):
+            games_db._SGDB_CACHE.clear()
+            items = games_db.sgdb_art("Grand Theft Auto V", 271590, "sgdbkey")
+        anim = [i for i in items if i["kind"] == "animated"]
+        self.assertEqual(anim, [{"url": "https://cdn2.steamgriddb.com/grid/moving.gif", "thumb": "https://cdn2.steamgriddb.com/thumb/moving.png",
+                                 "kind": "animated", "source": "SteamGridDB", "label": "by Mover"}])
+
+    def test_no_animated_posters_is_fine(self):
+        def fake(url, timeout=10, headers=None):
+            if "types=animated" in url:
+                raise urllib.error.URLError("down")
+            return fake_get_json(url, timeout, headers)
+        with mock.patch.object(games_db, "_get_json", fake):
+            games_db._SGDB_CACHE.clear()
+            items = games_db.sgdb_art("Grand Theft Auto V", 271590, "sgdbkey")
+        self.assertTrue(items and not any(i["kind"] == "animated" for i in items))
 
 
 if __name__ == "__main__":
