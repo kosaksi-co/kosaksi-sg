@@ -29,6 +29,7 @@ import discord_auth                          # noqa: E402
 import dna                                   # noqa: E402
 import games_db                              # noqa: E402
 import journal                               # noqa: E402
+import stats                                 # noqa: E402
 import updater                               # noqa: E402
 from discord_ipc import DiscordIPC, DiscordIPCError   # noqa: E402
 from fake_discord import FakeDiscord, FakeDiscordLogin   # noqa: E402
@@ -1465,6 +1466,53 @@ class TestAccurateTracking(unittest.TestCase):
                 mock.patch.object(app.subprocess, "run") as run:
             self.assertEqual(app.running_processes(), {"valorant.exe"})
         run.assert_not_called()                                              # the light way needs no tasklist
+
+
+
+class TestPlaytimeStats(unittest.TestCase):
+    NOW = time.mktime((2026, 12, 15, 21, 0, 0, 0, 0, -1))            # Tuesday 9 pm
+
+    def s(self, days_ago, hour, hours, name="Elden Ring"):
+        st = int(time.mktime((2026, 12, 15 - days_ago, hour, 0, 0, 0, 0, -1)))
+        return {"uid": name, "name": name, "start": st, "secs": int(hours * 3600), "end": st + int(hours * 3600)}
+
+    def test_nothing_yet(self):
+        self.assertTrue(stats.playtime([])["empty"])
+
+    def test_week_totals_games_and_longest(self):
+        d = stats.playtime([self.s(0, 18, 2), self.s(1, 18, 1, "BGMI"), self.s(9, 18, 5)],
+                           library=[{"uid": "BGMI", "name": "BGMI", "poster": "/posters/tactical.png"}], now=self.NOW)
+        self.assertEqual(d["week_total"], 3 * 3600)                    # 9 days ago isn't this week
+        self.assertEqual(d["total"], 8 * 3600)
+        self.assertEqual([w["secs"] for w in d["week"]][-2:], [3600, 7200])
+        self.assertTrue(d["week"][-1]["today"])
+        self.assertEqual([g["name"] for g in d["games"]], ["Elden Ring", "BGMI"])
+        self.assertEqual(d["games"][1]["poster"], "/posters/tactical.png")
+        self.assertEqual((d["longest"]["name"], d["longest"]["secs"]), ("Elden Ring", 5 * 3600))
+
+    def test_a_session_past_midnight_counts_on_both_days(self):
+        d = stats.playtime([self.s(1, 23, 2)], now=self.NOW)            # 11 pm to 1 am
+        self.assertEqual([w["secs"] for w in d["week"]][-2:], [3600, 3600])
+        self.assertEqual(d["when"][3]["secs"], 7200)                   # all of it at night
+
+    def test_streaks(self):
+        play = [self.s(i, 20, 1) for i in (0, 1, 2)] + [self.s(i, 20, 1) for i in (5, 6, 7, 8)]
+        d = stats.playtime(play, now=self.NOW)
+        self.assertEqual((d["streak"]["current"], d["streak"]["best"]), (3, 4))
+        # not played yet today: the streak up to yesterday still counts
+        d = stats.playtime([self.s(i, 20, 1) for i in (1, 2)], now=self.NOW)
+        self.assertEqual(d["streak"]["current"], 2)
+        # missed yesterday: back to zero
+        d = stats.playtime([self.s(2, 20, 1)], now=self.NOW)
+        self.assertEqual(d["streak"]["current"], 0)
+
+    def test_api_needs_login(self):
+        TestAPI.setUpClass.__func__(TestPlaytimeStats)
+        try:
+            app.manager.cfg["account"] = None
+            self.assertEqual(TestAPI.call(self, "/api/stats")[0], 401)
+        finally:
+            TestAPI.tearDownClass.__func__(TestPlaytimeStats)
 
 
 if __name__ == "__main__":

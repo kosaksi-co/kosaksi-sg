@@ -29,6 +29,7 @@ except ImportError:
 import dna
 import games_db
 import journal
+import stats
 import updater
 from discord_auth import AuthError, DiscordAuth
 from discord_ipc import DiscordIPC, DiscordIPCError
@@ -943,6 +944,8 @@ class Handler(BaseHTTPRequestHandler):
             self.wfile.write(body)
         elif u.path == "/api/updates":
             self._json(updates_info(manager.updates.info()))
+        elif u.path == "/api/stats":
+            self._json(stats.playtime(manager.journal.sessions(), manager.cfg.get("library") or []))
         elif u.path == "/api/dna":
             self._json(dna.character_dna(manager.journal.sessions()))
         elif u.path == "/api/roadmap":

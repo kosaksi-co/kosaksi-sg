@@ -565,6 +565,18 @@ with sync_playwright() as pw:
     pg.wait_for_timeout(3500)
     check("switching account fixes it", not pg.is_visible("#mismatch") and T.read_json(app.CONFIG_PATH)["account"]["username"] == "friend")
 
+    # 9a. Playtime stats
+    saved = m.journal.data
+    m.journal.data = {"sessions": T.play([("Red Dead Redemption 2", "Action-adventure game, Open world", 2.5)]), "open": None}
+    pg.click("[data-page=stats]")
+    pg.wait_for_selector("#stMain", state="visible", timeout=5000)
+    check("Stats shows totals, a 7-day chart and hours per game", pg.inner_text("#stAll").endswith("m") or pg.inner_text("#stAll").endswith("h"))
+    check("the chart has 7 days ending today", pg.locator("#stDays .st-day").count() == 7 and "Today" in pg.inner_text("#stDays"))
+    check("each game is listed", "Red Dead Redemption 2" in pg.inner_text("#stGames"))
+    if shots:
+        pg.wait_for_timeout(1200); pg.screenshot(path=os.path.join(shots, "14-stats.png"), full_page=True)
+    m.journal.data = saved
+
     # 9b. Character DNA
     saved = m.journal.data
     m.journal.data = {"sessions": [], "open": None}

@@ -465,6 +465,34 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
 @media (max-width:860px){.dna-hero{grid-template-columns:1fr}.dna-hero .em{margin:0 auto}.dna-arc{grid-template-columns:1fr 1fr}}
 .stillbar{position:fixed;left:50%;bottom:22px;transform:translate(-50%,140%);z-index:60;display:flex;align-items:center;gap:12px;padding:12px 14px 12px 18px;border-radius:16px;border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line));background:rgba(18,16,26,.96);box-shadow:0 20px 50px -20px #000,0 0 0 1px rgba(255,255,255,.03);font-size:13.5px;transition:transform .35s cubic-bezier(.3,.8,.3,1)}
 .stillbar.on{transform:translate(-50%,0)}.stillbar b{color:var(--text)}.stillbar small{display:block;color:var(--muted);font-size:12px}
+
+/* ---------------- Playtime stats ---------------- */
+.st-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.st-tile{border:1px solid var(--line);border-radius:16px;padding:16px;background:var(--panel)}
+.st-tile small{font:800 9.5px Inter,sans-serif;letter-spacing:.16em;color:var(--muted)}
+.st-tile b{display:block;white-space:nowrap;font-size:28px;font-weight:800;margin:6px 0 2px;font-variant-numeric:tabular-nums}
+.st-tile span{font-size:12px;color:var(--muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-week{display:grid;grid-template-columns:repeat(7,1fr);gap:10px;align-items:end;height:190px;margin-top:14px;position:relative}
+.st-day{position:relative;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:8px;cursor:default}
+.st-day .col{width:100%;max-width:46px;border-radius:4px 4px 0 0;background:color-mix(in srgb,var(--accent) 55%,#2a2433);min-height:2px;transition:height .9s cubic-bezier(.3,.8,.3,1),background .2s}
+.st-day.today .col{background:linear-gradient(180deg,var(--accent2),var(--accent))}
+.st-day:hover .col{background:linear-gradient(180deg,var(--accent2),var(--accent))}
+.st-day label{font:600 11px Inter,sans-serif;color:var(--muted)}.st-day.today label{color:var(--text)}
+.st-day .v{position:absolute;bottom:calc(var(--h) + 30px);font:700 11px Inter,sans-serif;color:var(--text);opacity:0;transition:opacity .15s;white-space:nowrap}
+.st-day:hover .v,.st-day.top .v{opacity:1}
+.st-base{height:1px;background:var(--line);margin-top:-25px;margin-bottom:24px}
+.st-games{display:grid;gap:10px;margin-top:10px}
+.st-g{display:grid;grid-template-columns:34px minmax(120px,220px) 1fr 92px;gap:12px;align-items:center;font-size:13px}
+.st-g i{width:34px;height:48px;border-radius:6px;background:#1c1824 center/cover}
+.st-g b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.st-g small{color:var(--muted);font-size:11.5px}
+.st-g .bar{height:8px;border-radius:0 4px 4px 0;background:rgba(255,255,255,.06)}.st-g .bar span{display:block;height:100%;border-radius:0 4px 4px 0;background:linear-gradient(90deg,var(--accent),var(--accent2));width:0;transition:width 1s cubic-bezier(.3,.8,.3,1)}
+.st-g em{font-style:normal;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.st-when{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:10px}
+.st-when>div{border:1px solid var(--line);border-radius:14px;padding:12px}.st-when small{color:var(--muted);font-size:12px}
+.st-when b{display:block;font-size:17px;margin:3px 0 8px}.st-when .wb{height:6px;border-radius:9px;background:rgba(255,255,255,.06);overflow:hidden}
+.st-when .wb span{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+.st-when .fav{border-color:var(--accent)}
+@media (max-width:860px){.st-tiles,.st-when{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -475,6 +503,7 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
     <button class="nav on" data-page="library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>My Games</span></button>
     <button class="nav" data-page="discover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Discover</span></button>
     <button class="nav" data-page="customize"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Customize</span></button>
+    <button class="nav" data-page="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V11M10 20V4M16 20v-6M22 20H2"/></svg><span>Stats</span></button>
     <button class="nav" data-page="dna"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 2c0 5 10 5 10 10S7 17 7 22M17 2c0 5-10 5-10 10s10 5 10 10"/><path d="M8.5 5h7M10 9h4M10 15h4M8.5 19h7"/></svg><span>Character DNA</span></button>
     <button class="nav" data-page="updates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 4v5h-5"/><path d="M12 8v5l3 2"/></svg><span>Updates</span><i class="udot" id="uDot"></i></button>
     <button class="nav" data-page="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg><span>Settings</span></button>
@@ -580,6 +609,24 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
     </section>
 
     <!-- SETTINGS -->
+    <section class="page" id="p-stats">
+      <h1><span>Playtime stats</span></h1>
+      <p class="sub">Every session kosaksi.co shows on your profile, added up.</p>
+      <div class="box" id="stEmpty" style="display:none"><b>No play time yet.</b><p class="hint" style="margin:6px 0 0">Open a game you've linked, or press Go live, and your stats fill in by themselves.</p></div>
+      <div id="stMain" style="display:none">
+        <div class="st-tiles">
+          <div class="st-tile"><small>THIS WEEK</small><b id="stWeek"></b><span id="stWeekN"></span></div>
+          <div class="st-tile"><small>ALL TIME</small><b id="stAll"></b><span id="stAllN"></span></div>
+          <div class="st-tile"><small>LONGEST SESSION</small><b id="stLong"></b><span id="stLongN"></span></div>
+          <div class="st-tile"><small>STREAK</small><b id="stStreak"></b><span id="stStreakN"></span></div>
+        </div>
+        <div class="box" style="margin-top:12px"><label class="f" style="margin:0">The last 7 days</label>
+          <div class="st-week" id="stDays" role="img"></div><div class="st-base"></div></div>
+        <div class="box"><label class="f" style="margin:0">Hours per game</label><div class="st-games" id="stGames"></div></div>
+        <div class="box"><label class="f" style="margin:0">When you play</label><div class="st-when" id="stWhen"></div></div>
+      </div>
+    </section>
+
     <section class="page" id="p-dna">
       <h1><span>Character DNA</span></h1>
       <p class="sub">Which video game character are you? Worked out from the games you play, how long, how late and which ones you keep coming back to.</p>
@@ -1010,7 +1057,7 @@ $("#themes").onclick=e=>{const t=e.target.dataset.t;if(t)applyTheme(t)};
 applyTheme(store("theme")||"Vice City");
 
 /* ---------- nav ---------- */
-function go(p){if(p==="dna")loadDNA();$$(".nav").forEach(n=>n.classList.toggle("on",n.dataset.page===p));$$(".page").forEach(x=>x.classList.toggle("on",x.id==="p-"+p));if(p==="library")renderLib()}
+function go(p){if(p==="dna")loadDNA();if(p==="stats")loadStats();$$(".nav").forEach(n=>n.classList.toggle("on",n.dataset.page===p));$$(".page").forEach(x=>x.classList.toggle("on",x.id==="p-"+p));if(p==="library")renderLib()}
 $$(".nav").forEach(n=>n.onclick=()=>go(n.dataset.page));
 
 /* ---------- state polling ---------- */
@@ -1858,6 +1905,34 @@ const DNA_ICONS = {genre:'<rect x="3" y="6" width="18" height="12" rx="3"/><path
 const dnaIcon = k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${DNA_ICONS[k]||DNA_ICONS.genre}</svg>`;
 $("#stillYes").onclick=async()=>{ try{ await api("/api/still_playing",{}); $("#stillBar").classList.remove("on"); toast("Got it, keep playing."); refresh(); }catch(e){ toast(e.message,true) } };
 $("#stillNo").onclick=async()=>{ try{ await api("/api/stop",{}); $("#stillBar").classList.remove("on"); refresh(); }catch(e){ toast(e.message,true) } };
+// ---------------- Playtime stats ----------------
+function hm(secs){ const m=Math.round(secs/60); if(m<60) return m+"m"; const h=Math.floor(m/60), r=m%60; return r? `${h}h ${r}m` : `${h}h`; }
+async function loadStats(){
+  let d; try{ d = await (await fetch("/api/stats")).json(); }catch(e){ return; }
+  if(d.error) return;
+  $("#stEmpty").style.display = d.empty ? "" : "none"; $("#stMain").style.display = d.empty ? "none" : "";
+  if(d.empty) return;
+  const daysPlayed = d.week.filter(w=>w.secs>=60).length;
+  $("#stWeek").textContent = hm(d.week_total); $("#stWeekN").textContent = `${daysPlayed} of 7 days`;
+  $("#stAll").textContent = hm(d.total); $("#stAllN").textContent = `${d.sessions} session${d.sessions===1?"":"s"} · ${hm(d.avg)} on average`;
+  $("#stLong").textContent = hm(d.longest.secs); $("#stLongN").textContent = `${d.longest.name}, ${new Date(d.longest.start*1000).toLocaleDateString(undefined,{day:"numeric",month:"short"})}`;
+  $("#stStreak").textContent = d.streak.current + (d.streak.current===1?" day":" days"); $("#stStreakN").textContent = `Best: ${d.streak.best} day${d.streak.best===1?"":"s"} in a row`;
+  const max = Math.max(...d.week.map(w=>w.secs), 1), topI = d.week.findIndex(w=>w.secs===max && max>1);
+  $("#stDays").setAttribute("aria-label", "Hours played each day: " + d.week.map(w=>`${w.label} ${hm(w.secs)}`).join(", "));
+  $("#stDays").innerHTML = d.week.map((w,i)=>{ const h = Math.round(w.secs/max*100);
+    return `<div class="st-day${w.today?" today":""}${i===topI?" top":""}" style="--h:calc((100% - 26px) * ${h/100})" title="${new Date(w.day*1000).toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"short"})}: ${hm(w.secs)}">
+      <span class="v">${w.secs?hm(w.secs):"-"}</span><div class="col" data-h="${h}" style="height:0"></div><label>${w.today?"Today":esc(w.label)}</label></div>`; }).join("");
+  const gmax = d.games[0] ? d.games[0].secs : 1;
+  $("#stGames").innerHTML = d.games.slice(0,10).map(g=>`<div class="st-g" title="${esc(g.name)}: ${hm(g.secs)} in ${g.sessions} session${g.sessions===1?"":"s"}"><i style="${g.poster?`background-image:url('${esc(g.poster)}')`:""}"></i>
+    <span><b>${esc(g.name)}</b><small>${g.sessions} session${g.sessions===1?"":"s"}${g.week?` · ${hm(g.week)} this week`:""}</small></span>
+    <div class="bar"><span data-w="${Math.max(1,Math.round(g.secs/gmax*100))}"></span></div><em>${hm(g.secs)}</em></div>`).join("");
+  const wmax = Math.max(...d.when.map(w=>w.secs),1), fav = d.when.reduce((a,b)=>b.secs>a.secs?b:a);
+  $("#stWhen").innerHTML = d.when.map(w=>`<div class="${w===fav?"fav":""}"><small>${esc(w.name)}${w===fav?" · your time":""}</small><b>${hm(w.secs)}</b><div class="wb"><span style="width:${Math.round(w.secs/wmax*100)}%"></span></div></div>`).join("");
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    $$("#stDays .col").forEach(c=>c.style.height = `calc((100% - 26px) * ${c.dataset.h/100})`);
+    $$("#stGames .bar span").forEach(b=>b.style.width = b.dataset.w+"%");
+  }));
+}
 async function loadDNA(){
   let d; try{ d = await (await fetch("/api/dna")).json(); }catch(e){ return; }
   if(d.error) return;
