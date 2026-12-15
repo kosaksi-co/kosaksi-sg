@@ -3,6 +3,10 @@
 Each version's notes appear in the app's **Updates** page and in the "What's new" note after updating.
 Write them for your users: short lines, what they can do now.
 
+## 1.4.4
+- **Countdown to the next update**: Coming soon now shows exactly when the next big update arrives, ticking down
+  to the second. When it hits zero, kosaksi.co fetches the update straight away and installs it by itself.
+
 ## 1.4.3
 - **Character DNA** now matches you with a video game character: who you are, which game they're from and how
   close the match is, from the games you play and how you play them. Still in research, coming soon.

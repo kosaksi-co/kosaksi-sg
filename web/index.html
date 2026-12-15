@@ -332,6 +332,15 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
 .spin{width:16px;height:16px;border:2px solid rgba(255,255,255,.2);border-top-color:var(--accent);border-radius:50%;animation:sp 1s linear infinite;display:inline-block}
 @keyframes sp{to{transform:rotate(360deg)}}
 @media(max-width:1180px){.app{grid-template-columns:76px 1fr 360px}.brand div,.nav span,.status{display:none}}
+.cd{position:relative;z-index:1;margin-top:16px;padding-top:16px;border-top:1px solid color-mix(in srgb,var(--accent) 22%,var(--line))}
+.cd .k{color:var(--accent)}.cd h3{margin:4px 0 12px;font:800 19px Inter,sans-serif;letter-spacing:-.01em;text-transform:none;color:var(--text)}
+.cd .digits{display:flex;gap:10px;flex-wrap:wrap}
+.cd .digits div{min-width:74px;padding:12px 10px 9px;border-radius:14px;text-align:center;background:rgba(0,0,0,.35);border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));box-shadow:inset 0 0 24px -12px var(--accent)}
+.cd .digits b{display:block;font:800 32px/1 Inter,sans-serif;font-variant-numeric:tabular-nums;background:linear-gradient(180deg,#fff,color-mix(in srgb,var(--accent2) 60%,#fff));-webkit-background-clip:text;background-clip:text;color:transparent}
+.cd .digits small{display:block;margin-top:6px;font:700 9.5px Inter,sans-serif;letter-spacing:.16em;color:var(--muted)}
+.cd .when{margin-top:12px;font-size:12.5px;color:var(--muted)}.cd .when b{color:var(--text)}
+.cd .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.cd .chips span{font:600 11.5px Inter,sans-serif;padding:5px 10px;border-radius:99px;border:1px solid var(--line);background:rgba(255,255,255,.04)}
+.cd.live .digits div{animation:soonPulse 1.6s ease-out infinite}
 </style>
 </head>
 <body>
@@ -463,7 +472,10 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
         <div class="toggle"><div><b style="font-size:14px">Check for updates</b><div class="hint">A minute after kosaksi.co starts, then every 6 hours.</div></div><button class="switch" id="uAuto"></button></div>
       </div>
       <div id="soonBox" style="display:none;margin-bottom:14px">
-        <div class="soonhero"><div class="k">Roadmap</div><h2 id="soonTitle"><span>Coming soon</span></h2><p id="soonNote"></p><div class="cnt" id="soonCnt"></div></div>
+        <div class="soonhero"><div class="k">Roadmap</div><h2 id="soonTitle"><span>Coming soon</span></h2><p id="soonNote"></p><div class="cnt" id="soonCnt"></div>
+          <div class="cd" id="cdBox" style="display:none"><div class="k">NEXT UPDATE</div><h3 id="cdTitle"></h3>
+            <div class="digits"><div><b id="cdD">00</b><small>DAYS</small></div><div><b id="cdH">00</b><small>HOURS</small></div><div><b id="cdM">00</b><small>MINUTES</small></div><div><b id="cdS">00</b><small>SECONDS</small></div></div>
+            <div class="when" id="cdWhen"></div><div class="chips" id="cdItems"></div></div></div>
         <div class="soon-grid" id="soonList"></div>
       </div>
       <div class="box uhist"><label class="f" style="margin:0 0 6px">Release history</label><div id="uHist"><p class="hint">Press <b>Check for updates</b> to see every version.</p></div></div>
@@ -1488,6 +1500,48 @@ function soonPreview(it, i){
 const dnaInitials = n=>n.split(" ").filter(w=>/^[A-Z]/.test(w)).slice(0,2).map(w=>w[0]).join("");
 function soonHidden(){ try{ return localStorage.getItem("kosaksiSoonHidden")||""; }catch(e){ return ""; } }
 const calm = ()=>window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+// ---------- countdown to the next update ----------
+let NEXT = null, cdTimer = null, cdChecked = 0, cdChecks = 0;
+const pad2 = n=>String(n).padStart(2,"0");
+function cdLeft(){ return NEXT ? Math.max(0, Math.floor(NEXT.ts - Date.now()/1000)) : 0; }
+function cdText(left){
+  const d=Math.floor(left/86400), h=Math.floor(left%86400/3600), m=Math.floor(left%3600/60), sec=left%60;
+  return d ? `${d}d ${h}h ${m}m` : h ? `${h}h ${m}m ${pad2(sec)}s` : `${m}m ${pad2(sec)}s`;
+}
+function cdTick(){
+  if(!NEXT) return;
+  const left = cdLeft();
+  $("#cdD").textContent = pad2(Math.floor(left/86400)); $("#cdH").textContent = pad2(Math.floor(left%86400/3600));
+  $("#cdM").textContent = pad2(Math.floor(left%3600/60)); $("#cdS").textContent = pad2(left%60);
+  $("#cdBox").classList.toggle("live", left===0);
+  const tick = $("#soonTick");
+  if(tick && $("#soonStrip").style.display!=="none"){
+    tick.classList.remove("out");
+    tick.innerHTML = left ? `<em>Next update in ${cdText(left)}</em> <small>${esc(NEXT.title)}</small>` : `<em>The update is arriving now</em> <small>kosaksi.co updates itself in a few minutes</small>`;
+  }
+  if(!left){
+    $("#cdWhen").innerHTML = "<b>It's here.</b> kosaksi.co is fetching the update and installs it by itself (never while a game is showing on your profile).";
+    // check now instead of waiting for the usual 6-hour check; spread out so everyone doesn't ask at once
+    const now = Date.now();
+    if(!cdChecked) cdChecked = now + (30 + Math.random()*150)*1000;
+    if(now >= cdChecked && cdChecks < 24 && !(U && ["available","downloading","installing","ready"].includes(U.state))){
+      cdChecks++; cdChecked = now + 5*60*1000;
+      updatesCall("/api/updates/check", {});
+    }
+  }
+}
+function showNext(n){
+  NEXT = n; clearInterval(cdTimer);
+  if(!n){ $("#cdBox").style.display="none"; return; }
+  if(n.ts*1000 < Date.now() - 6*3600*1000){ NEXT=null; $("#cdBox").style.display="none"; return; }   // long past
+  $("#cdTitle").textContent = n.title;
+  const when = new Date(n.ts*1000);
+  $("#cdWhen").innerHTML = "Arrives <b>" + esc(when.toLocaleString(undefined,{weekday:"long",day:"numeric",month:"long",hour:"numeric",minute:"2-digit",timeZoneName:"short"})) + "</b>. It installs itself, nothing to download.";
+  $("#cdItems").innerHTML = (n.items||[]).map(x=>`<span>${esc(x)}</span>`).join("");
+  $("#cdBox").style.display = "";
+  clearInterval(tickTimer);           // the My Games note shows the countdown instead of cycling names
+  cdTick(); cdTimer = setInterval(cdTick, 1000);
+}
 async function loadRoadmap(){
   try{
     const r = await (await fetch("/api/roadmap")).json();
@@ -1508,7 +1562,7 @@ async function loadRoadmap(){
           $("#dnaMono").textContent = dnaInitials(t[0]); box.style.opacity = 1; $$(".dnaBar").forEach((b,j)=>b.style.width = t[2][j]+"%"); }, 380);
       }, 2800);
     }
-    const sig = items.map(x=>x.title).join("|");
+    const sig = items.map(x=>x.title).join("|") + (r.next ? "|" + r.next.ts : "");
     if(soonHidden()!==sig){
       $("#soonDots").innerHTML = items.slice(0,5).map(x=>`<span>${soonIcon(x.art)}</span>`).join("");
       const tick = $("#soonTick"), more = items.length-1;
@@ -1519,6 +1573,7 @@ async function loadRoadmap(){
       $("#soonStripGo").onclick = ()=>document.querySelector("[data-page=updates]").click();
       $("#soonStripX").onclick = ()=>{ $("#soonStrip").style.display="none"; clearInterval(tickTimer); try{ localStorage.setItem("kosaksiSoonHidden", sig); }catch(e){} };
     }
+    showNext(r.next || null);
   }catch(e){}
 }
 loadRoadmap();

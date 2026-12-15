@@ -69,7 +69,28 @@ def clean_roadmap(data):
                           "status": s(it.get("status"), 20), "wide": it.get("wide") is True})
     if not items:
         return None
-    return {"title": s(data.get("title"), 60) or "Coming soon", "note": s(data.get("note"), 200), "items": items}
+    out = {"title": s(data.get("title"), 60) or "Coming soon", "note": s(data.get("note"), 200), "items": items}
+    nxt = clean_next(data.get("next"))
+    if nxt:
+        out["next"] = nxt
+    return out
+
+
+def clean_next(n):
+    """The next update's launch: {"at": ISO time, "title": ..., "items": [...]} -> with "ts" in seconds."""
+    if not isinstance(n, dict) or not isinstance(n.get("at"), str):
+        return None
+    try:
+        from datetime import datetime
+        when = datetime.fromisoformat(n["at"].strip().replace("Z", "+00:00"))
+        if when.tzinfo is None:
+            return None
+        ts = int(when.timestamp())
+    except ValueError:
+        return None
+    items = [i.strip()[:60] for i in (n.get("items") or [])[:8] if isinstance(i, str) and i.strip()]
+    title = n.get("title").strip()[:60] if isinstance(n.get("title"), str) else ""
+    return {"ts": ts, "title": title or "Next update", "items": items}
 
 
 def roadmap(bundled_path, fetch=None, now=None):
@@ -447,12 +468,28 @@ class Updater:
         except UpdateError:
             return False
 
+    def watch_launch(self, ts):
+        """A new version is announced for time ts: check a few minutes after it (spread out, so not everyone at
+        once), then every 10 minutes for two hours, whatever the usual 6-hour schedule says."""
+        import random
+        self.launch = {"ts": ts, "first": ts + random.randint(30, 300)}
+
+    def launch_due(self, now, last_check):
+        L = getattr(self, "launch", None)
+        if not L or now < L["first"] or now > L["ts"] + 2 * 3600:
+            return False
+        if self.state in ("available", "downloading", "installing", "ready"):
+            return False                               # already found it
+        return now - last_check >= 600 or last_check < L["first"]
+
     def loop(self, quit_app=None, busy=None, stop=None, first_delay=60, tick=60):
         """Check a minute after starting, then every 6 hours (unless turned off), and install by itself when allowed."""
         time.sleep(first_delay)
         last_check = 0
         while not (stop and stop.is_set()):
-            if self.settings.get("auto_check", True) and time.time() - last_check >= CHECK_EVERY:
+            now = time.time()
+            due = now - last_check >= CHECK_EVERY or self.launch_due(now, last_check)
+            if self.settings.get("auto_check", True) and due:
                 self.check()
                 last_check = time.time()
             if quit_app:

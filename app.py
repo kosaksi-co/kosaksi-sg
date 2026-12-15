@@ -62,7 +62,7 @@ IS_WINDOWS = sys.platform == "win32"
 # kosaksi.co's own Discord Application ID, used for "Log in with Discord" and as the default.
 # Create it once at https://discord.com/developers/applications (name it "kosaksi.co") and paste the ID here.
 KOSAKSI_APP_ID = "1582012219107975180"
-APP_VERSION = "1.4.3"   # a newer kosaksi.co replaces an older one that is still running
+APP_VERSION = "1.4.4"   # a newer kosaksi.co replaces an older one that is still running
 
 DEFAULT_CONFIG = {
     "client_id": "",          # Discord Application ID
@@ -1091,6 +1091,18 @@ def _port_answers_http_elsewhere(url):
     except Exception:
         return False                       # no answer: probably kosaksi.co closing down; keep waiting
 
+def watch_announced_update(every=6 * 3600):
+    """Reads the 'Coming soon' list now and then; if a launch time is announced, the updater checks right after it."""
+    while True:
+        try:
+            n = updater.roadmap(os.path.join(RES, "web", "roadmap.json")).get("next")
+            if n and n.get("ts"):
+                manager.updates.watch_launch(n["ts"])
+        except Exception:
+            pass
+        time.sleep(every)
+
+
 def quit_app():
     time.sleep(0.3)
     try:
@@ -1167,6 +1179,7 @@ def main():
     manager = PresenceManager()
     # updates install by themselves, but never while a game is showing on someone's Discord profile
     threading.Thread(target=manager.updates.loop, args=(quit_app, lambda: manager.game is not None), daemon=True).start()
+    threading.Thread(target=watch_announced_update, daemon=True).start()
     print("kosaksi.co is running at %s  (close this window to quit)" % url)
     if "--no-browser" not in sys.argv and "--background" not in sys.argv:
         threading.Timer(0.8, lambda: open_window(url)).start()

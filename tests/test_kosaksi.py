@@ -1198,6 +1198,50 @@ class TestComingSoon(unittest.TestCase):
             TestAPI.tearDownClass.__func__(TestComingSoon)
 
 
+
+class TestLaunchCountdown(unittest.TestCase):
+    def test_launch_time_is_read_in_any_time_zone(self):
+        a = updater.clean_next({"at": "2026-12-17T20:00:00+05:30", "title": "Big one", "items": ["Character DNA", 5]})
+        b = updater.clean_next({"at": "2026-12-17T14:30:00Z"})
+        self.assertEqual(a["ts"], b["ts"])
+        self.assertEqual((a["title"], a["items"], b["title"]), ("Big one", ["Character DNA"], "Next update"))
+
+    def test_bad_launch_times_are_ignored(self):
+        for n in (None, {}, {"at": "tomorrow"}, {"at": "2026-12-17T20:00:00"}, {"at": 5}):
+            self.assertIsNone(updater.clean_next(n))
+
+    def test_bundled_list_counts_down_to_17_december_8pm_india(self):
+        with open(TestComingSoon.BUNDLED, encoding="utf-8") as f:
+            r = updater.clean_roadmap(json.load(f))
+        self.assertEqual(time.strftime("%Y-%m-%d %H:%M", time.gmtime(r["next"]["ts"])), "2026-12-17 14:30")
+
+    def test_the_updater_checks_right_after_launch(self):
+        u = updater.Updater("1.4.4", True, {})
+        u.watch_launch(10000)
+        first = u.launch["first"]
+        self.assertTrue(10030 <= first <= 10300)                 # spread over a few minutes
+        self.assertFalse(u.launch_due(9999, 0))                  # not before
+        self.assertTrue(u.launch_due(first, 0))                  # straight after
+        self.assertFalse(u.launch_due(first + 100, first + 50))  # not every second
+        self.assertTrue(u.launch_due(first + 700, first + 50))   # again ten minutes later
+        u.state = "available"
+        self.assertFalse(u.launch_due(first + 1400, first + 50)) # found it: stop asking
+        u.state = "idle"
+        self.assertFalse(u.launch_due(10000 + 3 * 3600, 0))      # and give up after two hours
+
+    def test_the_loop_uses_it(self):
+        u = updater.Updater("1.4.4", True, {})
+        calls = []
+        u.check = lambda: calls.append(time.time())
+        stop = threading.Event()
+        u.watch_launch(time.time() - 400)
+        u.launch["first"] = time.time() - 1
+        with mock.patch.object(updater, "CHECK_EVERY", 10 ** 9):
+            t = threading.Thread(target=u.loop, kwargs={"stop": stop, "first_delay": 0, "tick": 5}, daemon=True)
+            t.start(); time.sleep(0.3); stop.set(); t.join(6)
+        self.assertEqual(len(calls), 1)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
 
