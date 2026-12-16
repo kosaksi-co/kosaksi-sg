@@ -1151,7 +1151,7 @@ class TestComingSoon(unittest.TestCase):
         with open(self.BUNDLED, encoding="utf-8") as f:
             r = updater.clean_roadmap(json.load(f))
         self.assertEqual([i["title"] for i in r["items"]],
-                         ["Character DNA", "Playtime stats", "Animated posters", "Poster rotation", "Shareable card"])
+                         ["Character DNA", "Playtime stats", "Poster rotation", "Shareable card"])
         self.assertTrue(r["items"][0]["wide"] and r["items"][0]["status"] == "In research")
 
     def test_online_copy_wins_and_is_cached(self):
@@ -1173,7 +1173,7 @@ class TestComingSoon(unittest.TestCase):
             updater._roadmap_cache.update(at=0.0, data=None)
             r = updater.roadmap(self.BUNDLED, fetch=fetch, now=5)
             self.assertEqual(r["source"], "built-in")
-            self.assertEqual(len(r["items"]), 5)
+            self.assertEqual(len(r["items"]), 4)
 
     def test_nothing_anywhere_gives_an_empty_list(self):
         r = updater.roadmap("/nonexistent/roadmap.json", fetch=lambda url: b"{}", now=5)
