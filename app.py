@@ -64,7 +64,7 @@ IS_WINDOWS = sys.platform == "win32"
 # kosaksi.co's own Discord Application ID, used for "Log in with Discord" and as the default.
 # Create it once at https://discord.com/developers/applications (name it "kosaksi.co") and paste the ID here.
 KOSAKSI_APP_ID = "1582012219107975180"
-APP_VERSION = "1.4.5"   # a newer kosaksi.co replaces an older one that is still running
+APP_VERSION = "1.4.6"   # a newer kosaksi.co replaces an older one that is still running
 
 DEFAULT_CONFIG = {
     "client_id": "",          # Discord Application ID
@@ -539,6 +539,46 @@ class PresenceManager:
         save_config(self.cfg)
         return url
 
+    def move_off_catbox(self):
+        """Discord can't load images from catbox.moe (they show as a "?"). Copy any such picture, uploads and
+        glowing posters alike, to ImgBB once and use the new link. Safe to run again: moved links are remembered."""
+        with self.lock:
+            moved = self.cfg.setdefault("moved_links", {})
+            todo = set()
+            for g in self.cfg.get("library", []):
+                for u in [g.get("custom_image"), g.get("small_image")] + list((g.get("glow_cache") or {}).values()):
+                    if u and games_db.discord_cant_show(u) and u not in moved:
+                        todo.add(u)
+            for u in (self.cfg.get("poster_links") or {}).values():
+                if u and games_db.discord_cant_show(u) and u not in moved:
+                    todo.add(u)
+        new = {}
+        for u in sorted(todo):
+            try:
+                new[u] = games_db.rehost(u)
+            except ValueError as e:
+                print("Couldn't move", u, "-", e)
+        with self.lock:
+            moved = self.cfg.setdefault("moved_links", {})
+            moved.update(new)
+            if not moved:
+                return 0
+            fix = lambda u: moved.get(u, u)
+            changed = 0
+            for g in self.cfg.get("library", []) + ([self.game] if self.game else []):
+                for k in ("custom_image", "small_image"):
+                    if g.get(k) in moved:
+                        g[k] = fix(g[k]); changed += 1
+                if g.get("glow_cache"):
+                    g["glow_cache"] = {st: fix(u) for st, u in g["glow_cache"].items()}
+            links = self.cfg.get("poster_links") or {}
+            for pid in list(links):
+                links[pid] = fix(links[pid])
+            save_config(self.cfg)
+            if self.game and new:
+                self._push()                      # the Discord card shows the picture straight away
+            return len(new)
+
     def set_poster(self, uid, url):
         """Your preferred poster for a game (Letterboxd-style). An empty url resets it to the default."""
         with self.lock:
@@ -546,6 +586,13 @@ class PresenceManager:
             game = next((g for g in lib if g.get("uid") == uid), None)
             if not game:
                 raise KeyError("That game isn't in your library.")
+            if url and games_db.discord_cant_show(url):
+                moved = self.cfg.setdefault("moved_links", {})
+                try:
+                    moved[url] = moved.get(url) or games_db.rehost(url)
+                    url = moved[url]
+                except ValueError:
+                    pass                              # keep the link; the background mover tries again later
             if game.get("glow_style") and url not in (game.get("glow_cache") or {}).values():
                 for k in ("glow_source", "glow_style"):
                     game.pop(k, None)
@@ -1266,6 +1313,7 @@ def main():
     # updates install by themselves, but never while a game is showing on someone's Discord profile
     threading.Thread(target=manager.updates.loop, args=(quit_app, lambda: manager.game is not None), daemon=True).start()
     threading.Thread(target=watch_announced_update, daemon=True).start()
+    threading.Thread(target=manager.move_off_catbox, daemon=True).start()
     print("kosaksi.co is running at %s  (close this window to quit)" % url)
     if "--no-browser" not in sys.argv and "--background" not in sys.argv:
         threading.Timer(0.8, lambda: open_window(url)).start()
