@@ -764,7 +764,33 @@ class PresenceManager:
         if not d.get("ready"):
             return None
         c = d["character"]
-        return {"image": EMBLEM_URL % c["id"], "text": "Character DNA: %s · %d%%" % (c["name"], d["match"])}
+        link = (self.cfg.get("emblem_links") or {}).get(c["id"])
+        if not link:
+            self._host_emblem(c["id"])                       # first time: put it on ImgBB in the background
+            link = EMBLEM_URL % c["id"]
+        return {"image": link, "text": "Character DNA: %s · %d%%" % (c["name"], d["match"])}
+
+    def _host_emblem(self, cid):
+        """Upload a character's emblem (packed inside the app) to ImgBB once, so Discord can always show it."""
+        busy = self.__dict__.setdefault("_emblem_busy", set())
+        if cid in busy or not re.fullmatch(r"[a-z0-9_-]+", cid or ""):
+            return
+        busy.add(cid)
+
+        def work():
+            try:
+                with open(os.path.join(RES, "assets", "emblems", cid + ".png"), "rb") as f:
+                    url = games_db.upload_image(f.read())
+                with self.lock:
+                    self.cfg.setdefault("emblem_links", {})[cid] = url
+                    save_config(self.cfg)
+                    if self.game:
+                        self._push()                     # the badge appears straight away
+            except (OSError, ValueError) as e:
+                print("Couldn't host the", cid, "emblem:", e)
+            finally:
+                busy.discard(cid)
+        threading.Thread(target=work, daemon=True).start()
 
     def build_activity(self, g):
         frames = [f for f in self._frames(g) if f]

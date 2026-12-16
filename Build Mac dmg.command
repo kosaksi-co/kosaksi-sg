@@ -15,7 +15,7 @@ $PY -m venv venv
 source venv/bin/activate
 pip install --quiet --upgrade pip pyinstaller certifi pystray pillow pywebview
 pyinstaller --noconfirm --windowed --name kosaksi.co --icon assets/icon.icns \
-  --add-data "web:web" --add-data "assets/posters:assets/posters" --add-data "assets/icon.png:assets" --hidden-import pystray._darwin \
+  --add-data "web:web" --add-data "assets/posters:assets/posters" --add-data "assets/emblems:assets/emblems" --add-data "assets/icon.png:assets" --hidden-import pystray._darwin \
   --collect-data webview --hidden-import webview.platforms.cocoa --hidden-import WebKit --hidden-import Quartz \
   --hidden-import Security --hidden-import UniformTypeIdentifiers \
   --osx-bundle-identifier co.kosaksi.app --collect-data certifi app.py

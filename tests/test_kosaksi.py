@@ -1618,10 +1618,32 @@ class TestDNABadge(unittest.TestCase):
 
     def test_on_shows_your_character(self):
         self.m.cfg["dna_badge"] = True
-        a = self.m.build_activity({"name": "Halo Infinite", "poster": "https://x/p.png"})["assets"]
-        self.assertEqual(a["small_image"], app.EMBLEM_URL % "chief")
+        with mock.patch.object(self.m, "_host_emblem") as host:
+            a = self.m.build_activity({"name": "Halo Infinite", "poster": "https://x/p.png"})["assets"]
+        self.assertEqual(a["small_image"], app.EMBLEM_URL % "chief")         # until its ImgBB copy is ready...
+        host.assert_called_once_with("chief")                                # ...which is being made
         self.assertTrue(a["small_text"].startswith("Character DNA: Master Chief · "))
         self.assertTrue(a["small_image"].startswith("https://"))
+
+    def test_badge_uses_the_hosted_emblem(self):
+        self.m.cfg["dna_badge"] = True
+        self.m.cfg["emblem_links"] = {"chief": "https://i.ibb.co/e/chief.png"}
+        with mock.patch.object(self.m, "_host_emblem") as host:
+            a = self.m.build_activity({"name": "Halo Infinite", "poster": "https://x/p.png"})["assets"]
+        self.assertEqual(a["small_image"], "https://i.ibb.co/e/chief.png")
+        host.assert_not_called()
+
+    def test_emblem_is_hosted_once_from_inside_the_app(self):
+        sent = []
+        def fake_thread(target=None, daemon=None, **k):
+            t = mock.Mock(); t.start = target; return t
+        with mock.patch.object(games_db, "upload_image", side_effect=lambda d: sent.append(d) or "https://i.ibb.co/e/x.png"), \
+                mock.patch.object(app.threading, "Thread", side_effect=fake_thread), mock.patch.object(app, "save_config"):
+            self.m._host_emblem("drake")
+            self.m._host_emblem("../etc")                                     # never outside the emblems folder
+        self.assertEqual(self.m.cfg["emblem_links"], {"drake": "https://i.ibb.co/e/x.png"})
+        self.assertEqual(len(sent), 1)
+        self.assertTrue(sent[0].startswith(b"\x89PNG"))
 
     def test_a_games_own_small_image_wins(self):
         self.m.cfg["dna_badge"] = True
