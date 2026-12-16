@@ -342,6 +342,27 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
 .cd .when{margin-top:12px;font-size:12.5px;color:var(--muted)}.cd .when b{color:var(--text)}
 .cd .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.cd .chips span{font:600 11.5px Inter,sans-serif;padding:5px 10px;border-radius:99px;border:1px solid var(--line);background:rgba(255,255,255,.04)}
 .cd.live .digits div{animation:soonPulse 1.6s ease-out infinite}
+
+/* ---------------- Add game: installed / running / folders ---------------- */
+.ag-tabs{display:flex;gap:6px;margin:14px 0 12px}
+.ag-tabs button{border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--muted);padding:8px 14px;border-radius:999px;font-size:12.5px;font-weight:600;cursor:pointer}
+.ag-tabs button.on{background:var(--text);color:#111;border-color:transparent}
+.ag-list{display:grid;gap:6px;max-height:52vh;overflow:auto;padding:2px}
+.ag-row{display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;padding:9px 10px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.02);cursor:pointer;transition:background .15s,border-color .15s}
+.ag-row:hover{background:rgba(255,255,255,.06);border-color:color-mix(in srgb,var(--accent) 35%,var(--line))}
+.ag-row .ico{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:rgba(255,255,255,.06);color:var(--muted)}
+.ag-row .ico svg{width:17px;height:17px}.ag-row.dir .ico{color:var(--accent2)}
+.ag-row b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ag-row small{display:block;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ag-row .acts{display:flex;gap:6px;align-items:center}
+.playing{font:800 9.5px Inter,sans-serif;letter-spacing:.08em;padding:4px 8px;border-radius:6px;background:var(--ok);color:#03140a}
+.ag-crumbs{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:10px;font-size:12.5px}
+.ag-crumbs button{border:0;background:rgba(255,255,255,.05);color:var(--text);padding:5px 9px;border-radius:8px;cursor:pointer}
+.ag-crumbs span{color:var(--muted)}
+.card .golive{position:absolute;left:10px;right:10px;bottom:58px;padding:8px;border-radius:10px;border:0;font-weight:700;font-size:12px;cursor:pointer;opacity:0;transform:translateY(4px);transition:.2s;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#120a10}
+.card .golive.stop{background:rgba(240,71,71,.9);color:#fff}
+.card:hover .golive{opacity:1;transform:none}
+.card .exe.play{background:var(--ok);color:#03140a}
 </style>
 </head>
 <body>
@@ -594,6 +615,16 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
     </section>
   </div>
 </div>
+<div class="modal" id="ag"><div class="sheet" style="width:min(760px,100%)">
+  <button class="btn sm" id="agClose" style="position:absolute;top:16px;right:16px">✕</button>
+  <h2 style="font-family:'Space Grotesk';font-size:24px">Add a <span style="color:var(--accent)">game</span></h2>
+  <p class="hint" style="margin:4px 0 0">Pick the game you play. kosaksi.co shows it on Discord whenever it's open.</p>
+  <div class="ag-tabs" id="agTabs"><button data-t="installed" class="on">Installed games</button><button data-t="running">Running now</button><button data-t="browse">Browse folders</button></div>
+  <form class="search" id="agFilterF" style="margin-bottom:10px" onsubmit="return false"><input id="agFilter" placeholder="Filter by name" autocomplete="off"></form>
+  <div class="ag-crumbs" id="agCrumbs" style="display:none"></div>
+  <div class="ag-list" id="agList"></div>
+  <p class="hint" style="margin-top:12px">Can't find it? <a href="#" id="agSystem">Use your computer's file picker instead</a></p>
+</div></div>
 <div class="modal" id="wiz"><div class="sheet">
   <button class="btn sm" id="wizClose" style="position:absolute;top:16px;right:16px">✕</button>
   <h2 style="font-family:'Space Grotesk';font-size:24px">Link <span style="color:var(--accent)">game</span></h2>
@@ -760,7 +791,7 @@ function cardHTML(g,i,lib){
   return `<div class="card ${sel&&sel.uid===g.uid?"sel":""}" data-i="${i}" data-lib="${lib?1:""}">
     ${(g.custom_image||g.poster||fb) ? `<img src="${esc(g.custom_image||g.poster||fb)}" data-fb="${esc([g.header,g.capsule].filter(Boolean).join("|"))}" onerror="nextImg(this)" loading="lazy">`
       : `<div class="noart"><span>${esc((g.name||"?").trim().slice(0,1).toUpperCase())}</span><small>${lib?"Click 🖼 to add a poster":""}</small></div>`}
-    <span class="src">${esc(g.source||"")}</span>${S.current&&S.current.uid===g.uid?'<span class="live">LIVE</span>':(lib&&g.exe?'<span class="exe">'+((S.running_exes||[]).includes(g.exe.toLowerCase())?"RUNNING":"WAITING")+'</span>':"")}
+    <span class="src">${esc(g.source||"")}</span>${S.current&&S.current.uid===g.uid?'<span class="live">LIVE</span>':(lib&&g.exe?((S.running_exes||[]).includes(g.exe.toLowerCase())?'<span class="exe play">PLAYING</span>':'<span class="exe">WAITING</span>'):"")}
     <div class="meta"><b>${esc(g.name)}</b><small>${esc([lib&&g.exe?"⚡ "+g.exe:"",g.year,g.genres].filter(Boolean).join(" · "))}</small>${lib?"":platChips(g)}</div></div>`;
 }
 $("#results").onclick = e => { const c=e.target.closest(".card"); if(c) pick(results[+c.dataset.i]); };
@@ -888,6 +919,14 @@ function renderLib(){
     d.onclick=ev=>{ ev.stopPropagation(); openMenu(d,g); };
     c.appendChild(d);
     if(isCustom(g)){ const b=document.createElement("span"); b.className="cust"; b.textContent="✦"; b.title="You customized this game's "+[g.custom_image&&"poster",g.backdrop&&"backdrop"].filter(Boolean).join(" and "); c.appendChild(b); }
+    const live = S.current && S.current.uid===g.uid, gl=document.createElement("button");
+    gl.className="golive"+(live?" stop":""); gl.textContent = live ? "Stop" : "Go live";
+    gl.title = live ? "Take it off your Discord profile" : "Show it on Discord now, even if the game isn't open";
+    gl.onclick=async ev=>{ ev.stopPropagation();
+      try{ if(live){ await api("/api/stop",{}); toast("Taken off your profile."); }
+           else { await api("/api/start",{game:{style:"poster",timer:"elapsed",keep_timer:true,buttons:[],...g}}); toast("You're live on Discord with "+g.name+"."); } }
+      catch(e){ toast(e.message,true); } refresh(); };
+    c.appendChild(gl);
     c.onclick=()=>pick(g,true);
   });
 }
@@ -952,7 +991,8 @@ function renderAccount(){
 
 /* ---------- link an .exe ---------- */
 let W={};
-$("#addExe").onclick=async()=>{
+$("#addExe").onclick=()=>agOpen();
+async function systemPick(){
   const b=$("#addExe"); b.innerHTML='<span class="spin"></span> Choose your game in the window that opened…';
   try{ const j=await api("/api/link_exe"); if(j.cancelled) return;
     W={path:j.path, exe:j.exe, results:j.results, pick:0};
@@ -960,7 +1000,7 @@ $("#addExe").onclick=async()=>{
     if(j.errors?.length) toast(j.errors.join(" · "),true);
     wizRender(); $("#wiz").classList.add("on");
   }catch(e){ toast(e.message,true); } finally{ platformText(); }
-};
+}
 function wizRender(){
   $("#wizGrid").innerHTML = W.results.length ? W.results.map((g,i)=>{const fb=g.header||g.artwork||"";
     return `<div class="card ${i===W.pick?"sel":""}" data-i="${i}">${(g.poster||fb)?"":`<div class="noart"><span>${esc((g.name||"?").trim().slice(0,1).toUpperCase())}</span></div>`}<img ${(g.poster||fb)?"":'style="display:none"'} src="${esc(g.poster||fb)}" data-fb="${esc([g.header,g.capsule].filter(Boolean).join("|"))}" onerror="nextImg(this)"><span class="src">${esc(g.source)}</span><div class="meta"><b>${esc(g.name)}</b><small>${esc(g.year||"")}</small>${platChips(g)}</div></div>`}).join("")
@@ -1546,6 +1586,69 @@ function showNext(n){
   clearInterval(tickTimer);           // the My Games note shows the countdown instead of cycling names
   cdTick(); cdTimer = setInterval(cdTick, 1000);
 }
+// ---------------- Add game: installed games, running programs, folders ----------------
+const AG = {tab:"installed", data:{}, path:""};
+const AG_FOLDER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>', AG_PAD = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="7" width="20" height="11" rx="4"/><path d="M7 11v3M5.5 12.5h3M15.5 12h.01M18 13.5h.01"/></svg>';
+function agOpen(){ $("#ag").classList.add("on"); $("#agFilter").value=""; agTab("installed"); }
+function agTab(t){ AG.tab=t; $$("#agTabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));
+  $("#agFilterF").style.display = t==="browse" ? "none" : ""; $("#agCrumbs").style.display = t==="browse" ? "" : "none";
+  if(t==="browse") agBrowse(AG.path); else agLoad(t); }
+async function agLoad(t){
+  $("#agList").innerHTML='<div class="empty"><span class="spin"></span> '+(t==="installed"?"Looking for your games…":"Checking what's open…")+'</div>';
+  try{ const j = await api(t==="installed" ? "/api/finder/installed" : "/api/finder/running");
+    AG.data[t] = t==="installed" ? j.games : j.programs; if(j.error) toast(j.error,true); }
+  catch(e){ AG.data[t]=[]; toast(e.message,true); }
+  if(AG.tab===t) agRender();
+}
+function agRow(it, kind){
+  const sub = kind==="running" ? esc(it.exe) : esc((it.source?it.source+" · ":"")+(it.path||""));
+  return `<div class="ag-row" data-path="${esc(it.path||"")}" data-exe="${esc(it.exe||"")}" data-name="${esc(it.name)}">
+    <span class="ico">${AG_PAD}</span><span style="min-width:0"><b>${esc(it.name)}</b><small>${sub}</small></span>
+    <span class="acts">${it.running?'<span class="playing">PLAYING</span>':""}<button class="btn sm primary" data-act="link">Add</button></span></div>`;
+}
+function agRender(){
+  const t=AG.tab, f=($("#agFilter").value||"").toLowerCase();
+  let items=(AG.data[t]||[]).filter(i=>!f || i.name.toLowerCase().includes(f) || (i.exe||"").toLowerCase().includes(f));
+  $("#agList").innerHTML = items.length ? items.map(i=>agRow(i,t)).join("")
+    : `<div class="empty">${t==="installed" ? "No games found in Steam, Epic or your Applications folder." + ' <a href="#" onclick="agTab(\'browse\');return false">Browse folders</a> to find it.' : "Nothing matches. Open your game first, then come back here."}</div>`;
+}
+async function agBrowse(path){
+  $("#agList").innerHTML='<div class="empty"><span class="spin"></span></div>';
+  let j; try{ j = await api("/api/finder/browse?path="+encodeURIComponent(path||"")); }catch(e){ toast(e.message,true); path=""; j = await api("/api/finder/browse"); }
+  AG.path = j.path || "";
+  if(j.roots){
+    $("#agCrumbs").innerHTML = '<span>Start here:</span>';
+    $("#agList").innerHTML = j.roots.map(r=>`<div class="ag-row dir" data-dir="${esc(r.path)}"><span class="ico">${AG_FOLDER}</span><span style="min-width:0"><b>${esc(r.name)}</b><small>${esc(r.path)}</small></span><span></span></div>`).join("");
+    return;
+  }
+  $("#agCrumbs").innerHTML = '<button data-dir="">All places</button>' + j.crumbs.map(c=>`<span>›</span><button data-dir="${esc(c.path)}">${esc(c.name)}</button>`).join("");
+  const rows = [...(j.parent?[`<div class="ag-row dir" data-dir="${esc(j.parent)}"><span class="ico">${AG_FOLDER}</span><span><b>..</b><small>Up one folder</small></span><span></span></div>`]:[]),
+    ...j.programs.map(p=>agRow(p,"browse")),
+    ...j.dirs.map(d=>`<div class="ag-row dir" data-dir="${esc(d.path)}"><span class="ico">${AG_FOLDER}</span><span style="min-width:0"><b>${esc(d.name)}</b></span><span></span></div>`)];
+  $("#agList").innerHTML = rows.length ? rows.join("") : `<div class="empty">This folder has no programs or folders in it.</div>`;
+}
+async function agLink(path, exe, name){
+  $("#agList").innerHTML='<div class="empty"><span class="spin"></span> Finding '+esc(name)+'…</div>';
+  try{
+    const j = path ? await api("/api/link_path",{path, name: AG.tab==="installed"?name:""})
+                   : {path:"", exe, guess:name, ...(await api("/api/search?q="+encodeURIComponent(name)))};
+    $("#ag").classList.remove("on");
+    W={path:j.path||exe, exe:j.exe||exe, results:j.results||[], pick:0};
+    $("#wizPath").textContent=j.path||exe; $("#wizName").value=j.guess||name;
+    if(j.errors?.length) toast(j.errors.join(" · "),true);
+    wizRender(); $("#wiz").classList.add("on");
+  }catch(e){ toast(e.message,true); agTab(AG.tab); }
+}
+$("#agTabs").onclick=e=>{ const b=e.target.closest("button"); if(b) agTab(b.dataset.t); };
+$("#agFilter").oninput=agRender;
+$("#agClose").onclick=()=>$("#ag").classList.remove("on");
+$("#agCrumbs").onclick=e=>{ const b=e.target.closest("button"); if(b) agBrowse(b.dataset.dir); };
+$("#agList").onclick=e=>{
+  const r=e.target.closest(".ag-row"); if(!r) return;
+  if(r.dataset.dir!==undefined) return agBrowse(r.dataset.dir);
+  agLink(r.dataset.path, r.dataset.exe, r.dataset.name);
+};
+$("#agSystem").onclick=async e=>{ e.preventDefault(); $("#ag").classList.remove("on"); systemPick(); };
 async function loadRoadmap(){
   try{
     const r = await (await fetch("/api/roadmap")).json();
