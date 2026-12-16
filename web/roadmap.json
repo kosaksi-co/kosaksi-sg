@@ -17,12 +17,6 @@
       "icon": ""
     },
     {
-      "art": "animated",
-      "title": "Animated posters",
-      "text": "Moving posters for your Discord profile, picked from SteamGridDB's animated art.",
-      "icon": ""
-    },
-    {
       "art": "rotation",
       "title": "Poster rotation",
       "text": "A different poster every session, or a new one every hour, chosen from the posters you like.",
