@@ -3,6 +3,15 @@
 Each version's notes appear in the app's **Updates** page and in the "What's new" note after updating.
 Write them for your users: short lines, what they can do now.
 
+## 1.4.5
+- **A new Add game window.** No more hunting through your computer: kosaksi.co finds your installed games
+  (Steam and Epic on Windows, your Applications and Steam on a Mac), shows what's running now, and lets you
+  browse your folders to any game. Games that are open say **PLAYING**.
+- **Go live from any game card.** Hover a game in My Games and press Go live to show it on Discord, even
+  without the game running. Press Stop to take it off.
+- **Posters or GIFs.** Change poster now has a GIFs side: moving posters from SteamGridDB, your poster with
+  an animated glowing frame in five colours, or any GIF you paste or upload.
+
 ## 1.4.4
 - **Countdown to the next update**: Coming soon now shows exactly when the next big update arrives, ticking down
   to the second. When it hits zero, kosaksi.co fetches the update straight away and installs it by itself.
