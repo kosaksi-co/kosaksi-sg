@@ -691,37 +691,92 @@ class TestArt(unittest.TestCase):
         with self.assertRaises(ValueError):
             games_db.upload_image(b"\x89PNG" + b"0" * (games_db.MAX_UPLOAD + 1))
 
-    def test_upload_sends_image_to_host(self):
+    def test_upload_sends_image_to_imgbb(self):
         sent = {}
 
         class Resp:
             def __enter__(self): return self
             def __exit__(self, *a): pass
-            def read(self): return b"https://files.catbox.moe/abc123.png"
+            def read(self): return b'{"data": {"url": "https://i.ibb.co/abc/poster.png"}, "success": true}'
 
         def fake_open(req, timeout=0):
             sent["url"], sent["body"], sent["ct"] = req.full_url, req.data, req.headers.get("Content-type")
             return Resp()
         png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
-        with mock.patch.object(games_db.urllib.request, "urlopen", fake_open):
+        with mock.patch.object(games_db, "BUILT_IN_IMGBB_KEY", "testkey"), \
+                mock.patch.object(games_db.urllib.request, "urlopen", fake_open):
             url = games_db.upload_image(png)
-        self.assertEqual(url, "https://files.catbox.moe/abc123.png")
-        self.assertEqual(sent["url"], "https://catbox.moe/user/api.php")
-        self.assertIn(b'name="reqtype"', sent["body"])
-        self.assertIn(b"fileupload", sent["body"])
-        self.assertIn(b'name="fileToUpload"; filename="poster.png"', sent["body"])
+        self.assertEqual(url, "https://i.ibb.co/abc/poster.png")
+        self.assertEqual(sent["url"], "https://api.imgbb.com/1/upload?key=testkey")
+        self.assertIn(b'name="image"; filename="poster.png"', sent["body"])
         self.assertIn(png, sent["body"])
         self.assertTrue(sent["ct"].startswith("multipart/form-data; boundary="))
+        self.assertNotIn(b"catbox", sent["body"])
+
+    def test_upload_without_a_key_says_to_paste_a_link(self):
+        with mock.patch.object(games_db, "BUILT_IN_IMGBB_KEY", ""):
+            with self.assertRaises(ValueError) as e:
+                games_db.upload_image(b"\xff\xd8\xff" + b"0" * 10)
+        self.assertIn("paste an image link", str(e.exception))
 
     def test_upload_error_is_explained(self):
         class Resp:
             def __enter__(self): return self
             def __exit__(self, *a): pass
-            def read(self): return b"Uploads are disabled"
-        with mock.patch.object(games_db.urllib.request, "urlopen", lambda r, timeout=0: Resp()):
+            def read(self): return b'{"success": false}'
+        with mock.patch.object(games_db, "BUILT_IN_IMGBB_KEY", "k"), \
+                mock.patch.object(games_db.urllib.request, "urlopen", lambda r, timeout=0: Resp()):
             with self.assertRaises(ValueError) as e:
                 games_db.upload_image(b"\xff\xd8\xff" + b"0" * 10)
         self.assertIn("paste an image link", str(e.exception))
+
+
+class TestDiscordCantShowCatbox(Base):
+    """Discord shows a "?" for any picture on catbox.moe, so those are copied to ImgBB."""
+
+    def test_spots_catbox_links(self):
+        self.assertTrue(games_db.discord_cant_show("https://files.catbox.moe/r3lh81.gif"))
+        self.assertTrue(games_db.discord_cant_show("https://catbox.moe/x.png"))
+        self.assertFalse(games_db.discord_cant_show("https://i.ibb.co/a/b.gif"))
+        self.assertFalse(games_db.discord_cant_show("https://notcatbox.moe.evil.com/x.png"))
+        self.assertFalse(games_db.discord_cant_show(""))
+
+    def test_rehost_sends_the_link_to_imgbb(self):
+        with mock.patch.object(games_db, "_imgbb", return_value="https://i.ibb.co/n/x.gif") as up:
+            self.assertEqual(games_db.rehost("https://files.catbox.moe/x.gif"), "https://i.ibb.co/n/x.gif")
+        up.assert_called_once_with(b"https://files.catbox.moe/x.gif")
+
+    def test_old_pictures_are_moved_once(self):
+        self.m.cfg["library"] = [
+            {"uid": "a", "name": "A", "custom_image": "https://files.catbox.moe/a.gif",
+             "glow_cache": {"neon": "https://files.catbox.moe/g.gif"}},
+            {"uid": "b", "name": "B", "custom_image": "https://i.ibb.co/ok/b.png"}]
+        self.m.cfg["poster_links"] = {"nebula": "https://files.catbox.moe/n.png"}
+        new = lambda u: "https://i.ibb.co/moved/" + u.rsplit("/", 1)[-1]
+        with mock.patch.object(games_db, "rehost", side_effect=new) as rh:
+            self.assertEqual(self.m.move_off_catbox(), 3)
+            self.assertEqual(self.m.move_off_catbox(), 0)            # nothing left to move
+        self.assertEqual(rh.call_count, 3)
+        a, b = self.m.cfg["library"]
+        self.assertEqual(a["custom_image"], "https://i.ibb.co/moved/a.gif")
+        self.assertEqual(a["glow_cache"]["neon"], "https://i.ibb.co/moved/g.gif")
+        self.assertEqual(b["custom_image"], "https://i.ibb.co/ok/b.png")
+        self.assertEqual(self.m.cfg["poster_links"]["nebula"], "https://i.ibb.co/moved/n.png")
+
+    def test_a_failed_move_keeps_the_old_link_and_tries_again_later(self):
+        self.m.cfg["library"] = [{"uid": "a", "name": "A", "custom_image": "https://files.catbox.moe/a.gif"}]
+        with mock.patch.object(games_db, "rehost", side_effect=ValueError("offline")):
+            self.m.move_off_catbox()
+        self.assertEqual(self.m.cfg["library"][0]["custom_image"], "https://files.catbox.moe/a.gif")
+        with mock.patch.object(games_db, "rehost", return_value="https://i.ibb.co/n/a.gif"):
+            self.m.move_off_catbox()
+        self.assertEqual(self.m.cfg["library"][0]["custom_image"], "https://i.ibb.co/n/a.gif")
+
+    def test_a_pasted_catbox_link_is_swapped_straight_away(self):
+        self.m.cfg["library"] = [{"uid": "a", "name": "A"}]
+        with mock.patch.object(games_db, "rehost", return_value="https://i.ibb.co/n/p.gif"):
+            lib = self.m.set_poster("a", "https://files.catbox.moe/p.gif")
+        self.assertEqual(lib[0]["custom_image"], "https://i.ibb.co/n/p.gif")
 
 
 class TestBuiltInPosters(Base):

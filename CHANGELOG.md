@@ -3,6 +3,11 @@
 Each version's notes appear in the app's **Updates** page and in the "What's new" note after updating.
 Write them for your users: short lines, what they can do now.
 
+## 1.4.6
+- **GIFs and uploads now show on Discord.** Discord wouldn't load pictures from the old upload host and showed a
+  question mark instead. Your own GIFs, uploaded posters and glowing posters now go to ImgBB, which Discord shows.
+- **Nothing to redo.** Pictures you already picked are moved over by themselves the next time kosaksi.co opens.
+
 ## 1.4.5
 - **A new Add game window.** No more hunting through your computer: kosaksi.co finds your installed games
   (Steam and Epic on Windows, your Applications and Steam on a Mac), shows what's running now, and lets you

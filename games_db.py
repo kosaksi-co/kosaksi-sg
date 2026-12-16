@@ -5,7 +5,8 @@
 - Steam store: search and official art, no key needed
 - RAWG: 500k+ games across platforms (free key)
 - SteamGridDB: community-made posters and banners (free key), like choosing a poster on Letterboxd
-- catbox.moe: gives your own image a public link, because Discord can only show images from the web
+- ImgBB: gives your own image a public link, because Discord can only show images from the web
+  (Discord won't load anything from catbox.moe, so older catbox links are moved to ImgBB)
 """
 import json
 import re
@@ -809,26 +810,64 @@ def image_type(data):
     return None
 
 
+# kosaksi.co's own ImgBB key is added at build time from a private GitHub secret, like the SteamGridDB key.
+try:
+    from _bundled import IMGBB_KEY as BUILT_IN_IMGBB_KEY    # written by the build; not in the repository
+except Exception:
+    BUILT_IN_IMGBB_KEY = ""
+IMGBB_URL = "https://api.imgbb.com/1/upload"
+NOT_FOR_DISCORD = ("catbox.moe",)    # Discord can't load images from these hosts: they show as a "?"
+
+
+def discord_cant_show(url):
+    """True for a link on a host whose images Discord won't load."""
+    host = urllib.parse.urlsplit(str(url or "")).hostname or ""
+    return any(host == h or host.endswith("." + h) for h in NOT_FOR_DISCORD)
+
+
+def _imgbb(field, filename=None, ctype=None, key=None):
+    key = key if key is not None else BUILT_IN_IMGBB_KEY
+    if not key:
+        raise ValueError("Image uploads aren't set up in this copy of kosaksi.co. You can paste an image link instead.")
+    boundary = "kosaksi" + secrets.token_hex(12)
+    if filename:
+        head = ("--%s\r\nContent-Disposition: form-data; name=\"image\"; filename=\"%s\"\r\n"
+                "Content-Type: %s\r\n\r\n" % (boundary, filename, ctype)).encode()
+    else:
+        head = ("--%s\r\nContent-Disposition: form-data; name=\"image\"\r\n\r\n" % boundary).encode()
+    body = head + field + ("\r\n--%s--\r\n" % boundary).encode()
+    req = urllib.request.Request(IMGBB_URL + "?key=" + urllib.parse.quote(key), data=body, method="POST",
+                                 headers={**UA, "Content-Type": "multipart/form-data; boundary=" + boundary})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            j = json.loads(r.read().decode("utf-8", "replace") or "{}")
+    except urllib.error.HTTPError as e:
+        try:
+            j = json.loads(e.read().decode("utf-8", "replace") or "{}")
+        except ValueError:
+            j = {}
+        msg = ((j.get("error") or {}).get("message") if isinstance(j.get("error"), dict) else "") or "HTTP %s" % e.code
+        raise ValueError("Couldn't upload the image (%s). You can paste an image link instead." % msg)
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        raise ValueError("Couldn't upload the image (%s). You can paste an image link instead." % getattr(e, "reason", e))
+    url = ((j.get("data") or {}).get("url") or "") if isinstance(j, dict) else ""
+    if not url.startswith("https://"):
+        raise ValueError("The image host didn't give a link back. You can paste an image link instead.")
+    return url
+
+
 def upload_image(data):
-    """Put an image online (catbox.moe) so Discord can show it. Returns its https link."""
+    """Put an image online (ImgBB) so Discord can show it. Returns its https link."""
     if len(data) > MAX_UPLOAD:
         raise ValueError("That image is too big (max 8 MB).")
     t = image_type(data)
     if not t:
         raise ValueError("That file isn't a PNG, JPG, GIF or WebP image.")
-    boundary = "kosaksi" + secrets.token_hex(12)
-    body = b"".join([
-        ("--%s\r\nContent-Disposition: form-data; name=\"reqtype\"\r\n\r\nfileupload\r\n" % boundary).encode(),
-        ("--%s\r\nContent-Disposition: form-data; name=\"fileToUpload\"; filename=\"poster.%s\"\r\n"
-         "Content-Type: %s\r\n\r\n" % (boundary, t[0], t[1])).encode(), data, b"\r\n",
-        ("--%s--\r\n" % boundary).encode()])
-    req = urllib.request.Request("https://catbox.moe/user/api.php", data=body, method="POST",
-                                 headers={**UA, "Content-Type": "multipart/form-data; boundary=" + boundary})
-    try:
-        with urllib.request.urlopen(req, timeout=60) as r:
-            url = r.read().decode("utf-8", "replace").strip()
-    except (urllib.error.URLError, OSError) as e:
-        raise ValueError("Couldn't upload the image (%s). You can paste an image link instead." % getattr(e, "reason", e))
-    if not url.startswith("https://"):
-        raise ValueError("The image host said: %s. You can paste an image link instead." % url[:120])
-    return url
+    return _imgbb(data, "poster.%s" % t[0], t[1])
+
+
+def rehost(url):
+    """Copy an image Discord can't load (a catbox link) to ImgBB and return the new link."""
+    if not str(url or "").startswith("https://"):
+        raise ValueError("Not an https image link.")
+    return _imgbb(str(url).encode("utf-8"))
