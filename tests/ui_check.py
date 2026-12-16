@@ -353,6 +353,24 @@ with sync_playwright() as pw:
     lib0 = T.read_json(app.CONFIG_PATH)["library"][0]
     check("Reset on the game page clears both", lib0["custom_image"] == "" and lib0["backdrop"] == "")
 
+    # 5b+. Change poster: Posters or GIFs
+    pg.click("[data-page=library]"); pg.wait_for_timeout(300)
+    open_menu_item("Grand Theft Auto VI", "Change poster")
+    pg.wait_for_function("PP.artReady === true", timeout=8000)
+    check("Posters don't mix in GIFs", "moving.gif" not in pg.inner_html("#ppGrid"))
+    pg.click('#ppKind button[data-v="gifs"]'); pg.wait_for_timeout(300)
+    check("GIFs: animated posters come first", pg.locator("#ppGrid .pp .badge.anim").count() >= 1 and "moving.gif" in pg.inner_html("#ppGrid"))
+    pg.click('#ppTabs button[data-k="glow"]'); pg.wait_for_timeout(300)
+    check("GIFs: glowing versions of your poster", pg.locator("#ppGrid .pp.glow").count() == 5)
+    if shots:
+        pg.locator("#pp .sheet").screenshot(path=os.path.join(shots, "11c-glow.png"))
+    pg.locator('#ppGrid .pp.glow[data-glow="ice"]').click()
+    check("picking a glow can be saved", not pg.is_disabled("#ppSave"))
+    pg.click('#ppTabs button[data-k="gifyours"]'); pg.wait_for_timeout(200)
+    check("GIFs: paste or upload your own GIF", pg.is_visible("#ppYours") and "gif" in pg.get_attribute("#ppLink", "placeholder"))
+    pg.click('#ppKind button[data-v="posters"]'); pg.wait_for_timeout(200)
+    pg.click("#ppClose"); pg.wait_for_selector("#pp.on", state="hidden", timeout=4000)
+
     # 5c. a custom game that isn't in any database
     pg.click("[data-page=library]")
     pg.click("#addCustom")

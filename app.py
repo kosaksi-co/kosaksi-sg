@@ -27,6 +27,7 @@ except ImportError:
     pass
 
 import finder
+import glow
 import games_db
 import updater
 from discord_auth import AuthError, DiscordAuth
@@ -545,15 +546,53 @@ class PresenceManager:
             game = next((g for g in lib if g.get("uid") == uid), None)
             if not game:
                 raise KeyError("That game isn't in your library.")
+            if game.get("glow_style") and url not in (game.get("glow_cache") or {}).values():
+                for k in ("glow_source", "glow_style"):
+                    game.pop(k, None)
             game["custom_image"] = url
             game["style"] = "poster"
             save_config(self.cfg)
             if self.game and self.game.get("uid") == uid:
+                for k in ("glow_source", "glow_style"):
+                    if k in game:
+                        self.game[k] = game[k]
+                    else:
+                        self.game.pop(k, None)
                 self.game["custom_image"] = url
                 self.game["style"] = "poster"
                 self.frame_index = 0
                 self._push()                      # the Discord card changes straight away
             return lib
+
+    def set_glow(self, uid, style):
+        """An animated glowing frame round the game's poster ("off" puts the plain poster back)."""
+        with self.lock:
+            game = next((g for g in self.cfg.get("library", []) if g.get("uid") == uid), None)
+            if not game:
+                raise KeyError("That game isn't in your library.")
+            source = game.get("glow_source") or game.get("custom_image") or game.get("poster") or ""
+        if style == "off":
+            back = game.get("glow_source", game.get("custom_image", ""))
+            if back == game.get("poster"):
+                back = ""
+            for k in ("glow_source", "glow_style"):
+                game.pop(k, None)
+            return self.set_poster(uid, back)
+        if style not in glow.STYLES:
+            raise ValueError("Unknown glow style.")
+        if not source:
+            raise ValueError("This game has no poster to make glow yet. Pick one with Change poster first.")
+        cache = game.setdefault("glow_cache", {})
+        key = "%s|%s" % (style, source)
+        url = cache.get(key)
+        if not url:
+            gif = glow.make(fetch_image(source), style)          # slow part: outside the lock
+            url = games_db.upload_image(gif)
+            cache.clear()
+            cache[key] = url
+        with self.lock:
+            game["glow_source"], game["glow_style"] = source, style
+        return self.set_poster(uid, url)
 
     def set_backdrop(self, uid, url):
         """Your preferred backdrop: the wide banner on the game's page in kosaksi.co (Discord has no backdrop slot)."""
@@ -1034,6 +1073,21 @@ class Handler(BaseHTTPRequestHandler):
                 name = str(data["name"])[:120]
             results, errors = games_db.search(name, manager.cfg.get("rawg_key", ""))
             self._json({"path": target, "exe": exe, "guess": name, "results": results, "errors": errors})
+        elif path == "/api/glow":
+            try:
+                if not data.get("uid"):
+                    style = str(data.get("style") or "")
+                    if style not in glow.STYLES:
+                        raise ValueError("Unknown glow style.")
+                    return self._json({"ok": True, "url": games_db.upload_image(glow.make(fetch_image(str(data.get("url") or "")), style))})
+                lib = manager.set_glow(str(data.get("uid") or ""), str(data.get("style") or "off"))
+                self._json({"ok": True, "library": lib})
+            except KeyError as e:
+                self._json({"ok": False, "error": e.args[0]}, 404)
+            except (ValueError, OSError) as e:
+                self._json({"ok": False, "error": str(e)}, 400)
+            except ImportError:
+                self._json({"ok": False, "error": "Glow needs a newer kosaksi.co."}, 500)
         else:
             self._json({"error": "not found"}, 404)
 
@@ -1172,6 +1226,13 @@ def selftest():
         code = getattr(e, "code", None)
         print("updates:", "no releases published yet (GitHub says 404)" if code == 404 else "FAILED %s" % e)
         ok = ok and code == 404
+    try:
+        with open(os.path.join(RES, "assets", "posters", "neon-city.png"), "rb") as f:
+            g = glow.make(f.read(), "neon", size=96, frames=3)
+        print("glowing posters:", "ok" if g[:6] in (b"GIF89a", b"GIF87a") else "WRONG")
+    except Exception as e:
+        print("glowing posters: FAILED", e)
+        ok = False
     if games_db.BUILT_IN_SGDB_KEY:
         try:
             got = games_db.sgdb_art("Grand Theft Auto V", 271590, games_db.BUILT_IN_SGDB_KEY)

@@ -50,7 +50,7 @@ jobs:
       - name: Build kosaksi.co.exe
         run: |
           python -c "import tkinter"
-          pip install pyinstaller certifi
+          pip install pyinstaller certifi pillow
           pyinstaller --onefile --collect-data certifi --hidden-import _bundled --noconsole --name kosaksi.co --icon assets/icon.ico --add-data "web;web" --add-data "assets/posters;assets/posters" --hidden-import tkinter --hidden-import tkinter.filedialog app.py
       - name: The packaged app can reach the internet (search + updates)
         shell: pwsh
@@ -84,7 +84,7 @@ jobs:
         run: python tools/bundle_key.py
       - name: Build kosaksi.co.app
         run: |
-          pip install pyinstaller certifi
+          pip install pyinstaller certifi pillow
           pyinstaller --windowed --collect-data certifi --hidden-import _bundled --name kosaksi.co --icon assets/icon.icns --add-data "web:web" --add-data "assets/posters:assets/posters" \
             --osx-bundle-identifier co.kosaksi.app app.py
           # run as a background helper (no Dock icon); the panel opens in its own window
