@@ -27,6 +27,7 @@ except ImportError:
     pass
 
 import dna
+import finder
 import games_db
 import journal
 import stats
@@ -1047,6 +1048,21 @@ class Handler(BaseHTTPRequestHandler):
             results, errors = games_db.search(name, manager.cfg.get("rawg_key", ""))
             self._json({"path": path, "exe": exe, "guess": name,
                         "results": results, "errors": errors})
+        elif u.path == "/api/finder/installed":
+            try:
+                self._json({"games": finder.installed(running_processes())})
+            except Exception as e:
+                self._json({"games": [], "error": "Couldn't look for games: %s" % e})
+        elif u.path == "/api/finder/running":
+            self._json({"programs": finder.running_list(running_processes())})
+        elif u.path == "/api/finder/browse":
+            path = (q.get("path") or [""])[0]
+            if not path:
+                return self._json({"roots": finder.roots()})
+            try:
+                self._json(finder.browse(path, running_processes()))
+            except (OSError, ValueError) as e:
+                self._json({"error": str(e)}, 400)
         elif u.path == "/api/processes":
             self._json({"processes": sorted(p for p in running_processes() if p.endswith(".exe") or sys.platform != "win32")})
         else:
@@ -1180,6 +1196,15 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/stop":
             manager.stop(user=True)
             self._json({"ok": True})
+        elif path == "/api/link_path":
+            target = str(data.get("path") or "")
+            if not target or not os.path.exists(target):
+                return self._json({"error": "That program isn't there any more."}, 400)
+            exe, name = link_target(target)
+            if data.get("name"):
+                name = str(data["name"])[:120]
+            results, errors = games_db.search(name, manager.cfg.get("rawg_key", ""))
+            self._json({"path": target, "exe": exe, "guess": name, "results": results, "errors": errors})
         elif path == "/api/still_playing":
             manager.still_playing()
             self._json({"ok": True})

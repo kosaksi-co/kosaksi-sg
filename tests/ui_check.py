@@ -18,6 +18,9 @@ from http.server import ThreadingHTTPServer
 app, games_db, updater = T.app, T.games_db, T.updater
 import urllib.request
 login = T.FakeDiscordLogin()
+GTA_EXE = os.path.join(T.TMP, "Games", "GTA6", "GTA6.exe")
+os.makedirs(os.path.dirname(GTA_EXE), exist_ok=True)
+open(GTA_EXE, "wb").write(b"MZ")
 opened = []                                   # pages kosaksi.co asked the system browser to open
 shots = sys.argv[1] if len(sys.argv) > 1 else None
 T.wipe_config()
@@ -27,6 +30,9 @@ patches = [mock.patch.object(games_db, "_get_json", T.fake_get_json),
            mock.patch.object(games_db, "url_exists", return_value=True),
            mock.patch.object(app, "running_processes", lambda: set(procs)),
            mock.patch.object(app, "pick_exe_dialog", return_value="C:/Games/GTA6/GTA6.exe"),
+           mock.patch.object(app.finder, "installed", lambda running=(): [
+               {"name": "Grand Theft Auto VI", "path": GTA_EXE, "exe": "GTA6.exe", "running": True, "source": "Steam"},
+               {"name": "Hades", "path": GTA_EXE, "exe": "Hades.exe", "running": False, "source": "Epic Games"}]),
            mock.patch.object(app, "KOSAKSI_APP_ID", T.BUILT_IN_ID),
            mock.patch.object(T.discord_auth, "_request", login.request),
            mock.patch.object(app.webbrowser, "open", lambda url: opened.append(url)),
@@ -152,9 +158,36 @@ with sync_playwright() as pw:
     pg.wait_for_timeout(1200)
     check("welcome does not show again after login", not pg.is_visible("#welcome"))
 
-    # 3. add a game from its .exe
+    # 3. add a game: the Add game window lists installed games, running programs and folders
     pg.click("#addExe")
-    pg.wait_for_selector("#wiz.on", timeout=4000)
+    pg.wait_for_selector("#ag.on", timeout=4000)
+    pg.wait_for_selector("#agList .ag-row", timeout=6000)
+    if shots:
+        pg.locator("#ag .sheet").screenshot(path=os.path.join(shots, "03a-add-game.png"))
+    check("Add game lists installed games", "Grand Theft Auto VI" in pg.inner_text("#agList") and "Hades" in pg.inner_text("#agList"))
+    check("an open game says PLAYING", pg.locator("#agList .ag-row", has_text="Grand Theft Auto VI").locator(".playing").count() == 1
+          and pg.locator("#agList .ag-row", has_text="Hades").locator(".playing").count() == 0)
+    pg.fill("#agFilter", "had")
+    check("the list can be filtered", pg.locator("#agList .ag-row").count() == 1)
+    pg.fill("#agFilter", "")
+    pg.click('#agTabs button[data-t="browse"]')
+    pg.wait_for_selector("#agList .ag-row.dir", timeout=5000)
+    check("Browse folders starts at your drives and folders", pg.locator("#agList .ag-row.dir").count() >= 1)
+    pg.evaluate("p => agBrowse(p)", os.path.dirname(GTA_EXE))
+    pg.wait_for_selector("#agCrumbs button", timeout=5000)
+    check("and opens folders", "GTA6" in pg.inner_text("#agCrumbs"))
+    if shots:
+        pg.locator("#ag .sheet").screenshot(path=os.path.join(shots, "03b-add-game-folders.png"))
+    procs.add("discord.exe")
+    pg.click('#agTabs button[data-t="running"]')
+    pg.wait_for_selector("#agList .ag-row", timeout=5000)
+    check("Running now lists open programs", "discord" in pg.inner_text("#agList").lower())
+    procs.discard("discord.exe")
+    pg.click('#agTabs button[data-t="installed"]')
+    pg.wait_for_selector("#agList .ag-row", timeout=6000)
+    pg.locator("#agList .ag-row", has_text="Grand Theft Auto VI").click()
+    pg.wait_for_selector("#wiz.on", timeout=6000)
+    check("choosing it goes on to pick the poster", pg.is_hidden("#ag"))
     check("link window shows the detected game", pg.input_value("#wizName") == "Grand Theft Auto VI")
     check("posters from the database are listed", pg.locator("#wizGrid .card").count() >= 2)
     check("best match is preselected", pg.locator("#wizGrid .card.sel").count() == 1)
@@ -415,6 +448,8 @@ with sync_playwright() as pw:
     # wizard shortcut
     pg.click("[data-page=library]")
     pg.click("#addExe")
+    pg.wait_for_selector("#ag.on", timeout=4000)
+    pg.click("#agSystem")
     pg.wait_for_selector("#wiz.on", timeout=4000)
     pg.fill("#wizName", "My Homebrew Game")
     pg.click("#wizCustom")
@@ -588,6 +623,22 @@ with sync_playwright() as pw:
     pg.click("#wGo")
     pg.wait_for_timeout(3500)
     check("switching account fixes it", not pg.is_visible("#mismatch") and T.read_json(app.CONFIG_PATH)["account"]["username"] == "friend")
+
+    # 9-. Go live straight from a game card (show it without the game running)
+    pg.click("[data-page=library]"); pg.wait_for_timeout(500)
+    if m.game: m.stop()
+    pg.wait_for_timeout(3200)
+    card = pg.locator("#libGrid .card").first
+    card.hover()
+    card.locator(".golive").click()
+    pg.wait_for_timeout(700)
+    check("Go live on a card shows the game on Discord", m.game is not None and not m.started_by_auto)
+    if shots:
+        pg.wait_for_timeout(2600); card.hover(); pg.locator("#libGrid").screenshot(path=os.path.join(shots, "16-card-golive.png"))
+    pg.wait_for_timeout(2600)
+    card.hover(); pg.locator("#libGrid .card").first.locator(".golive.stop").click()
+    pg.wait_for_timeout(700)
+    check("and Stop takes it off again", m.game is None)
 
     # 9a. Playtime stats
     saved = m.journal.data

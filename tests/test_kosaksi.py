@@ -27,6 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import app                                   # noqa: E402
 import discord_auth                          # noqa: E402
 import dna                                   # noqa: E402
+import finder                                # noqa: E402
 import games_db                              # noqa: E402
 import journal                               # noqa: E402
 import stats                                 # noqa: E402
@@ -1686,6 +1687,119 @@ class TestTrayIcon(unittest.TestCase):
             self.assertEqual(app.tray_status(), "On your profile: BGMI")
         with mock.patch.object(app, "manager", mock.Mock(game=None)):
             self.assertEqual(app.tray_status(), "Ready. Waiting for a game")
+
+
+
+class TestGameFinder(unittest.TestCase):
+    """The Add game window: installed games, running programs, folder browsing."""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, self.d, True)
+
+    def make(self, rel, size=10, exe=True):
+        p = os.path.join(self.d, rel)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "wb") as f:
+            f.write(b"x" * size)
+        if exe:
+            os.chmod(p, 0o755)
+        return p
+
+    def test_browse_lists_folders_and_programs_and_marks_playing(self):
+        self.make("Games/Elden Ring/eldenring.exe")
+        self.make("Games/readme.txt", exe=False)
+        os.makedirs(os.path.join(self.d, "Games", ".hidden"))
+        with mock.patch.object(finder, "IS_WIN", True), mock.patch.object(finder, "IS_MAC", False):
+            top = finder.browse(os.path.join(self.d, "Games"))
+            inner = finder.browse(os.path.join(self.d, "Games", "Elden Ring"), running={"eldenring.exe"})
+        self.assertEqual([d["name"] for d in top["dirs"]], ["Elden Ring"])          # hidden folder skipped
+        self.assertEqual(top["programs"], [])                                       # .txt isn't a program
+        self.assertEqual(inner["programs"][0]["exe"], "eldenring.exe")
+        self.assertTrue(inner["programs"][0]["running"])
+        self.assertEqual(inner["parent"], os.path.join(self.d, "Games"))
+        self.assertEqual(inner["crumbs"][-1]["name"], "Elden Ring")
+
+    def test_browse_a_missing_folder(self):
+        with self.assertRaises(FileNotFoundError):
+            finder.browse(os.path.join(self.d, "nope"))
+
+    def test_the_game_not_its_helpers(self):
+        folder = os.path.join(self.d, "Cyberpunk 2077")
+        self.make("Cyberpunk 2077/unins000.exe", 900)
+        self.make("Cyberpunk 2077/REDprelauncher.exe", 50)
+        self.make("Cyberpunk 2077/bin/x64/Cyberpunk2077.exe", 500)
+        self.make("Cyberpunk 2077/bin/x64/CrashReporter.exe", 800)
+        with mock.patch.object(finder, "IS_WIN", True), mock.patch.object(finder, "IS_MAC", False):
+            self.assertTrue(finder.best_program(folder, "Cyberpunk 2077").endswith("Cyberpunk2077.exe")
+                            or finder.best_program(folder, "Cyberpunk 2077").endswith("REDprelauncher.exe"))
+            self.make("Hades/Hades.exe", 100); self.make("Hades/EasyAntiCheat_Setup.exe", 999)
+            self.assertTrue(finder.best_program(os.path.join(self.d, "Hades"), "Hades").endswith("Hades.exe"))
+
+    def test_steam_games_are_found(self):
+        lib = os.path.join(self.d, "SteamLibrary")
+        os.makedirs(os.path.join(lib, "steamapps", "common"))
+        with open(os.path.join(lib, "steamapps", "appmanifest_1245620.acf"), "w") as f:
+            f.write('"AppState"\n{\n\t"appid"\t"1245620"\n\t"name"\t"ELDEN RING"\n\t"installdir"\t"ELDEN RING"\n}\n')
+        with open(os.path.join(lib, "steamapps", "appmanifest_228980.acf"), "w") as f:
+            f.write('"AppState"\n{\n\t"name"\t"Steamworks Common Redistributables"\n\t"installdir"\t"Steamworks Shared"\n}\n')
+        self.make("SteamLibrary/steamapps/common/ELDEN RING/Game/eldenring.exe", 300)
+        self.make("SteamLibrary/steamapps/common/ELDEN RING/Game/start_protected_game.exe", 20)
+        with mock.patch.object(finder, "IS_WIN", True), mock.patch.object(finder, "IS_MAC", False), \
+                mock.patch.object(finder, "steam_roots", return_value=[lib]), \
+                mock.patch.dict(os.environ, {"ProgramData": os.path.join(self.d, "none")}):
+            games = finder.installed(running={"eldenring.exe"})
+        self.assertEqual([(g["name"], g["source"], g["exe"], g["running"]) for g in games],
+                         [("ELDEN RING", "Steam", "eldenring.exe", True)])
+
+    def test_epic_games_are_found(self):
+        pd = os.path.join(self.d, "ProgramData")
+        man = os.path.join(pd, "Epic", "EpicGamesLauncher", "Data", "Manifests")
+        os.makedirs(man)
+        exe = self.make("Epic/Fortnite/FortniteClient-Win64-Shipping.exe")
+        with open(os.path.join(man, "abc.item"), "w") as f:
+            json.dump({"DisplayName": "Fortnite", "InstallLocation": os.path.join(self.d, "Epic", "Fortnite"),
+                       "LaunchExecutable": "FortniteClient-Win64-Shipping.exe"}, f)
+        with mock.patch.object(finder, "IS_WIN", True), mock.patch.object(finder, "IS_MAC", False), \
+                mock.patch.object(finder, "steam_roots", return_value=[]), mock.patch.dict(os.environ, {"ProgramData": pd}):
+            games = finder.installed()
+        self.assertEqual([(g["name"], g["source"], g["path"]) for g in games], [("Fortnite", "Epic Games", exe)])
+
+    def test_steam_library_folders_file(self):
+        root = os.path.join(self.d, "Steam"); other = os.path.join(self.d, "D", "SteamLibrary")
+        for r in (root, other):
+            os.makedirs(os.path.join(r, "steamapps"))
+        with open(os.path.join(root, "steamapps", "libraryfolders.vdf"), "w") as f:
+            f.write('"libraryfolders"\n{\n "0" { "path" "%s" }\n "1" { "path" "%s" }\n}' % (root, other))
+        with mock.patch.object(finder, "IS_WIN", False), mock.patch.object(finder, "IS_MAC", True), \
+                mock.patch.object(finder.os.path, "expanduser", lambda p: root if "Steam" in p else p):
+            self.assertEqual(finder.steam_roots(), [root, other])
+
+    def test_running_list_skips_system_programs(self):
+        names = finder.running_list({"svchost.exe", "explorer.exe", "valorant.exe", "discord.exe", "kernel_task"})
+        self.assertEqual([n["name"] for n in names], ["discord", "valorant"])
+
+    def test_api(self):
+        TestAPI.setUpClass.__func__(TestGameFinder)
+        try:
+            app.manager.cfg["account"] = {"id": "1"}; app.manager.cfg["auth"] = {"access_token": "t"}
+            self.make("Games/Hollow Knight/hollow_knight.x86_64")
+            code, j = TestAPI.call(self, "/api/finder/browse")
+            self.assertEqual(code, 200); self.assertIn("roots", j)
+            code, j = TestAPI.call(self, "/api/finder/browse?path=" + urllib.parse.quote(os.path.join(self.d, "Games", "Hollow Knight")))
+            self.assertEqual(code, 200)
+            self.assertEqual([p["exe"] for p in j["programs"]], ["hollow_knight.x86_64"])
+            code, j = TestAPI.call(self, "/api/finder/browse?path=" + urllib.parse.quote(os.path.join(self.d, "nope")))
+            self.assertEqual(code, 400)
+            with mock.patch.object(games_db, "search", return_value=([{"name": "Hollow Knight"}], [])):
+                code, j = TestAPI.call(self, "/api/link_path", {"path": j.get("path") or os.path.join(self.d, "Games", "Hollow Knight", "hollow_knight.x86_64")})
+            self.assertEqual((code, j["exe"], j["results"][0]["name"]), (200, "hollow_knight.x86_64", "Hollow Knight"))
+            code, j = TestAPI.call(self, "/api/link_path", {"path": "/no/such/game.exe"})
+            self.assertEqual(code, 400)
+            app.manager.cfg["account"] = None
+            self.assertEqual(TestAPI.call(self, "/api/finder/installed")[0], 401)
+        finally:
+            app.manager.cfg["account"] = None
+            TestAPI.tearDownClass.__func__(TestGameFinder)
 
 
 if __name__ == "__main__":
