@@ -27,7 +27,9 @@ jobs:
           if [ "v$V" != "${GITHUB_REF_NAME}" ]; then echo "::error::Tag ${GITHUB_REF_NAME} but app.py says $V. Change APP_VERSION first."; exit 1; fi
           python tools/release_notes.py "$V" > /dev/null
       - name: Unit tests
-        run: python -m unittest discover tests -v
+        run: |
+          pip install pillow
+          python -m unittest discover tests -v
       - name: Control panel click-through
         run: |
           pip install playwright
