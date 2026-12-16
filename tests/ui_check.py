@@ -357,16 +357,31 @@ with sync_playwright() as pw:
     pg.click("[data-page=library]"); pg.wait_for_timeout(300)
     open_menu_item("Grand Theft Auto VI", "Change poster")
     pg.wait_for_selector("#ppGrid .pp .rotb", state="attached", timeout=8000)
-    urls = pg.eval_on_selector_all("#ppGrid .pp[data-u]", "els => els.map(e => e.dataset.u).filter(u => u.startsWith('https://'))")[:2]
-    for u_ in urls:
+    urls = []
+    for kind in ("posters", "gifs"):                     # one poster and one GIF take turns
+        pg.click('#ppKind button[data-v="%s"]' % kind); pg.wait_for_timeout(300)
+        u_ = pg.eval_on_selector_all("#ppGrid .pp[data-u]", "els => els.map(e => e.dataset.u).filter(u => u.startsWith('https://'))")[0]
         pg.locator('#ppGrid .pp[data-u="%s"]' % u_).hover()
         pg.locator('#ppGrid .pp[data-u="%s"] .rotb' % u_).click()
         pg.wait_for_timeout(300)
+        urls.append(u_)
     check("↻ adds posters to the rotation", len(urls) == 2 and T.read_json(app.CONFIG_PATH)["library"][0].get("rotation") == urls
-          and pg.locator("#ppGrid .rotb.on").count() == 2)
+          and pg.locator("#ppGrid .rotb.on").count() == 1 and urls[1].endswith(".gif"),
+          repr((urls, T.read_json(app.CONFIG_PATH)["library"][0].get("rotation"), T.read_json(app.CONFIG_PATH)["library"][0].get("name"), pg.locator("#ppGrid .rotb.on").count())))
     check("clicking ↻ doesn't pick the poster", pg.is_disabled("#ppSave"))
-    pg.click('#ppTabs button[data-k="animated"]'); pg.wait_for_timeout(300)
-    check("Animated tab lists moving posters", pg.locator("#ppGrid .pp .badge.anim").count() >= 1 and "moving.gif" in pg.inner_html("#ppGrid"))
+    pg.click('#ppKind button[data-v="posters"]'); pg.wait_for_timeout(300)
+    check("Posters don't mix in GIFs", "moving.gif" not in pg.inner_html("#ppGrid"))
+    pg.click('#ppKind button[data-v="gifs"]'); pg.wait_for_timeout(300)
+    check("GIFs: animated posters come first", pg.locator("#ppGrid .pp .badge.anim").count() >= 1 and "moving.gif" in pg.inner_html("#ppGrid"))
+    pg.click('#ppTabs button[data-k="glow"]'); pg.wait_for_timeout(300)
+    check("GIFs: glowing versions of your poster", pg.locator("#ppGrid .pp.glow").count() == 5)
+    if shots:
+        pg.locator("#pp .sheet").screenshot(path=os.path.join(shots, "11c-glow.png"))
+    pg.locator('#ppGrid .pp.glow[data-glow="ice"]').click()
+    check("picking a glow can be saved", not pg.is_disabled("#ppSave"))
+    pg.click('#ppTabs button[data-k="gifyours"]'); pg.wait_for_timeout(200)
+    check("GIFs: paste or upload your own GIF", pg.is_visible("#ppYours") and "gif" in pg.get_attribute("#ppLink", "placeholder"))
+    pg.click('#ppKind button[data-v="posters"]'); pg.wait_for_timeout(200)
     pg.click("#ppClose"); pg.wait_for_selector("#pp.on", state="hidden", timeout=4000)
     pg.locator("#libGrid .card", has_text="Grand Theft Auto VI").first.click()
     pg.click("[data-page=customize]"); pg.wait_for_timeout(400)

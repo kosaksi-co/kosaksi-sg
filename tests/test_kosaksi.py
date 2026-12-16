@@ -1,5 +1,6 @@
 """Automated tests for kosaksi.co. Run:  python -m unittest discover tests -v
 No network and no real Discord needed: a fake Discord and recorded database answers stand in."""
+import io
 import json
 import os
 import plistlib
@@ -28,6 +29,7 @@ import app                                   # noqa: E402
 import discord_auth                          # noqa: E402
 import dna                                   # noqa: E402
 import finder                                # noqa: E402
+import glow                                  # noqa: E402
 import games_db                              # noqa: E402
 import journal                               # noqa: E402
 import stats                                 # noqa: E402
@@ -1800,6 +1802,47 @@ class TestGameFinder(unittest.TestCase):
         finally:
             app.manager.cfg["account"] = None
             TestAPI.tearDownClass.__func__(TestGameFinder)
+
+
+
+class TestGlow(unittest.TestCase):
+    POSTER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "posters", "neon-city.png")
+
+    def test_makes_a_looping_square_gif(self):
+        from PIL import Image
+        with open(self.POSTER, "rb") as f:
+            gif = glow.make(f.read(), "ice", size=200, frames=6)
+        im = Image.open(io.BytesIO(gif))
+        self.assertEqual((im.format, im.size, im.n_frames, im.info.get("loop")), ("GIF", (200, 200), 6, 0))
+
+    def test_on_and_off(self):
+        wipe_config()
+        with mock.patch.object(threading.Thread, "start", lambda *a, **k: None):
+            m = app.PresenceManager()
+        m.cfg["library"] = [{"uid": "g", "name": "Elden Ring", "poster": "https://x/p.png", "custom_image": "https://x/mine.png"}]
+        uploads = []
+        with open(self.POSTER, "rb") as f:
+            png = f.read()
+        with mock.patch.object(app, "fetch_image", return_value=png) as fetch, \
+                mock.patch.object(games_db, "upload_image", side_effect=lambda d: uploads.append(d) or "https://files.catbox.moe/g%d.gif" % len(uploads)), \
+                mock.patch.object(glow, "make", side_effect=lambda b, s: b"GIF89a" + s.encode()):
+            m.set_glow("g", "neon")
+            g = m.cfg["library"][0]
+            self.assertEqual((g["custom_image"], g["glow_source"], g["glow_style"]), ("https://files.catbox.moe/g1.gif", "https://x/mine.png", "neon"))
+            fetch.assert_called_with("https://x/mine.png")                     # glows your own pick, not the default
+            m.set_glow("g", "gold")                                             # restyle: still from the original
+            fetch.assert_called_with("https://x/mine.png")
+            m.set_glow("g", "neon")
+            self.assertEqual(len(uploads), 3)
+            m.set_glow("g", "off")
+            self.assertEqual(g["custom_image"], "https://x/mine.png")
+            self.assertNotIn("glow_style", g)
+            m.set_glow("g", "ice"); m.set_poster("g", "https://x/other.png")    # picking a new poster ends the glow
+            self.assertNotIn("glow_style", g)
+            with self.assertRaises(ValueError):
+                m.set_glow("g", "rainbow")
+            with self.assertRaises(KeyError):
+                m.set_glow("nope", "neon")
 
 
 if __name__ == "__main__":

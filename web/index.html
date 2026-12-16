@@ -537,6 +537,18 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
 .card .golive.stop{background:rgba(240,71,71,.9);color:#fff}
 .card:hover .golive{opacity:1;transform:none}
 .card .exe.play{background:var(--ok);color:#03140a}
+
+/* Posters / GIFs switch and the glow tiles */
+#ppKind{margin:0 0 10px;max-width:280px}
+.pp.glow{overflow:visible;border-color:transparent}
+.pp.glow .gl{position:absolute;inset:-4px;border-radius:13px;z-index:0;background:conic-gradient(from var(--ga,0deg),var(--g1),var(--g2),var(--g1));animation:glowSpin 2.4s linear infinite,glowPulse 1.8s ease-in-out infinite;filter:blur(0)}
+.pp.glow .gl::after{content:"";position:absolute;inset:-6px;border-radius:16px;background:inherit;filter:blur(12px);opacity:.75}
+.pp.glow img{position:relative;z-index:1;border-radius:9px}
+.pp.glow .name{z-index:2;border-radius:0 0 9px 9px}
+@property --ga{syntax:"<angle>";inherits:false;initial-value:0deg}
+@keyframes glowSpin{to{--ga:360deg}}
+@keyframes glowPulse{0%,100%{opacity:.75}50%{opacity:1}}
+.ppprevgif{position:relative}
 </style>
 </head>
 <body>
@@ -866,6 +878,7 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
   </header>
   <div class="ppbody">
     <div style="min-width:0">
+      <div class="seg" id="ppKind"><button data-v="posters" class="on">Posters</button><button data-v="gifs">GIFs</button></div>
       <div class="tabs" id="ppTabs"></div>
       <div id="ppDesignOpts" class="studio-opts" style="display:none">
         <label class="chk"><input type="checkbox" id="ppTitleOn" checked> Put the game's name on it</label>
@@ -1458,7 +1471,8 @@ $("#wizSave").onclick=async()=>{
 /* ---------- choose a poster / backdrop (Letterboxd-style) ---------- */
 let PP={}, BUILTIN=[];
 const MODES={
-  poster:{kicker:"Select your preferred poster", tabs:[["all","All"],["official","Official"],["community","Community"],["animated","Animated"],["designs","✦ kosaksi.co designs"],["yours","Your own"]]},
+  poster:{kicker:"Select your preferred poster", tabs:[["all","All"],["official","Official"],["community","Community"],["designs","✦ kosaksi.co designs"],["yours","Your own"]]},
+  gifs:{kicker:"Select a moving poster", tabs:[["animated","Animated posters"],["glow","Glowing"],["gifyours","Your own GIF"]]},
   backdrop:{kicker:"Select your preferred backdrop", tabs:[["all","All"],["official","Official art"],["shots","Screenshots"],["community","Community"],["yours","Your own"]]}};
 function gDefault(g,mode){ return mode==="poster" ? (g.poster||"") : (g.artwork||g.header||g.background||""); }
 function gCurrent(g,mode){ return mode==="poster" ? (g.custom_image||g.poster||"") : (g.backdrop||gDefault(g,"backdrop")); }
@@ -1471,6 +1485,7 @@ async function openArt(game, mode, onSave){
   $("#lbMeta").textContent=[game.year, game.genres, game.source&&game.source!=="Custom"?"art from "+game.source+" and more":""].filter(Boolean).join(" · ");
   $("#lbThumb").classList.toggle("wide",mode==="backdrop");
   $("#lbSyn").textContent=""; if(game.source!=="Custom") gameInfo(game).then(i=>{ if(PP.game===game&&i) $("#lbSyn").textContent=i.synopsis||""; });
+  $("#ppKind").style.display = mode==="poster" ? "" : "none"; segSet("#ppKind","posters");
   $("#ppTabs").innerHTML=m.tabs.map(([k,l])=>`<button data-k="${k}">${l}</button>`).join("");
   $("#ppPrevPoster").style.display=mode==="poster"?"":"none"; $("#ppPrevBack").style.display=mode==="backdrop"?"":"none";
   $("#ppDropHint").textContent = mode==="poster" ? "PNG, JPG, GIF or WebP · up to 8 MB · 2:3 or square looks best" : "PNG, JPG, GIF or WebP · up to 8 MB · wide (16:9) looks best";
@@ -1486,13 +1501,17 @@ async function openArt(game, mode, onSave){
 }
 function openPoster(game,onSave){ return openArt(game,"poster",onSave); }
 function ppTab(k){ PP.kind=k; $$("#ppTabs button").forEach(b=>b.classList.toggle("on",b.dataset.k===k));
-  $("#ppYours").style.display=k==="yours"?"":"none"; $("#ppGrid").style.display=k==="yours"?"none":"";
+  const yours = k==="yours"||k==="gifyours";
+  $("#ppYours").style.display=yours?"":"none"; $("#ppGrid").style.display=yours?"none":"";
+  $("#ppDropHint").textContent = k==="gifyours" ? "A .gif up to 8 MB · or paste a GIF's link below (on Tenor or GIPHY: right-click the GIF → Copy image address)"
+    : PP.mode==="poster" ? "PNG, JPG, GIF or WebP · up to 8 MB · 2:3 or square looks best" : "PNG, JPG, GIF or WebP · up to 8 MB · wide (16:9) looks best";
+  $("#ppLink").placeholder = k==="gifyours" ? "https://…/something.gif" : "https://…";
   $("#ppDesignOpts").style.display=k==="designs"?"":"none"; ppRender(); }
 function ppPool(){
   /* this game's images for the current mode, best first, with the default always present */
   const it=PP.items, P=PP.mode==="poster";
   const pick=k=>it.filter(i=>k(i));
-  let pool = P ? [...pick(i=>i.kind==="official"), ...pick(i=>i.kind==="poster"||i.kind==="custom"), ...pick(i=>i.kind==="community"), ...pick(i=>i.kind==="animated")]
+  let pool = P ? [...pick(i=>i.kind==="official"), ...pick(i=>i.kind==="poster"||i.kind==="custom"), ...pick(i=>i.kind==="community"), ...(PP.kind==="animated" ? pick(i=>i.kind==="animated") : [])]
                : [...pick(i=>i.kind==="wide"&&i.source!=="SteamGridDB"), ...pick(i=>i.kind==="wide"&&i.source==="SteamGridDB"), ...pick(i=>i.kind==="shot")];
   if(PP.def && !pool.some(i=>i.url===PP.def)) pool.unshift({url:PP.def, thumb:PP.def, kind:P?"official":"wide", source:PP.game.source||"Default", label:""});
   if(PP.cur && !pool.some(i=>i.url===PP.cur)) pool.unshift({url:PP.cur, thumb:PP.cur, kind:"custom", source:"Yours", label:""});
@@ -1526,6 +1545,7 @@ function ppRender(){
         <img src="${esc(p.preview)}" loading="lazy">${p.match&&p.match.length?'<span class="badge off">MATCH</span>':""}<span class="name">${esc(p.name)}</span></div>`).join("")}</div>`;
     return ppFoot();
   }
+  if(PP.kind==="glow"){ g.innerHTML = glowTiles(); return ppFoot(); }
   if(!PP.artReady && !PP.cur){ g.innerHTML='<div class="empty"><span class="spin"></span> Finding this game\'s '+(P?"posters":"backdrops")+'…</div>'; return ppFoot(); }
   const pool=ppPool();
   const animNote = PP.kind==="animated" ? '<p class="hint" style="margin:0 0 10px">Moving posters made by the SteamGridDB community. Discord plays most of them; if one shows as a still picture on your profile, pick another.</p>' : "";
@@ -1542,7 +1562,7 @@ document.addEventListener("click", async e=>{
     const {game,mode,onSave}=PP; await openArt(game,mode,onSave); ppTab("community"); toast("Community posters are on.");
   }catch(err){ toast(err.message,true); }
 });
-function ppSelUrl(){ const s=PP.sel; return s.type==="url"?s.url : s.type==="made"?(PP.made[s.i]||{}).thumb : s.type==="builtin"?(s.titled||s.preview) : s.type==="file"?s.data : ""; }
+function ppSelUrl(){ const s=PP.sel; return s.type==="glow"?s.base : s.type==="url"?s.url : s.type==="made"?(PP.made[s.i]||{}).thumb : s.type==="builtin"?(s.titled||s.preview) : s.type==="file"?s.data : ""; }
 function ppFoot(){
   const changed = !(PP.sel.type==="url" && PP.sel.url===PP.cur);
   $("#ppSave").disabled=!changed || !ppSelUrl();
@@ -1555,6 +1575,19 @@ function ppPreview(){
   else { $("#ppBack").style.backgroundImage=bg; $("#lbThumb").style.backgroundImage=bg;
     const p=PP.game.custom_image||PP.game.poster; $("#ppBackPoster").style.backgroundImage=p?`url("${p}")`:""; }
   ppFoot();
+}
+
+const GLOWS=[["neon","Neon","#ff4fa3","#ffb347"],["ice","Ice","#5ee7ff","#b388ff"],["gold","Gold","#f5c451","#ff7a1a"],["toxic","Toxic","#39ff88","#00d4ff"],["blood","Blood","#ff2a3d","#ff9a3c"]];
+$("#ppKind").onclick=e=>{ const b=e.target.closest("button"); if(!b) return; segSet("#ppKind",b.dataset.v);
+  const m = MODES[b.dataset.v==="gifs" ? "gifs" : "poster"];
+  $("#lbKicker").textContent=m.kicker;
+  $("#ppTabs").innerHTML=m.tabs.map(([k,l])=>`<button data-k="${k}">${l}</button>`).join("");
+  ppTab(m.tabs[0][0]); };
+function glowTiles(){
+  const base = (PP.game.glow_source || PP.cur || PP.def);
+  if(!base) return `<div class="empty">Pick a poster first, then come back to make it glow.</div>`;
+  return `<p class="hint" style="margin:0 0 10px">Your poster with a moving neon frame. It plays on your Discord card.</p><div class="lbgrid">` +
+    GLOWS.map(([id,label,a,b])=>`<div class="pp glow ${PP.sel.type==="glow"&&PP.sel.style===id?"on":""}" data-glow="${id}" style="--g1:${a};--g2:${b}"><span class="gl"></span><img src="${esc(base)}"><span class="name">${label}</span></div>`).join("") + `</div>`;
 }
 function ppSelect(sel){ PP.sel=sel; ppRender(); ppPreview(); }
 $("#ppTabs").onclick=e=>{ const b=e.target.closest("button"); if(b) ppTab(b.dataset.k); };
@@ -1569,6 +1602,7 @@ $("#ppGrid").onclick=async e=>{
   const c=e.target.closest(".pp"); if(!c) return;
   if(c.dataset.u) return ppSelect({type:"url", url:c.dataset.u});
   if(c.dataset.made) return ppSelect({type:"made", i:+c.dataset.made});
+  if(c.dataset.glow) return ppSelect({type:"glow", style:c.dataset.glow, base:(PP.game.glow_source||PP.cur||PP.def)});
   if(c.dataset.theme){ const p=BUILTIN.find(x=>x.id===c.dataset.theme); const sel={type:"builtin", id:p.id, preview:p.preview, titled:null};
     if($("#ppTitleOn").checked){ try{ await document.fonts.ready; const img=await loadImg(p.preview); const [cv,x]=canvas(); x.drawImage(img,0,0,600,900);
       drawTitle(x,PP.game.name,segGet("#ppFont"),735); sel.titled=cv.toDataURL("image/png"); }catch(err){} }
@@ -1599,6 +1633,15 @@ $("#ppSave").onclick=async()=>{
     else if(s.type==="made") url=(await api("/api/upload",{data:PP.made[s.i].canvas.toDataURL("image/jpeg",.92)})).url;
     else if(s.type==="builtin") url= s.titled ? (await api("/api/upload",{data:s.titled})).url : (await api("/api/builtin/use",{id:s.id})).url;
     else if(s.type==="file") url=(await api("/api/upload",{data:s.data})).url;
+    else if(s.type==="glow"){
+      b.innerHTML='<span class="spin"></span> Making it glow…';
+      const inLib=(S.library||[]).some(x=>x.uid===PP.game.uid);
+      if(inLib){ const j=await api("/api/glow",{uid:PP.game.uid, style:s.style}); S.library=j.library;
+        const g=S.library.find(x=>x.uid===PP.game.uid);
+        if(sel&&sel.uid===PP.game.uid&&g){ Object.assign(sel,{custom_image:g.custom_image,glow_source:g.glow_source,glow_style:g.glow_style,style:"poster"}); fillForm(); preview(); gpage(); }
+        renderLib(); refresh(); toast("Your poster glows now"+(S.current&&S.current.uid===PP.game.uid?", on Discord too.":".")); ppClose(); return; }
+      url=(await api("/api/glow",{url:s.base, style:s.style})).url;
+    }
     if(!url) return;
     await PP.onSave(url === PP.def ? "" : url);       // choosing the default is the same as resetting
     ppClose();
