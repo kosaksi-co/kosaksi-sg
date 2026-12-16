@@ -7,17 +7,19 @@ exec > >(tee "$LOG") 2>&1
 set -e
 echo "kosaksi.co: building the Mac app ($(uname -m))..."
 WORK="$(mktemp -d /tmp/kosaksi-build.XXXX)"
-cp -R "$HERE/app.py" "$HERE/discord_ipc.py" "$HERE/discord_auth.py" "$HERE/games_db.py" "$HERE/updater.py" "$HERE/dna.py" "$HERE/journal.py" "$HERE/stats.py" "$HERE/tray.py" "$HERE/finder.py" "$HERE/glow.py" "$HERE/web" "$HERE/assets" "$WORK/"
+cp -R "$HERE/app.py" "$HERE/discord_ipc.py" "$HERE/discord_auth.py" "$HERE/games_db.py" "$HERE/updater.py" "$HERE/dna.py" "$HERE/journal.py" "$HERE/stats.py" "$HERE/tray.py" "$HERE/appwindow.py" "$HERE/finder.py" "$HERE/glow.py" "$HERE/web" "$HERE/assets" "$WORK/"
 cd "$WORK"
 PY=$(command -v python3)
 echo "Using $PY ($($PY --version))"
 $PY -m venv venv
 source venv/bin/activate
-pip install --quiet --upgrade pip pyinstaller certifi pystray pillow
+pip install --quiet --upgrade pip pyinstaller certifi pystray pillow pywebview
 pyinstaller --noconfirm --windowed --name kosaksi.co --icon assets/icon.icns \
   --add-data "web:web" --add-data "assets/posters:assets/posters" --add-data "assets/icon.png:assets" --hidden-import pystray._darwin \
+  --collect-data webview --hidden-import webview.platforms.cocoa --hidden-import WebKit --hidden-import Quartz \
+  --hidden-import Security --hidden-import UniformTypeIdentifiers \
   --osx-bundle-identifier co.kosaksi.app --collect-data certifi app.py
-plutil -insert LSUIElement -bool true dist/kosaksi.co.app/Contents/Info.plist
+plutil -replace NSHighResolutionCapable -bool true dist/kosaksi.co.app/Contents/Info.plist
 codesign --force --deep --sign - dist/kosaksi.co.app
 mkdir dmg && cp -R dist/kosaksi.co.app dmg/ && ln -s /Applications dmg/Applications
 ARCH=$([ "$(uname -m)" = "arm64" ] && echo apple-silicon || echo intel)

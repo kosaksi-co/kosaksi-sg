@@ -549,6 +549,12 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
 @keyframes glowSpin{to{--ga:360deg}}
 @keyframes glowPulse{0%,100%{opacity:.75}50%{opacity:1}}
 .ppprevgif{position:relative}
+/* ---------------- Inside kosaksi.co's own app window: behave like an app, not a web page ---------------- */
+html.native, html.native body{ -webkit-user-select:none; user-select:none; overscroll-behavior:none; }
+html.native input, html.native textarea, html.native [contenteditable], html.native .selectable{ -webkit-user-select:text; user-select:text; }
+html.native img, html.native a{ -webkit-user-drag:none; }
+html.native a:not([target]){ cursor:default; }
+html.native ::selection{ background:rgba(255,79,163,.35); }
 </style>
 </head>
 <body>
@@ -1133,6 +1139,22 @@ code{font-family:'JetBrains Mono';font-size:12px;background:rgba(255,255,255,.06
   };
   window.EMBLEMS = E;
   window.emblem = id => E[id] || frame("#ff4fa3", "#ffb347", `<circle cx="60" cy="60" r="20" stroke="var(--c)" stroke-width="2"/>`);
+})();
+</script>
+<script>
+// Inside kosaksi.co's own window (not a browser tab): no web-page habits
+(function(){
+  const native = new URLSearchParams(location.search).has("app") || !!window.pywebview;
+  if(!native) return;
+  document.documentElement.classList.add("native");
+  const editable = t => t && t.closest && t.closest("input,textarea,[contenteditable],.selectable");
+  addEventListener("contextmenu", e => { if(!editable(e.target)) e.preventDefault(); });
+  addEventListener("dragstart", e => { if(e.target.tagName==="IMG" || e.target.tagName==="A") e.preventDefault(); });
+  addEventListener("keydown", e => {
+    const k = e.key.toLowerCase(), mod = e.metaKey || e.ctrlKey;
+    if(k==="f5" || (mod && (k==="r" || k==="p" || k==="=" || k==="+" || k==="-" || k==="0"))) e.preventDefault();
+  }, true);
+  addEventListener("wheel", e => { if(e.ctrlKey) e.preventDefault(); }, {passive:false});
 })();
 </script>
 <script>

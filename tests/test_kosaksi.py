@@ -10,6 +10,7 @@ import sys
 import tempfile
 import threading
 import time
+import types
 import unittest
 import urllib.error
 import urllib.parse
@@ -26,6 +27,7 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import app                                   # noqa: E402
+import appwindow                             # noqa: E402
 import discord_auth                          # noqa: E402
 import dna                                   # noqa: E402
 import finder                                # noqa: E402
@@ -1706,6 +1708,147 @@ class TestAnimatedPosters(unittest.TestCase):
             items = games_db.sgdb_art("Grand Theft Auto V", 271590, "sgdbkey")
         self.assertTrue(items and not any(i["kind"] == "animated" for i in items))
 
+
+
+class FakeEvent:
+    def __init__(self):
+        self.items = []
+
+    def __iadd__(self, f):
+        self.items.append(f)
+        return self
+
+    def fire(self):
+        vals = [f() for f in self.items]
+        return any(v is False for v in vals)     # pywebview: a False from a handler cancels
+
+
+class FakeWebviewWindow:
+    def __init__(self, **kw):
+        self.kw = kw
+        self.calls = []
+        self.events = types.SimpleNamespace(closing=FakeEvent(), loaded=FakeEvent())
+
+    def show(self): self.calls.append("show")
+    def hide(self): self.calls.append("hide")
+    def restore(self): self.calls.append("restore")
+    def destroy(self): self.calls.append("destroy")
+
+
+def fake_webview():
+    made, started = [], []
+    m = types.ModuleType("webview")
+    m.settings = {}
+
+    def create_window(title, url=None, **kw):
+        w = FakeWebviewWindow(title=title, url=url, **kw)
+        made.append(w)
+        return w
+    m.create_window = create_window
+    m.start = lambda func=None, **kw: started.append((func, kw)) or (func and func())
+    return m, made, started
+
+
+class TestAppWindow(unittest.TestCase):
+    """kosaksi.co opens in its own native window, not a browser tab."""
+
+    def setUp(self):
+        self.wv, self.made, self.started = fake_webview()
+        p = mock.patch.dict(sys.modules, {"webview": self.wv}); p.start(); self.addCleanup(p.stop)
+
+    def test_a_real_window_not_a_tab(self):
+        w = appwindow.AppWindow("http://127.0.0.1:7878", None)
+        with mock.patch.object(appwindow.sys, "platform", "win32"):
+            self.assertTrue(w.run())
+        win = self.made[0]
+        self.assertEqual(win.kw["title"], "kosaksi.co")
+        self.assertEqual(win.kw["url"], "http://127.0.0.1:7878/?app=1")          # the panel knows it's an app
+        self.assertEqual((win.kw["width"], win.kw["height"]), appwindow.SIZE)
+        self.assertEqual(win.kw["min_size"], appwindow.MIN_SIZE)
+        self.assertEqual(win.kw["background_color"], appwindow.BACKGROUND)     # no white flash
+        self.assertFalse(win.kw["zoomable"])
+        self.assertFalse(win.kw["hidden"])
+        self.assertEqual(self.started[0][1]["gui"], "edgechromium")             # Windows: Edge WebView2
+        self.assertFalse(self.started[0][1]["private_mode"])                    # keeps its own settings
+        self.assertTrue(self.wv.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"])     # Discord login stays in your browser
+
+    def test_close_hides_and_keeps_running_quit_really_quits(self):
+        w = appwindow.AppWindow("http://x", None)
+        with mock.patch.object(appwindow.sys, "platform", "win32"):
+            w.run()
+        win = self.made[0]
+        self.assertTrue(win.events.closing.fire())                 # close button: cancelled...
+        self.assertIn("hide", win.calls)                           # ...and the window hides
+        self.assertTrue(w.show())
+        self.assertEqual(win.calls[-2:], ["show", "restore"])
+        w.quitting = True
+        self.assertFalse(win.events.closing.fire())                # Quit: really closes
+
+    def test_started_with_the_computer_starts_hidden(self):
+        w = appwindow.AppWindow("http://x", None)
+        with mock.patch.object(appwindow.sys, "platform", "win32"):
+            w.run(hidden=True)
+        self.assertTrue(self.made[0].kw["hidden"])
+
+    def test_no_window_library_falls_back(self):
+        w = appwindow.AppWindow("http://x", None)
+        self.wv.create_window = mock.Mock(side_effect=RuntimeError("no WebView2"))
+        self.assertFalse(w.run())
+        self.assertFalse(w.show())
+
+    def test_built_app_runs_as_an_app(self):
+        server = mock.Mock()
+        runs = []
+        with mock.patch.object(app, "FROZEN", True), mock.patch.object(app.sys, "platform", "win32"), \
+                mock.patch.object(app.sys, "argv", ["kosaksi.co"]), \
+                mock.patch.object(tray, "available", return_value=False), \
+                mock.patch.object(app.threading, "Thread") as T, \
+                mock.patch.object(appwindow.AppWindow, "run", lambda self, started=None, hidden=False: runs.append(hidden) or True):
+            self.assertTrue(app.run_as_app(server, "http://127.0.0.1:7878"))
+        self.assertEqual(runs, [False])
+        T.assert_any_call(target=server.serve_forever, daemon=True)            # the server moves off the main thread
+        self.assertIsNotNone(app.APP_WINDOW)
+        app.APP_WINDOW = None
+
+    def test_source_code_keeps_the_old_way(self):
+        with mock.patch.object(app, "FROZEN", False), mock.patch.object(app.sys, "argv", ["app.py"]):
+            self.assertFalse(app.run_as_app(mock.Mock(), "http://x"))
+
+    def test_window_that_fails_falls_back_to_the_old_way(self):
+        with mock.patch.object(app, "FROZEN", True), mock.patch.object(app.sys, "platform", "darwin"), \
+                mock.patch.object(app.sys, "argv", ["kosaksi.co"]), mock.patch.object(app.threading, "Thread"), \
+                mock.patch.object(appwindow.AppWindow, "run", return_value=False):
+            self.assertFalse(app.run_as_app(mock.Mock(), "http://x"))
+        self.assertIsNone(app.APP_WINDOW)
+
+    def test_opening_it_again_brings_the_window_back(self):
+        app.APP_WINDOW = mock.Mock()
+        app.APP_WINDOW.show.return_value = True
+        try:
+            with mock.patch.object(app, "open_window") as ow:
+                self.assertTrue(app.show_app_window())
+            ow.assert_not_called()
+            app.APP_WINDOW.show.assert_called_once()
+        finally:
+            app.APP_WINDOW = None
+        with mock.patch.object(app, "open_window") as ow:              # no window: the old browser window
+            self.assertFalse(app.show_app_window("http://x"))
+        ow.assert_called_once_with("http://x")
+
+    def test_second_launch_asks_the_running_copy(self):
+        class Resp:
+            def __enter__(self): return self
+            def __exit__(self, *a): pass
+            def read(self): return b'{"ok": true}'
+        seen = {}
+        def fake_open(req, timeout=0):
+            seen["url"], seen["method"] = req.full_url, req.get_method()
+            return Resp()
+        with mock.patch.object(app.urllib.request, "urlopen", fake_open):
+            self.assertTrue(app.ask_running_copy_to_show("http://127.0.0.1:7878"))
+        self.assertEqual(seen, {"url": "http://127.0.0.1:7878/api/show_window", "method": "POST"})
+        with mock.patch.object(app.urllib.request, "urlopen", side_effect=OSError("refused")):
+            self.assertFalse(app.ask_running_copy_to_show("http://127.0.0.1:7878"))
 
 
 class TestTrayIcon(unittest.TestCase):

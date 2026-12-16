@@ -52,3 +52,21 @@ def run(res_dir, open_window, quit_app, status):
     except Exception as e:
         print("tray icon stopped:", e, file=sys.stderr)
         return False
+
+
+def run_beside_window(res_dir, open_window, quit_app, status):
+    """Mac, with kosaksi.co's own window: the window owns the main thread, so the menu-bar icon is made there too
+    and joins the window's loop."""
+    try:
+        from PyObjCTools import AppHelper
+    except Exception as e:
+        print("tray icon unavailable:", e, file=sys.stderr)
+        return False
+
+    def make():
+        try:
+            build(res_dir, open_window, quit_app, status).run_detached()
+        except Exception as e:
+            print("tray icon unavailable:", e, file=sys.stderr)
+    AppHelper.callAfter(make)
+    return True

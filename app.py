@@ -1,6 +1,6 @@
 """kosaksi.co: show any game on your Discord profile with poster art and a timer.
 
-Run:  python app.py   (then the control panel opens in your browser)
+Run:  python app.py   (then the control panel opens; the built app opens in its own window)
 """
 import base64
 import binascii
@@ -32,6 +32,7 @@ import glow
 import games_db
 import journal
 import stats
+import appwindow
 import tray
 import updater
 from discord_auth import AuthError, DiscordAuth
@@ -1040,7 +1041,7 @@ class Handler(BaseHTTPRequestHandler):
     # updates work without logging in, so a fix for a login problem can always reach you
     OPEN_PATHS = {"/", "/index.html", "/api/builtin", "/api/state", "/api/auth/start", "/auth/callback", "/api/quit",
                   "/api/logout", "/api/updates", "/api/updates/check", "/api/updates/install", "/api/updates/settings",
-                  "/api/updates/seen", "/api/roadmap"}
+                  "/api/updates/seen", "/api/roadmap", "/api/show_window"}
 
     def _need_login(self, path):
         if path in self.OPEN_PATHS or path.startswith("/posters/") or manager.logged_in:
@@ -1176,6 +1177,8 @@ class Handler(BaseHTTPRequestHandler):
         data = self._body()
         if self._need_login(path):
             return
+        if path == "/api/show_window":
+            return self._json({"ok": show_app_window()})
         if path == "/api/auth/start":
             try:
                 url = manager.begin_login()
@@ -1493,6 +1496,17 @@ def selftest():
             ok = False
     else:
         print("community posters: no built-in key in this build")
+    if sys.platform in ("win32", "darwin") and FROZEN:
+        try:
+            engine = appwindow.check()
+            opened = appwindow.smoke()
+            print("app window (%s):" % engine, "opens" if opened else "DID NOT OPEN")
+            ok = ok and opened
+        except Exception as e:
+            print("app window: FAILED", e)
+            ok = False
+    else:
+        print("app window:", "library found" if appwindow.available() else "not installed (opens in the browser)")
     print("SELFTEST", "OK" if ok else "FAILED")
     return 0 if ok else 1
 
@@ -1507,8 +1521,8 @@ def main():
     url = "http://127.0.0.1:%d" % PORT
     server = _bind_or_take_over(url)
     if server is None:
-        # this same version is already running in the background: just open its panel
-        if "--background" not in sys.argv:
+        # this same version is already running in the background: bring its window back
+        if "--background" not in sys.argv and not ask_running_copy_to_show(url):
             open_window(url)
         return
     manager = PresenceManager()
@@ -1517,15 +1531,67 @@ def main():
     threading.Thread(target=watch_announced_update, daemon=True).start()
     threading.Thread(target=manager.move_off_catbox, daemon=True).start()
     print("kosaksi.co is running at %s  (close this window to quit)" % url)
-    if "--no-browser" not in sys.argv and "--background" not in sys.argv:
-        threading.Timer(0.8, lambda: open_window(url)).start()
     try:
-        serve_with_tray(server, url)
+        if not run_as_app(server, url):
+            if "--no-browser" not in sys.argv and "--background" not in sys.argv:
+                threading.Timer(0.8, lambda: open_window(url)).start()
+            serve_with_tray(server, url)
     except KeyboardInterrupt:
         pass
     finally:
         manager.stop()
 
+
+APP_WINDOW = None       # kosaksi.co's own window, when this computer can show one
+
+
+def show_app_window(url=None):
+    """Bring kosaksi.co's window back (tray Open, opening the app again). Falls back to a browser window."""
+    if APP_WINDOW is not None and APP_WINDOW.show():
+        return True
+    open_window(url or "http://127.0.0.1:%d" % PORT)
+    return False
+
+
+def ask_running_copy_to_show(url):
+    try:
+        req = urllib.request.Request(url + "/api/show_window", data=b"{}", method="POST",
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=3) as r:
+            return bool(json.loads(r.read() or b"{}").get("ok"))
+    except Exception:
+        return False
+
+
+def quit_from_window():
+    if APP_WINDOW is not None:
+        APP_WINDOW.quitting = True
+    quit_app()
+
+
+def run_as_app(server, url):
+    """The built app opens in its own native window, with the tray / menu-bar icon beside it.
+    Returns False (nothing started) when this computer can't show the window, so main() carries on the old way."""
+    global APP_WINDOW
+    wanted = (FROZEN or "--window" in sys.argv) and "--no-window" not in sys.argv \
+        and sys.platform in ("win32", "darwin") and appwindow.available()
+    if not wanted:
+        return False
+    APP_WINDOW = appwindow.AppWindow(url, os.path.join(_data_dir(), "window"))
+    hidden = "--background" in sys.argv or "--no-browser" in sys.argv     # started with the computer: tray only
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    use_tray = "--no-tray" not in sys.argv and tray.available()
+    args = (RES, lambda: show_app_window(url), quit_from_window, tray_status)
+    if use_tray and sys.platform == "win32":
+        threading.Thread(target=tray.run, args=args, daemon=True).start()
+
+    def started():
+        if use_tray and sys.platform == "darwin":
+            tray.run_beside_window(*args)          # the menu-bar icon shares the window's main thread
+    if APP_WINDOW.run(started, hidden=hidden):
+        return True
+    APP_WINDOW = None
+    return False
 
 def tray_status():
     g = manager.game if manager else None

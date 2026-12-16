@@ -709,6 +709,25 @@ with sync_playwright() as pw:
     st = pg.evaluate("fetch('/api/library', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'}).then(r => r.status)")
     check("features locked again after logout", st == 401, st)
 
+    # 12. Inside kosaksi.co's own window (?app=1): an app, not a web page
+    pg.goto(URL + "/?app=1")
+    pg.wait_for_timeout(600)
+    check("app window mode is on", pg.evaluate("document.documentElement.classList.contains('native')"))
+    blocked = pg.evaluate("""() => { const e = new MouseEvent('contextmenu', {bubbles:true, cancelable:true});
+        const b = document.querySelector('button'); b.dispatchEvent(e); return e.defaultPrevented; }""")
+    check("no web-page right-click menu on buttons", blocked)
+    allowed = pg.evaluate("""() => { const i = document.createElement('input'); document.body.appendChild(i);
+        const e = new MouseEvent('contextmenu', {bubbles:true, cancelable:true}); i.dispatchEvent(e); i.remove();
+        return !e.defaultPrevented; }""")
+    check("right-click still works in text boxes (paste)", allowed)
+    check("labels aren't selectable like a web page", pg.evaluate("getComputedStyle(document.body).userSelect") == "none")
+    reload_blocked = pg.evaluate("""() => { const e = new KeyboardEvent('keydown', {key:'r', metaKey:true, bubbles:true, cancelable:true});
+        window.dispatchEvent(e); return e.defaultPrevented; }""")
+    check("Cmd/Ctrl+R doesn't reload the app", reload_blocked)
+    pg.goto(URL)
+    pg.wait_for_timeout(400)
+    check("in a normal browser tab it stays a web page", not pg.evaluate("document.documentElement.classList.contains('native')"))
+
     check("no errors in the page", not errors, errors)
     b.close()
 
