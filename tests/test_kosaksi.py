@@ -1102,6 +1102,22 @@ class TestAPI(unittest.TestCase):
             _, j = self.call("/api/link_exe")
         self.assertTrue(j["cancelled"])
 
+    def test_06g_glowing_poster_through_the_real_route(self):
+        """The real glow maker, fed exactly what fetch_image really returns (picture, type)."""
+        poster = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "posters", "neon-city.png")
+        with open(poster, "rb") as f:
+            png = f.read()
+        sent = []
+        with mock.patch.object(app, "fetch_image", return_value=(png, "image/png")), \
+                mock.patch.object(games_db, "upload_image", side_effect=lambda d: sent.append(d) or "https://i.ibb.co/x/g.gif"):
+            code, j = self.call("/api/glow", {"url": "https://example.org/p.png", "style": "neon"})
+        self.assertEqual((code, j.get("url")), (200, "https://i.ibb.co/x/g.gif"))
+        self.assertTrue(sent and sent[0][:6] in (b"GIF89a", b"GIF87a"))
+        with mock.patch.object(app, "fetch_image", side_effect=RuntimeError("boom")):
+            code, j = self.call("/api/glow", {"url": "https://example.org/p.png", "style": "neon"})
+        self.assertEqual(code, 500)                                    # an answer, not a dropped connection
+        self.assertIn("boom", j["error"])
+
     def test_07_library_add_update_remove(self):
         g = {"uid": "exe:gta6.exe", "name": "Grand Theft Auto VI", "exe": "GTA6.exe", "client_id": GAME_ID}
         _, j = self.call("/api/library", {"game": g})
@@ -1878,9 +1894,12 @@ class TestGlow(unittest.TestCase):
         uploads = []
         with open(self.POSTER, "rb") as f:
             png = f.read()
-        with mock.patch.object(app, "fetch_image", return_value=png) as fetch, \
+        def make(b, s):
+            self.assertIsInstance(b, bytes)                                     # the picture itself, not (picture, type)
+            return b"GIF89a" + s.encode()
+        with mock.patch.object(app, "fetch_image", return_value=(png, "image/png")) as fetch, \
                 mock.patch.object(games_db, "upload_image", side_effect=lambda d: uploads.append(d) or "https://files.catbox.moe/g%d.gif" % len(uploads)), \
-                mock.patch.object(glow, "make", side_effect=lambda b, s: b"GIF89a" + s.encode()):
+                mock.patch.object(glow, "make", side_effect=make):
             m.set_glow("g", "neon")
             g = m.cfg["library"][0]
             self.assertEqual((g["custom_image"], g["glow_source"], g["glow_style"]), ("https://files.catbox.moe/g1.gif", "https://x/mine.png", "neon"))

@@ -3,6 +3,9 @@
 Each version's notes appear in the app's **Updates** page and in the "What's new" note after updating.
 Write them for your users: short lines, what they can do now.
 
+## 1.4.7
+- **Glowing posters work.** Picking a glow in Change poster, GIFs, Glowing failed without making the GIF. Fixed.
+
 ## 1.4.6
 - **GIFs and uploads now show on Discord.** Discord wouldn't load pictures from the old upload host and showed a
   question mark instead. Your own GIFs, uploaded posters and glowing posters now go to ImgBB, which Discord shows.

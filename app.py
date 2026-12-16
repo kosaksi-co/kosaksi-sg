@@ -68,7 +68,7 @@ IS_WINDOWS = sys.platform == "win32"
 # kosaksi.co's own Discord Application ID, used for "Log in with Discord" and as the default.
 # Create it once at https://discord.com/developers/applications (name it "kosaksi.co") and paste the ID here.
 KOSAKSI_APP_ID = "1582012219107975180"
-APP_VERSION = "1.4.6"   # a newer kosaksi.co replaces an older one that is still running
+APP_VERSION = "1.4.7"   # a newer kosaksi.co replaces an older one that is still running
 EMBLEM_URL = "https://raw.githubusercontent.com/shanealvin1904/kosaksi.co/main/assets/emblems/%s.png"
 SLEEP_GAP = 90                 # seconds with no tick = the computer slept
 STILL_PLAYING_HOURS = 4        # hand-started sessions ask "Still playing?" and stop after this
@@ -715,7 +715,7 @@ class PresenceManager:
         key = "%s|%s" % (style, source)
         url = cache.get(key)
         if not url:
-            gif = glow.make(fetch_image(source), style)          # slow part: outside the lock
+            gif = glow.make(fetch_image(source)[0], style)       # slow part: outside the lock
             url = games_db.upload_image(gif)
             cache.clear()
             cache[key] = url
@@ -1299,7 +1299,7 @@ class Handler(BaseHTTPRequestHandler):
                     style = str(data.get("style") or "")
                     if style not in glow.STYLES:
                         raise ValueError("Unknown glow style.")
-                    return self._json({"ok": True, "url": games_db.upload_image(glow.make(fetch_image(str(data.get("url") or "")), style))})
+                    return self._json({"ok": True, "url": games_db.upload_image(glow.make(fetch_image(str(data.get("url") or ""))[0], style))})
                 lib = manager.set_glow(str(data.get("uid") or ""), str(data.get("style") or "off"))
                 self._json({"ok": True, "library": lib})
             except KeyError as e:
@@ -1308,6 +1308,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"ok": False, "error": str(e)}, 400)
             except ImportError:
                 self._json({"ok": False, "error": "Glow needs a newer kosaksi.co."}, 500)
+            except Exception as e:                         # never drop the connection: say what went wrong
+                self._json({"ok": False, "error": "Couldn't make the glowing poster (%s)." % e}, 500)
         elif path == "/api/still_playing":
             manager.still_playing()
             self._json({"ok": True})
