@@ -508,7 +508,7 @@ with sync_playwright() as pw:
         pg.wait_for_selector("#soonBox .soon", timeout=12000)
         soon = pg.inner_text("#soonList")
         check("Coming soon lists the four planned features",
-              pg.locator("#soonList .soon").count() == 5 and all(t in soon for t in ("Character DNA", "Playtime stats", "Animated posters", "Poster rotation", "Shareable card")))
+              pg.locator("#soonList .soon").count() == 4 and all(t in soon for t in ("Character DNA", "Playtime stats", "Poster rotation", "Shareable card")) and "Animated posters" not in soon)
         if shots:
             pg.screenshot(path=os.path.join(shots, "12-updates.png"))
             pg.wait_for_timeout(1200)
@@ -521,7 +521,7 @@ with sync_playwright() as pw:
         if shots:
             pg.locator("#soonBox .soonhero").screenshot(path=os.path.join(shots, "12d-countdown.png"))
         check("each planned feature has its own moving preview",
-              all(pg.locator("#soonList " + c).count() == 1 for c in (".pv-dna", ".pv-stats", ".pv-anim", ".pv-rot", ".pv-share")))
+              all(pg.locator("#soonList " + c).count() == 1 for c in (".pv-dna", ".pv-stats", ".pv-rot", ".pv-share")))
         check("Character DNA names a video game character and their game",
               pg.inner_text("#sdName") and pg.inner_text("#sdGame") and pg.inner_text("#sdMatch").endswith("%"))
         check("no emojis anywhere in Coming soon", not __import__("re").search("[\U0001F000-\U0001FAFF\u2600-\u27BF]", pg.inner_text("#soonBox") + pg.inner_text("#soonStrip")))
