@@ -99,6 +99,8 @@ WIKI = [
 
 
 def fake_get_json(url, timeout=10, headers=None):
+    if url.startswith("https://api.klipy.com/api/v1/klipykey/gifs/search?"):
+        return TestMovingPosters.KLIPY
     if "wikipedia.org/w/api.php" in url:
         assert "pilicense=any" in url, "game covers are non-free; must ask for them"
         q = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)["gsrsearch"][0].lower()
@@ -114,7 +116,6 @@ def fake_get_json(url, timeout=10, headers=None):
         if "/grids/game/" in url:
             assert "nsfw=false" in url and "humor=false" in url
             if "types=animated" in url:
-                assert "mimes=image/gif" in url
                 return {"success": True, "data": [{"url": "https://cdn2.steamgriddb.com/grid/moving.gif",
                                                    "thumb": "https://cdn2.steamgriddb.com/thumb/moving.png", "author": {"name": "Mover"}}]}
             return SGDB_GRIDS
@@ -1818,6 +1819,143 @@ class TestAnimatedPosters(unittest.TestCase):
             items = games_db.sgdb_art("Grand Theft Auto V", 271590, "sgdbkey")
         self.assertTrue(items and not any(i["kind"] == "animated" for i in items))
 
+
+
+class TestMovingPosters(unittest.TestCase):
+    """Item 4: GIF posters from free sources (SteamGridDB's moving posters, KLIPY's GIF library)."""
+
+    @staticmethod
+    def webp(frames=4, alpha=False):
+        from PIL import Image
+        mode = "RGBA" if alpha else "RGB"
+        ims = [Image.new(mode, (300, 450), (40 * i, 80, 200, 0 if alpha and i == 0 else 255)[:len(mode)]) for i in range(frames)]
+        out = io.BytesIO()
+        ims[0].save(out, "WEBP", save_all=True, append_images=ims[1:], duration=[50, 90, 120, 60][:frames], loop=0)
+        return out.getvalue()
+
+    def test_an_animated_webp_becomes_a_looping_gif(self):
+        from PIL import Image
+        gif = glow.to_gif(self.webp(alpha=True))
+        im = Image.open(io.BytesIO(gif))
+        self.assertEqual((im.format, im.n_frames, im.info.get("loop")), ("GIF", 4, 0))
+        self.assertEqual(im.size, (300, 450))                                   # the poster's shape is kept
+        self.assertEqual(im.convert("RGB").getpixel((5, 5)), (0, 0, 0))        # see-through parts go black
+        im.seek(2)
+        self.assertEqual(im.info.get("duration"), 120)                          # and so is its timing
+
+    def test_a_still_picture_is_left_alone(self):
+        self.assertIsNone(glow.to_gif(self.webp(frames=1)))
+
+    def test_big_ones_are_shrunk_to_fit(self):
+        from PIL import Image
+        from PIL import Image as I
+        noisy = [I.effect_noise((300, 450), 90 + i).convert("RGB") for i in range(3)]
+        out = io.BytesIO()
+        noisy[0].save(out, "WEBP", save_all=True, append_images=noisy[1:], duration=80, loop=0, lossless=True)
+        big = len(glow.to_gif(out.getvalue()))
+        with mock.patch.object(glow, "MAX_BYTES", big // 2):
+            gif = glow.to_gif(out.getvalue())
+        self.assertLessEqual(len(gif), big // 2)
+        self.assertLess(Image.open(io.BytesIO(gif)).width, 300)
+
+    def test_which_links_need_converting(self):
+        self.assertTrue(games_db.needs_gif("https://cdn2.steamgriddb.com/grid/abc.webp"))
+        self.assertTrue(games_db.needs_gif("https://cdn2.steamgriddb.com/grid/abc.PNG"))
+        self.assertFalse(games_db.needs_gif("https://cdn2.steamgriddb.com/grid/abc.gif"))
+        self.assertFalse(games_db.needs_gif("https://example.com/abc.webp"))         # only SteamGridDB's moving posters
+        self.assertFalse(games_db.needs_gif("http://cdn2.steamgriddb.com/grid/abc.webp"))
+
+    def test_steamgriddb_moving_posters_of_every_kind_gifs_first(self):
+        def fake(url, timeout=10, headers=None):
+            if "types=animated" in url:
+                self.assertNotIn("mimes=", url)                                 # WebP and APNG too now
+                return {"success": True, "data": [
+                    {"url": "https://cdn2.steamgriddb.com/grid/a.webp", "thumb": "https://cdn2.steamgriddb.com/thumb/a.webp", "mime": "image/webp", "author": {"name": "W"}},
+                    {"url": "https://cdn2.steamgriddb.com/grid/b.gif", "thumb": "https://cdn2.steamgriddb.com/thumb/b.png", "mime": "image/gif", "author": {"name": "G"}}]}
+            return fake_get_json(url, timeout, headers)
+        with mock.patch.object(games_db, "_get_json", fake):
+            games_db._SGDB_CACHE.clear()
+            items = games_db.sgdb_art("Grand Theft Auto V", 271590, "sgdbkey")
+        self.assertEqual([i["url"].rsplit("/", 1)[1] for i in items if i["kind"] == "animated"], ["b.gif", "a.webp"])
+
+    def test_picking_a_webp_moving_poster_sends_discord_a_gif(self):
+        wipe_config()
+        with mock.patch.object(threading.Thread, "start", lambda *a, **k: None):
+            m = app.PresenceManager()
+        m.cfg["library"] = [{"uid": "g", "name": "Elden Ring", "poster": "https://x/p.png"}]
+        src = "https://cdn2.steamgriddb.com/grid/move.webp"
+        with mock.patch.object(app, "fetch_image", return_value=(self.webp(), "image/webp")) as fetch, \
+                mock.patch.object(games_db, "upload_image", return_value="https://i.ibb.co/x/move.gif") as up:
+            m.set_poster("g", src)
+            m.set_poster("g", src)                                              # picked again: converted only once
+        self.assertEqual(m.cfg["library"][0]["custom_image"], "https://i.ibb.co/x/move.gif")
+        self.assertEqual((fetch.call_count, up.call_count), (1, 1))
+        self.assertTrue(up.call_args[0][0].startswith(b"GIF8"))
+        with mock.patch.object(app, "fetch_image", side_effect=ValueError("down")):
+            m.set_poster("g", "https://cdn2.steamgriddb.com/grid/other.webp")   # can't convert: keep the link
+        self.assertEqual(m.cfg["library"][0]["custom_image"], "https://cdn2.steamgriddb.com/grid/other.webp")
+        with mock.patch.object(app, "fetch_image") as fetch:
+            m.set_poster("g", "https://x/plain.png")                            # ordinary posters aren't touched
+            fetch.assert_not_called()
+
+    KLIPY = {"result": True, "data": {"current_page": 1, "has_next": True, "data": [
+        {"id": 1, "slug": "gta-6", "title": "GTA 6 trailer", "type": "gif", "file": {
+            "hd": {"gif": {"url": "https://static.klipy.com/hd.gif"}}, "md": {"gif": {"url": "https://static.klipy.com/md.gif"}},
+            "sm": {"gif": {"url": "https://static.klipy.com/sm.gif"}, "webp": {"url": "https://static.klipy.com/sm.webp"}}}},
+        {"type": "ad", "content": "<div>ad</div>"},
+        {"id": 2, "title": "no gif here", "file": {"md": {"mp4": {"url": "https://static.klipy.com/x.mp4"}}}}]}}
+
+    def test_klipy_gif_search(self):
+        seen = []
+        def fake(url, timeout=10, headers=None):
+            seen.append(url)
+            return self.KLIPY
+        games_db._KLIPY_CACHE.clear()
+        with mock.patch.object(games_db, "_get_json", fake):
+            items = games_db.klipy_gifs("Grand Theft Auto VI", "klipykey")
+            again = games_db.klipy_gifs("grand theft auto vi", "klipykey")
+        self.assertEqual(items, [{"url": "https://static.klipy.com/md.gif", "thumb": "https://static.klipy.com/sm.gif",
+                                  "kind": "gif", "source": "KLIPY", "label": "GTA 6 trailer"}])   # no ads, GIFs only
+        self.assertEqual(again, items)
+        self.assertEqual(len(seen), 1)                                          # asked once a day per game
+        self.assertTrue(seen[0].startswith("https://api.klipy.com/api/v1/klipykey/gifs/search?"))
+        self.assertIn("q=Grand+Theft+Auto+VI", seen[0])
+        self.assertIn("rating=pg-13", seen[0])
+
+    def test_no_klipy_key_no_gif_search(self):
+        with mock.patch.object(games_db, "_get_json") as get:
+            self.assertEqual(games_db.klipy_gifs("Elden Ring", ""), [])
+            get.assert_not_called()
+
+    def test_klipy_gifs_join_the_poster_picker_and_never_break_it(self):
+        games_db._KLIPY_CACHE.clear()
+        with mock.patch.object(games_db, "BUILT_IN_KLIPY_KEY", "k"), mock.patch.object(games_db, "sgdb_key_for", return_value=""), \
+                mock.patch.object(games_db, "_get_json", side_effect=lambda u, *a, **k: self.KLIPY if "klipy" in u else {}):
+            items, errors = games_db.art_for({"name": "Grand Theft Auto VI", "poster": "https://x/p.png", "source": "Custom"})
+        self.assertIn("https://static.klipy.com/md.gif", [i["url"] for i in items])
+        games_db._KLIPY_CACHE.clear()
+        with mock.patch.object(games_db, "BUILT_IN_KLIPY_KEY", "k"), mock.patch.object(games_db, "sgdb_key_for", return_value=""), \
+                mock.patch.object(games_db, "_get_json", side_effect=urllib.error.URLError("down")):
+            items, errors = games_db.art_for({"name": "Grand Theft Auto VI", "poster": "https://x/p.png", "source": "Custom"})
+        self.assertFalse([e for e in errors if "KLIPY" in e])
+
+    def test_the_build_adds_the_klipy_key_but_never_needs_it(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        env = {k: v for k, v in os.environ.items() if k not in ("SGDB_API_KEY", "IMGBB_API_KEY", "KLIPY_API_KEY")}
+        env.update(SGDB_API_KEY="s" * 32, IMGBB_API_KEY="i" * 32, GITHUB_REF="refs/tags/v9.9.9")
+        bundled = os.path.join(root, "_bundled.py")
+        old = open(bundled).read() if os.path.exists(bundled) else None
+        try:
+            r = subprocess.run([sys.executable, os.path.join(root, "tools", "bundle_key.py")], env=env, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)                         # a release isn't blocked without it
+            self.assertIn('KLIPY_KEY = ""', open(bundled).read())
+        finally:
+            if old is None:
+                os.remove(bundled)
+            else:
+                open(bundled, "w").write(old)
+        wf = open(os.path.join(root, ".github", "workflows", "build.yml")).read()
+        self.assertEqual(wf.count("KLIPY_API_KEY: ${{ secrets.KLIPY_API_KEY }}"), 2)
 
 
 class FakeEvent:

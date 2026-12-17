@@ -662,8 +662,28 @@ class PresenceManager:
                 self._push()                      # the Discord card shows the picture straight away
             return len(new)
 
+    def _as_gif(self, url):
+        """A SteamGridDB moving poster in WebP or APNG becomes a GIF on ImgBB, so Discord plays it. Done once per
+        poster; if anything fails the original link is kept (Discord then shows it still)."""
+        if not games_db.needs_gif(url):
+            return url
+        done = self.cfg.setdefault("gif_links", {})
+        if done.get(url):
+            return done[url]
+        try:
+            gif = glow.to_gif(fetch_image(url)[0])
+            if not gif:
+                return url                        # a still picture: nothing to convert
+            done[url] = games_db.upload_image(gif)
+            if len(done) > 200:
+                done.pop(next(iter(done)))
+            return done[url]
+        except Exception:
+            return url
+
     def set_poster(self, uid, url):
         """Your preferred poster for a game (Letterboxd-style). An empty url resets it to the default."""
+        url = self._as_gif(url)                   # slow part (download, convert, upload): outside the lock
         with self.lock:
             lib = self.cfg.get("library", [])
             game = next((g for g in lib if g.get("uid") == uid), None)
@@ -988,6 +1008,7 @@ class PresenceManager:
                 "config": {k: self.cfg.get(k) for k in ("client_id", "rawg_key", "sgdb_key", "auto_detect", "dna_badge")},
                 "dna_badge": self.dna_badge(),
                 "community_posters": bool(games_db.sgdb_key_for(self.cfg.get("sgdb_key", ""))),
+                "gif_search": bool(games_db.BUILT_IN_KLIPY_KEY),
                 "account": self.cfg.get("account") if self.logged_in else None,
                 "auth_error": self.auth_error,
                 "account_mismatch": bool(self.logged_in and self.ipc and self.ipc.user

@@ -27,6 +27,7 @@ T.wipe_config()
 discord = T.FakeDiscord(T.TMP)
 procs = set()
 patches = [mock.patch.object(games_db, "_get_json", T.fake_get_json),
+           mock.patch.object(games_db, "BUILT_IN_KLIPY_KEY", "klipykey"),
            mock.patch.object(games_db, "url_exists", return_value=True),
            mock.patch.object(app, "running_processes", lambda: set(procs)),
            mock.patch.object(app, "pick_exe_dialog", return_value="C:/Games/GTA6/GTA6.exe"),
@@ -377,6 +378,11 @@ with sync_playwright() as pw:
     check("Posters don't mix in GIFs", "moving.gif" not in pg.inner_html("#ppGrid"))
     pg.click('#ppKind button[data-v="gifs"]'); pg.wait_for_timeout(300)
     check("GIFs: animated posters come first", pg.locator("#ppGrid .pp .badge.anim").count() >= 1 and "moving.gif" in pg.inner_html("#ppGrid"))
+    pg.click('#ppTabs button[data-k="gifsearch"]'); pg.wait_for_timeout(300)
+    check("GIFs: a GIF search tab, powered by KLIPY", "static.klipy.com/md.gif" in pg.inner_html("#ppGrid") and "KLIPY" in pg.inner_text("#ppGrid")
+          and "moving.gif" not in pg.inner_html("#ppGrid"))
+    if shots:
+        pg.locator("#pp .sheet").screenshot(path=os.path.join(shots, "11d-gif-search.png"))
     pg.click('#ppTabs button[data-k="glow"]'); pg.wait_for_timeout(300)
     check("GIFs: glowing versions of your poster", pg.locator("#ppGrid .pp.glow").count() == 5)
     if shots:

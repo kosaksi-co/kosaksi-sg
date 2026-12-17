@@ -50,6 +50,7 @@ jobs:
         env:
           SGDB_API_KEY: ${{ secrets.SGDB_API_KEY }}
           IMGBB_API_KEY: ${{ secrets.IMGBB_API_KEY }}
+          KLIPY_API_KEY: ${{ secrets.KLIPY_API_KEY }}
         run: python tools/bundle_key.py
       - name: Build kosaksi.co.exe
         run: |
@@ -86,6 +87,7 @@ jobs:
         env:
           SGDB_API_KEY: ${{ secrets.SGDB_API_KEY }}
           IMGBB_API_KEY: ${{ secrets.IMGBB_API_KEY }}
+          KLIPY_API_KEY: ${{ secrets.KLIPY_API_KEY }}
         run: python tools/bundle_key.py
       - name: Build kosaksi.co.app
         run: |

@@ -1658,7 +1658,7 @@ $("#wizSave").onclick=async()=>{
 let PP={}, BUILTIN=[];
 const MODES={
   poster:{kicker:"Select your preferred poster", tabs:[["all","All"],["official","Official"],["community","Community"],["designs","✦ kosaksi.co designs"],["yours","Your own"]]},
-  gifs:{kicker:"Select a moving poster", tabs:[["animated","Animated posters"],["glow","Glowing"],["gifyours","Your own GIF"]]},
+  gifs:{kicker:"Select a moving poster", tabs:[["animated","Animated posters"],["gifsearch","GIFs"],["glow","Glowing"],["gifyours","Your own GIF"]]},
   backdrop:{kicker:"Select your preferred backdrop", tabs:[["all","All"],["official","Official art"],["shots","Screenshots"],["community","Community"],["yours","Your own"]]}};
 function gDefault(g,mode){ return mode==="poster" ? (g.poster||"") : (g.artwork||g.header||g.background||""); }
 function gCurrent(g,mode){ return mode==="poster" ? (g.custom_image||g.poster||"") : (g.backdrop||gDefault(g,"backdrop")); }
@@ -1672,7 +1672,7 @@ async function openArt(game, mode, onSave){
   $("#lbThumb").classList.toggle("wide",mode==="backdrop");
   $("#lbSyn").textContent=""; if(game.source!=="Custom") gameInfo(game).then(i=>{ if(PP.game===game&&i) $("#lbSyn").textContent=i.synopsis||""; });
   $("#ppKind").style.display = mode==="poster" ? "" : "none"; segSet("#ppKind","posters");
-  $("#ppTabs").innerHTML=m.tabs.map(([k,l])=>`<button data-k="${k}">${l}</button>`).join("");
+  $("#ppTabs").innerHTML=m.tabs.filter(([k])=>k!=="gifsearch"||S.gif_search).map(([k,l])=>`<button data-k="${k}">${l}</button>`).join("");
   $("#ppPrevPoster").style.display=mode==="poster"?"":"none"; $("#ppPrevBack").style.display=mode==="backdrop"?"":"none";
   $("#ppDropHint").textContent = mode==="poster" ? "PNG, JPG, GIF or WebP · up to 8 MB · 2:3 or square looks best" : "PNG, JPG, GIF or WebP · up to 8 MB · wide (16:9) looks best";
   $("#ppName").textContent=$("#ppBackName").textContent=game.name||"Your game";
@@ -1697,7 +1697,7 @@ function ppPool(){
   /* this game's images for the current mode, best first, with the default always present */
   const it=PP.items, P=PP.mode==="poster";
   const pick=k=>it.filter(i=>k(i));
-  let pool = P ? [...pick(i=>i.kind==="official"), ...pick(i=>i.kind==="poster"||i.kind==="custom"), ...pick(i=>i.kind==="community"), ...(PP.kind==="animated" ? pick(i=>i.kind==="animated") : [])]
+  let pool = P ? [...pick(i=>i.kind==="official"), ...pick(i=>i.kind==="poster"||i.kind==="custom"), ...pick(i=>i.kind==="community"), ...(PP.kind==="animated" ? pick(i=>i.kind==="animated") : []), ...(PP.kind==="gifsearch" ? pick(i=>i.kind==="gif") : [])]
                : [...pick(i=>i.kind==="wide"&&i.source!=="SteamGridDB"), ...pick(i=>i.kind==="wide"&&i.source==="SteamGridDB"), ...pick(i=>i.kind==="shot")];
   if(PP.def && !pool.some(i=>i.url===PP.def)) pool.unshift({url:PP.def, thumb:PP.def, kind:P?"official":"wide", source:PP.game.source||"Default", label:""});
   if(PP.cur && !pool.some(i=>i.url===PP.cur)) pool.unshift({url:PP.cur, thumb:PP.cur, kind:"custom", source:"Yours", label:""});
@@ -1708,13 +1708,14 @@ function ppPool(){
   if(k==="community") pool=pool.filter(i=>P ? i.kind==="community" : i.source==="SteamGridDB");
   if(k==="shots") pool=pool.filter(i=>i.kind==="shot");
   if(k==="animated") pool=pool.filter(i=>i.kind==="animated");
+  if(k==="gifsearch") pool=pool.filter(i=>i.kind==="gif");
   return pool;
 }
 function cardFor(i){
   const on = PP.sel.type==="url" && PP.sel.url===i.url, P=PP.mode==="poster";
   const badges = [i.url===PP.cur?'<span class="badge cur">CURRENT</span>':"", i.url===PP.def&&i.url!==PP.cur?'<span class="badge def">DEFAULT</span>':"",
                   i.kind==="official"&&i.url!==PP.def&&i.url!==PP.cur?'<span class="badge off">OFFICIAL</span>':"",
-                  i.kind==="animated"&&i.url!==PP.cur?'<span class="badge anim">ANIMATED</span>':""].join("");
+                  i.kind==="animated"&&i.url!==PP.cur?'<span class="badge anim">ANIMATED</span>':"", i.kind==="gif"&&i.url!==PP.cur?'<span class="badge anim">GIF</span>':""].join("");
   return `<div class="pp ${P?"":"wide"} ${on?"on":""}" data-u="${esc(i.url)}" title="${esc(i.source+(i.label?" · "+i.label:""))}">
     <img src="${esc(i.thumb||i.url)}" loading="lazy" data-fb="${esc(i.thumb&&i.thumb!==i.url?i.url:"")}" onerror="if(this.dataset.fb){this.src=this.dataset.fb;this.dataset.fb=''}else{this.closest('.pp').remove()}">
     ${badges}${ppCanRotate()?`<button class="rotb ${(PP.rot||[]).includes(i.url)?"on":""}" data-rot="${esc(i.url)}" title="${(PP.rot||[]).includes(i.url)?"Remove from rotation":"Add to rotation: takes turns on Discord"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button>`:""}<span class="name">${esc(i.source||"")}${i.label?" · "+esc(i.label):""}</span></div>`;
@@ -1734,9 +1735,10 @@ function ppRender(){
   if(PP.kind==="glow"){ g.innerHTML = glowTiles(); return ppFoot(); }
   if(!PP.artReady && !PP.cur){ g.innerHTML='<div class="empty"><span class="spin"></span> Finding this game\'s '+(P?"posters":"backdrops")+'…</div>'; return ppFoot(); }
   const pool=ppPool();
-  const animNote = PP.kind==="animated" ? '<p class="hint" style="margin:0 0 10px">Moving posters made by the SteamGridDB community. Discord plays most of them; if one shows as a still picture on your profile, pick another.</p>' : "";
+  const animNote = PP.kind==="animated" ? '<p class="hint" style="margin:0 0 10px">Moving posters made by the SteamGridDB community. Ones that aren\'t GIFs yet are turned into a GIF when you pick them, so Discord plays them.</p>'
+    : PP.kind==="gifsearch" ? '<p class="hint" style="margin:0 0 10px">GIFs about this game, powered by KLIPY. Discord shows your picture square, cropped to the middle.</p>' : "";
   g.innerHTML = animNote + (pool.length ? `<div class="lbgrid ${P?"":"wide"}">${pool.map(cardFor).join("")}</div>` :
-    `<div class="empty">No ${PP.kind==="community"?"community ":PP.kind==="animated"?"animated ":""}${P?"posters":"backdrops"} found for “${esc(PP.game.name||"")}”.${PP.kind==="community"&&!S.community_posters?`<br>Thousands of fan-made ${P?"posters":"backdrops"} come from SteamGridDB. Get a free key at <a href="https://www.steamgriddb.com/profile/preferences/api" target="_blank" rel="noopener">steamgriddb.com</a> (log in, then API), paste it here:<div class="sgdbcta"><input id="ppSgdb" placeholder="Paste your SteamGridDB key" autocomplete="off"><button class="btn sm primary" id="ppSgdbGo" type="button">Turn on</button></div>`:""}<br><a href="#" onclick="ppTab('yours');return false">Use your own image</a></div>`)
+    `<div class="empty">No ${PP.kind==="community"?"community ":PP.kind==="animated"?"animated ":""}${PP.kind==="gifsearch"?"GIFs":P?"posters":"backdrops"} found for “${esc(PP.game.name||"")}”.${PP.kind==="community"&&!S.community_posters?`<br>Thousands of fan-made ${P?"posters":"backdrops"} come from SteamGridDB. Get a free key at <a href="https://www.steamgriddb.com/profile/preferences/api" target="_blank" rel="noopener">steamgriddb.com</a> (log in, then API), paste it here:<div class="sgdbcta"><input id="ppSgdb" placeholder="Paste your SteamGridDB key" autocomplete="off"><button class="btn sm primary" id="ppSgdbGo" type="button">Turn on</button></div>`:""}<br><a href="#" onclick="ppTab('yours');return false">Use your own image</a></div>`)
     + (!PP.artReady ? '<p class="hint" style="margin-top:10px"><span class="spin"></span> Finding more…</p>' : "");
   ppFoot();
 }
@@ -1767,7 +1769,7 @@ const GLOWS=[["neon","Neon","#ff4fa3","#ffb347"],["ice","Ice","#5ee7ff","#b388ff
 $("#ppKind").onclick=e=>{ const b=e.target.closest("button"); if(!b) return; segSet("#ppKind",b.dataset.v);
   const m = MODES[b.dataset.v==="gifs" ? "gifs" : "poster"];
   $("#lbKicker").textContent=m.kicker;
-  $("#ppTabs").innerHTML=m.tabs.map(([k,l])=>`<button data-k="${k}">${l}</button>`).join("");
+  $("#ppTabs").innerHTML=m.tabs.filter(([k])=>k!=="gifsearch"||S.gif_search).map(([k,l])=>`<button data-k="${k}">${l}</button>`).join("");
   ppTab(m.tabs[0][0]); };
 function glowTiles(){
   const base = (PP.game.glow_source || PP.cur || PP.def);

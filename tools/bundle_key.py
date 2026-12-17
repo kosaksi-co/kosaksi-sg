@@ -1,17 +1,19 @@
-"""Build step: writes _bundled.py with kosaksi.co's SteamGridDB and ImgBB keys from the SGDB_API_KEY and
-IMGBB_API_KEY environment variables (private GitHub secrets), so the keys are in the built app but never in the
+"""Build step: writes _bundled.py with kosaksi.co's SteamGridDB, ImgBB and KLIPY keys from the SGDB_API_KEY,
+IMGBB_API_KEY and KLIPY_API_KEY environment variables (private GitHub secrets), so the keys are in the built app but never in the
 public code. A tagged release stops if a secret is missing, so a version never goes out without posters or
 uploads by mistake."""
 import json
 import os
 import sys
 
-keys = {"SGDB_KEY": ("SGDB_API_KEY", "SteamGridDB"), "IMGBB_KEY": ("IMGBB_API_KEY", "ImgBB")}
+keys = {"SGDB_KEY": ("SGDB_API_KEY", "SteamGridDB"), "IMGBB_KEY": ("IMGBB_API_KEY", "ImgBB"),
+        "KLIPY_KEY": ("KLIPY_API_KEY", "KLIPY")}
+OPTIONAL = {"KLIPY_API_KEY"}          # GIF search is a bonus: a release can go out without it
 tag = os.environ.get("GITHUB_REF", "").startswith("refs/tags/")
 lines = []
 for name, (env, what) in keys.items():
     key = os.environ.get(env, "").strip()
-    if not key and tag:
+    if not key and tag and env not in OPTIONAL:
         sys.exit("The %s secret is missing. Add it in the repository's Settings, Secrets and variables, Actions, "
                  "before releasing." % env)
     lines.append("%s = %s\n" % (name, json.dumps(key)))

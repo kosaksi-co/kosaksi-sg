@@ -16,6 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 import secrets
 import urllib.error
 import urllib.parse
+import uuid
 import urllib.request
 
 UA = {"User-Agent": "kosaksi.co/1.0 (Discord presence tool; https://github.com/shanealvin1904/kosaksi.co)"}
@@ -710,14 +711,76 @@ def _sgdb_art(name, steam_id, key):
         _add(items, g.get("url"), "community", "SteamGridDB", by(g), g.get("thumb"))
     for h in _sgdb("/heroes/game/%s?%s" % (gid, flt), key)[:12]:
         _add(items, h.get("url"), "wide", "SteamGridDB", by(h) or "banner", h.get("thumb"))
-    # moving posters: GIFs only, the format Discord is most likely to play
+    # moving posters: GIFs, plus animated WebP and APNG, which kosaksi.co turns into a GIF when you pick one
+    # (GIF is the moving format Discord plays)
     try:
         anim = _sgdb("/grids/game/%s?dimensions=600x900,342x482,660x930&nsfw=false&humor=false&types=animated"
-                     "&mimes=image/gif" % gid, key)
+                     % gid, key)
     except Exception:
         anim = []
-    for g in (anim or [])[:16]:
+    anim = sorted(anim or [], key=lambda g: g.get("mime") != "image/gif")      # ready-made GIFs first
+    for g in anim[:30]:
         _add(items, g.get("url"), "animated", "SteamGridDB", by(g), g.get("thumb"))
+    return items
+
+
+def needs_gif(url):
+    """A SteamGridDB moving poster that isn't a GIF yet (animated WebP or APNG)."""
+    p = urllib.parse.urlparse(str(url or ""))
+    return (p.scheme == "https" and (p.hostname or "").endswith("steamgriddb.com")
+            and p.path.lower().endswith((".webp", ".png")))
+
+
+# ---------------------------------------------------------------- GIFs (KLIPY)
+# Tenor's API closed on 30 June 2026; KLIPY is the free GIF library Discord itself moved to. kosaksi.co's key is
+# added at build time from a private GitHub secret, like SteamGridDB's, and is never in the public code.
+try:
+    from _bundled import KLIPY_KEY as BUILT_IN_KLIPY_KEY    # written by the build; not in the repository
+except Exception:
+    BUILT_IN_KLIPY_KEY = ""
+_KLIPY_CACHE = {}
+_KLIPY_USER = uuid.uuid4().hex          # KLIPY asks for a per-user id; a random one per run, nothing about you
+
+
+def _klipy_gif(it):
+    """The best GIF link in one KLIPY result: medium first (sharp but small), then the others."""
+    files = it.get("file") or it.get("files") or {}
+    for size in ("md", "hd", "sm", "xs"):
+        f = files.get(size) or {}
+        g = f.get("gif") if isinstance(f, dict) else None
+        if isinstance(g, dict) and str(g.get("url", "")).startswith("https://"):
+            thumb = ((files.get("sm") or {}).get("gif") or {}).get("url") or g["url"]
+            return g["url"], thumb
+    g = files.get("gif")
+    if isinstance(g, dict) and str(g.get("url", "")).startswith("https://"):
+        return g["url"], g["url"]
+    return None, None
+
+
+def klipy_gifs(name, key=None):
+    """GIFs about a game from KLIPY's free library, safe-for-work, cached for a day per game."""
+    key = BUILT_IN_KLIPY_KEY if key is None else key
+    name = (name or "").strip()
+    if not key or not name:
+        return []
+    ck = _norm(name)
+    hit = _KLIPY_CACHE.get(ck)
+    if hit and time.time() - hit[0] < _SGDB_TTL:
+        return [dict(i) for i in hit[1]]
+    q = urllib.parse.urlencode({"q": name, "per_page": 30, "page": 1, "rating": "pg-13", "customer_id": _KLIPY_USER,
+                                "locale": "en_US"})
+    data = _get_json("https://api.klipy.com/api/v1/%s/gifs/search?%s" % (urllib.parse.quote(key, safe=""), q))
+    body = data.get("data") if isinstance(data, dict) else None
+    found = body.get("data") if isinstance(body, dict) else body
+    items = []
+    for it in found or []:
+        if not isinstance(it, dict) or it.get("type") == "ad":
+            continue
+        url, thumb = _klipy_gif(it)
+        _add(items, url, "gif", "KLIPY", str(it.get("title") or "")[:60], thumb)
+    if len(_KLIPY_CACHE) > 300:
+        _KLIPY_CACHE.clear()
+    _KLIPY_CACHE[ck] = (time.time(), [dict(i) for i in items])
     return items
 
 
@@ -788,6 +851,11 @@ def art_for(game, rawg_key="", sgdb_key=""):
         except Exception as e:
             if sgdb_key != BUILT_IN_SGDB_KEY:      # your own key: say what went wrong; the built-in one: stay quiet
                 errors.append("SteamGridDB: %s" % e)
+    if name:
+        try:
+            items += [i for i in klipy_gifs(name) if i["url"] not in {x["url"] for x in items}]
+        except Exception:
+            pass                       # a bonus: GIF search never puts an error on the poster picker
     if name and len(items) < 6:          # custom or obscure game: suggest art from similar database matches
         try:
             for g in search(name, rawg_key)[0][:8]:

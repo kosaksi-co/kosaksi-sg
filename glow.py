@@ -106,3 +106,32 @@ def first_frame_png(gif_bytes):
     buf = io.BytesIO()
     im.convert("RGB").save(buf, "PNG")
     return buf.getvalue()
+
+
+def to_gif(data, max_side=600):
+    """An animated WebP or APNG as a looping GIF, the moving format Discord plays. Transparent parts go black,
+    timing is kept, and it shrinks until it fits under MAX_BYTES. Returns None for a still image."""
+    from PIL import Image, ImageSequence
+    src = Image.open(io.BytesIO(data))
+    if getattr(src, "n_frames", 1) < 2:
+        return None
+    frames, times = [], []
+    for f in ImageSequence.Iterator(src):
+        rgba = f.convert("RGBA")
+        bg = Image.new("RGBA", rgba.size, (0, 0, 0, 255))
+        bg.alpha_composite(rgba)
+        frames.append(bg.convert("RGB"))
+        times.append(max(20, int(f.info.get("duration") or 80)))
+        if len(frames) >= 150:
+            break
+    side = max_side
+    while True:
+        s = min(1.0, side / max(frames[0].size))
+        size = (max(1, round(frames[0].width * s)), max(1, round(frames[0].height * s)))
+        pal = [f.resize(size, Image.LANCZOS).quantize(colors=256, method=Image.MEDIANCUT, dither=Image.FLOYDSTEINBERG)
+               for f in frames]
+        out = io.BytesIO()
+        pal[0].save(out, "GIF", save_all=True, append_images=pal[1:], duration=times, loop=0, disposal=1)
+        if out.tell() <= MAX_BYTES or side <= 200:
+            return out.getvalue() if out.tell() <= MAX_BYTES else None
+        side = int(side * 0.75)
