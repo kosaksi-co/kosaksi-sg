@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import contextlib
 import re
 import time
 import types
@@ -974,20 +975,38 @@ class TestStartup(unittest.TestCase):
             app.set_startup(False)
             self.assertFalse(os.path.exists(f))
 
-    def test_windows_startup_script(self):
-        with mock.patch.object(app, "IS_MAC", False), mock.patch.object(app, "IS_WIN", True):
-            os.makedirs(os.path.join(TMP, "Microsoft", "Windows", "Start Menu", "Programs", "Startup"), exist_ok=True)
-            with mock.patch.object(app.os.path, "join", lambda *a: "/".join(x.replace("\\", "/") for x in a)):
-                f = app.startup_file()
-            with mock.patch.object(app, "startup_file", lambda: os.path.join(TMP, "kosaksi.co.vbs")), \
-                    mock.patch.object(app, "FROZEN", True), \
-                    mock.patch.object(app.sys, "executable", r"C:\Program Files\kosaksi.co\kosaksi.co.exe"):
-                app.set_startup(True)
-                vbs = open_bytes(os.path.join(TMP, "kosaksi.co.vbs")).decode()
-                app.set_startup(False)
-            self.assertTrue(f.endswith("Startup/kosaksi.co.vbs"))
-            # VBScript: "" inside a string is one quote -> runs: "C:\...\kosaksi.co.exe" --background, hidden
-            self.assertEqual(vbs.strip(), 'CreateObject("Wscript.Shell").Run """C:\\Program Files\\kosaksi.co\\kosaksi.co.exe"" --background", 0, False')
+    def test_windows_uses_the_run_entry_not_a_startup_script(self):
+        class Reg:                                                          # a stand-in for Windows' winreg
+            HKEY_CURRENT_USER, KEY_SET_VALUE, REG_SZ = "HKCU", 2, 1
+            def __init__(self): self.values = {}
+            def CreateKeyEx(self, root, key, res, access): return self._k(root, key)
+            def OpenKey(self, root, key): return self._k(root, key)
+            def _k(self, root, key):
+                self.key = (root, key)
+                return contextlib.nullcontext(self)
+            def SetValueEx(self, k, name, res, typ, val): self.values[name] = (typ, val)
+            def QueryValueEx(self, k, name):
+                if name not in self.values: raise FileNotFoundError(name)
+                return self.values[name][1], self.values[name][0]
+            def DeleteValue(self, k, name):
+                if name not in self.values: raise FileNotFoundError(name)
+                del self.values[name]
+        reg = Reg()
+        old = os.path.join(TMP, "kosaksi.co.vbs")
+        open(old, "w").write("old script")
+        with mock.patch.object(app, "IS_MAC", False), mock.patch.object(app, "IS_WIN", True), \
+                mock.patch.object(app, "_winreg", lambda: reg), mock.patch.object(app, "startup_file", lambda: old), \
+                mock.patch.object(app, "FROZEN", True), mock.patch.object(app.sys, "executable", r"C:\Users\me\AppData\Local\Programs\kosaksi.co\kosaksi.co.exe"):
+            self.assertFalse(app.startup_enabled())
+            app.set_startup(True)
+            self.assertEqual(reg.key, ("HKCU", r"Software\Microsoft\Windows\CurrentVersion\Run"))
+            self.assertEqual(reg.values["kosaksi.co"], (1, '"C:\\Users\\me\\AppData\\Local\\Programs\\kosaksi.co\\kosaksi.co.exe" --background'))
+            self.assertFalse(os.path.exists(old))                           # the old Startup-folder script is removed
+            self.assertTrue(app.startup_enabled())
+            app.set_startup(False)
+            app.set_startup(False)                                          # already off: fine
+            self.assertEqual(reg.values, {})
+            self.assertFalse(app.startup_enabled())
 
 
 # ----------------------------------------------------------------- 9. Control panel API
@@ -1819,6 +1838,43 @@ class TestAnimatedPosters(unittest.TestCase):
             items = games_db.sgdb_art("Grand Theft Auto V", 271590, "sgdbkey")
         self.assertTrue(items and not any(i["kind"] == "animated" for i in items))
 
+
+
+class TestInstallerRelease(unittest.TestCase):
+    def test_updates_swap_in_the_app_never_the_installer(self):
+        mk = lambda *n: {"assets": [{"name": x, "browser_download_url": "https://github.com/a/b/" + x} for x in n]}
+        for order in (("kosaksi.co-Setup.exe", "kosaksi.co.exe"), ("kosaksi.co.exe", "kosaksi.co-Setup.exe")):
+            self.assertEqual(updater.pick_asset(mk(*order, "kosaksi.co-mac-intel.dmg"), "windows")["name"], "kosaksi.co.exe")
+        self.assertIsNone(updater.pick_asset(mk("kosaksi.co-Setup.exe"), "windows"))
+
+    def test_the_release_ships_the_installer_with_a_checksum(self):
+        wf = open(os.path.join(ROOT, ".github", "workflows", "build.yml")).read()
+        self.assertIn("kosaksi.co-Setup.exe", wf.split("sha256sum", 1)[1].split("\n", 1)[0])
+        self.assertIn("out/kosaksi.co-Setup.exe", wf)
+
+    def test_windows_build_avoids_antivirus_false_alarms(self):
+        wf = open(os.path.join(ROOT, ".github", "workflows", "build.yml")).read()
+        self.assertIn("PYINSTALLER_COMPILE_BOOTLOADER", wf)                  # its own launcher, not the shared one
+        self.assertIn("--version-file", wf)                                 # says who made it, like any real program
+        self.assertIn("--noupx", wf)                                        # never packed
+
+    def test_version_info_names_the_publisher_and_version(self):
+        out = os.path.join(TMP, "ver.txt")
+        r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "win_version.py"), out], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        txt = open(out).read()
+        v = tuple(int(x) for x in app.APP_VERSION.split(".")) + (0,)
+        self.assertIn("filevers=%r" % (v,), txt)
+        for k in ("CompanyName", "ProductName", "FileDescription", "LegalCopyright", "OriginalFilename"):
+            self.assertIn(k, txt)
+        self.assertIn("u'%s'" % app.APP_VERSION, txt)
+
+    def test_installer_is_per_user_and_matches_the_app(self):
+        iss = open(os.path.join(ROOT, "installer", "kosaksi.co.iss")).read()
+        self.assertIn("PrivilegesRequired=lowest", iss)                     # no admin prompt; updates can swap the app
+        self.assertIn(r"{localappdata}\Programs\kosaksi.co", iss)
+        self.assertIn("kosaksi.co.exe", iss)
+        self.assertIn("AppId={{", iss)
 
 
 class TestMovingPosters(unittest.TestCase):

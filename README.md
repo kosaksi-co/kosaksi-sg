@@ -11,15 +11,23 @@ Get the latest installers from the **Releases** page (right side of this reposit
 
 | System | File |
 |---|---|
-| Windows 10/11 | `kosaksi.co.exe` |
+| Windows 10/11 | `kosaksi.co-Setup.exe` (installer, recommended) or `kosaksi.co.exe` (no install) |
 | Mac with Apple chip (M1 and later) | `kosaksi.co-mac-apple-silicon.dmg` |
 | Mac with Intel chip | `kosaksi.co-mac-intel.dmg` |
 
-**Windows:** double-click `kosaksi.co.exe`. If SmartScreen says "Windows protected your PC", click **More info → Run anyway**
-(this happens because the app isn't code-signed yet).
+**Windows:** run `kosaksi.co-Setup.exe`. It installs for your account only (no admin prompt), adds kosaksi.co to the
+Start menu, and can be removed from Settings → Apps. If SmartScreen says "Windows protected your PC", click
+**More info → Run anyway**: kosaksi.co isn't code-signed yet, so Windows doesn't recognise the publisher.
 
-**Mac:** open the `.dmg` and drag **kosaksi.co** into **Applications**. The first time, right-click the app → **Open** → **Open**.
-If macOS says the app "can't be opened", go to System Settings → Privacy & Security and click **Open Anyway**.
+**Mac:** open the `.dmg` and drag **kosaksi.co** into **Applications**. The first time, open it, then go to
+System Settings → Privacy & Security and click **Open Anyway** (macOS asks this for apps that aren't from the
+App Store or a paid Apple developer account).
+
+**Is it safe?** Every file is built by GitHub from the code in this repository (see the Actions tab), and each
+release lists its SHA-256 checksums in `SHA256SUMS.txt`. To check a download on Windows:
+`Get-FileHash kosaksi.co-Setup.exe` · on a Mac: `shasum -a 256 kosaksi.co-mac-apple-silicon.dmg`.
+If an antivirus flags it, that's a false alarm common to unsigned Python apps; please report it
+(see [SECURITY.md](SECURITY.md)).
 
 kosaksi.co runs in the background. Open it again any time to see the control panel; use **Settings → Quit** to stop it.
 

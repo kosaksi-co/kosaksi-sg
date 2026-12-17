@@ -53,19 +53,51 @@ jobs:
           KLIPY_API_KEY: ${{ secrets.KLIPY_API_KEY }}
         run: python tools/bundle_key.py
       - name: Build kosaksi.co.exe
+        env:
+          # PyInstaller's ready-made launcher is shared by countless programs, some of them malware, so antivirus
+          # tools flag it. Building our own launcher from source is the main fix for false "virus" alarms.
+          PYINSTALLER_COMPILE_BOOTLOADER: "1"
         run: |
           python -c "import tkinter"
           pip install -r requirements-build.txt
-          pyinstaller --onefile --collect-data certifi --hidden-import _bundled --noconsole --name kosaksi.co --icon assets/icon.ico --add-data "web;web" --add-data "assets/posters;assets/posters" --add-data "assets/emblems;assets/emblems" --add-data "assets/icon.png;assets" --add-data "assets/tray.png;assets" --hidden-import pystray._win32 --hidden-import tkinter --hidden-import tkinter.filedialog --collect-all webview --collect-all pythonnet --collect-all clr_loader --hidden-import clr --hidden-import webview.platforms.winforms --hidden-import webview.platforms.edgechromium app.py
+          pip install --force-reinstall --no-deps --no-binary pyinstaller -r requirements-build.txt
+          python tools/win_version.py version_info.txt
+          pyinstaller --onefile --noupx --version-file version_info.txt --collect-data certifi --hidden-import _bundled --noconsole --name kosaksi.co --icon assets/icon.ico --add-data "web;web" --add-data "assets/posters;assets/posters" --add-data "assets/emblems;assets/emblems" --add-data "assets/icon.png;assets" --add-data "assets/tray.png;assets" --hidden-import pystray._win32 --hidden-import tkinter --hidden-import tkinter.filedialog --collect-all webview --collect-all pythonnet --collect-all clr_loader --hidden-import clr --hidden-import webview.platforms.winforms --hidden-import webview.platforms.edgechromium app.py
       - name: The packaged app can reach the internet (search + updates)
         shell: pwsh
         run: |
           $p = Start-Process -FilePath dist\kosaksi.co.exe -ArgumentList "--selftest" -Wait -PassThru
           if ($p.ExitCode -ne 0) { Write-Error "selftest failed ($($p.ExitCode))"; exit 1 }
+      - name: Build the installer (kosaksi.co-Setup.exe)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y; }
+          $ver = (Select-String -Path app.py -Pattern '^APP_VERSION = "([0-9.]+)"').Matches[0].Groups[1].Value
+          & $iscc "/DAppVer=$ver" installer\kosaksi.co.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Copy-Item installer\Output\kosaksi.co-Setup.exe dist\
+      - name: The installer installs, the app runs from there, and it uninstalls cleanly
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist\kosaksi.co-Setup.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Write-Error "install failed ($($p.ExitCode))"; exit 1 }
+          $exe = "$env:LOCALAPPDATA\Programs\kosaksi.co\kosaksi.co.exe"
+          if (-not (Test-Path $exe)) { Write-Error "not installed where expected"; exit 1 }
+          if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\kosaksi.co.lnk")) { Write-Error "no Start menu entry"; exit 1 }
+          $v = (Get-Item $exe).VersionInfo
+          if ($v.CompanyName -ne "kosaksi.co" -or -not $v.FileVersion) { Write-Error "version info missing"; exit 1 }
+          $r = Start-Process -FilePath $exe -ArgumentList "--selftest" -Wait -PassThru
+          if ($r.ExitCode -ne 0) { Write-Error "installed app selftest failed"; exit 1 }
+          $u = Start-Process -FilePath "$env:LOCALAPPDATA\Programs\kosaksi.co\unins000.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES" -Wait -PassThru
+          for ($i = 0; $i -lt 30 -and (Test-Path $exe); $i++) { Start-Sleep 1 }   # the uninstaller finishes from a copy of itself
+          if (Test-Path $exe) { Write-Error "uninstall left the app behind"; exit 1 }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: kosaksi.co-windows
-          path: dist/kosaksi.co.exe
+          path: |
+            dist/kosaksi.co.exe
+            dist/kosaksi.co-Setup.exe
 
   macos:
     needs: test
@@ -122,7 +154,7 @@ jobs:
           path: out
           merge-multiple: true
       - name: Checksums of every installer (the app checks each download against them)
-        run: cd out && sha256sum kosaksi.co.exe kosaksi.co-mac-apple-silicon.dmg kosaksi.co-mac-intel.dmg > SHA256SUMS.txt && cat SHA256SUMS.txt
+        run: cd out && sha256sum kosaksi.co.exe kosaksi.co-Setup.exe kosaksi.co-mac-apple-silicon.dmg kosaksi.co-mac-intel.dmg > SHA256SUMS.txt && cat SHA256SUMS.txt
       - name: Release notes from CHANGELOG.md
         run: python tools/release_notes.py "${GITHUB_REF_NAME#v}" > notes.md
       - name: Publish the release (kosaksi.co apps see it within 6 hours, or at once with "Check for updates")
@@ -131,6 +163,7 @@ jobs:
           name: kosaksi.co ${{ github.ref_name }}
           body_path: notes.md
           files: |
+            out/kosaksi.co-Setup.exe
             out/kosaksi.co.exe
             out/kosaksi.co-mac-apple-silicon.dmg
             out/kosaksi.co-mac-intel.dmg

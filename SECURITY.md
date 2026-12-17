@@ -20,3 +20,16 @@ Only the newest release gets security fixes, and every copy of kosaksi.co update
   Dependabot proposes updates, and the Security checks workflow scans the code (CodeQL) and the packages
   (pip-audit) every week.
 - **API keys** for kosaksi.co's own services are GitHub secrets added at build time, never in this code.
+- **Windows builds** use kosaksi.co's own PyInstaller launcher, compiled from source for each release, instead of
+  the shared ready-made one that antivirus tools often flag. They're never packed (no UPX), and they carry full
+  version details (publisher, product, version). Start with Windows uses the standard per-user registry entry,
+  not a script in the Startup folder.
+- **Code signing:** releases aren't signed yet. Windows signing through the SignPath Foundation's free open-source
+  programme is being set up; see [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md).
+
+## A false antivirus alarm?
+
+Check that the file's SHA-256 matches `SHA256SUMS.txt` on the release, then report it to your antivirus as a false
+positive (Microsoft Defender: https://www.microsoft.com/wdsi/filesubmission, choose "Incorrectly detected as
+malware") and let us know in a private report.
+

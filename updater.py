@@ -160,8 +160,9 @@ def pick_asset(release, plat=None):
     def name(a):
         return (a.get("name") or "").lower()
     if plat == "windows":
-        exes = [a for a in assets if name(a).endswith(".exe")]
-        return next((a for a in exes if "win" in name(a)), exes[0] if exes else None)
+        exes = [a for a in assets if name(a).endswith(".exe") and "setup" not in name(a)]   # the app, not the installer
+        return next((a for a in exes if name(a) == "kosaksi.co.exe"),
+                    next((a for a in exes if "win" in name(a)), exes[0] if exes else None))
     if plat.startswith("mac"):
         dmgs = [a for a in assets if name(a).endswith(".dmg")]
         want = ("apple-silicon", "arm64", "applesilicon") if plat == "mac-arm" else ("intel", "x86_64", "x64")

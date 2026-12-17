@@ -319,8 +319,20 @@ def pick_exe_dialog():
 
 
 # ---------------------------------------------------------------- start at login (Windows + macOS)
+# Windows: the standard per-user "Run" entry in the registry, like any installed app. (Older versions put a .vbs
+# script in the Startup folder; antivirus tools treat a script there that starts an .exe as suspicious, so it is
+# removed and replaced.)
+RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+RUN_NAME = "kosaksi.co"
+
+
+def _winreg():
+    import winreg
+    return winreg
+
+
 def startup_file():
-    if IS_WIN:
+    if IS_WIN:      # the old Startup-folder script, only ever looked up to remove it
         appdata = os.environ.get("APPDATA", "")
         return os.path.join(appdata, r"Microsoft\Windows\Start Menu\Programs\Startup", "kosaksi.co.vbs") if appdata else ""
     if IS_MAC:
@@ -328,32 +340,51 @@ def startup_file():
     return ""
 
 
+def startup_command():
+    if FROZEN:
+        return '"%s" --background' % sys.executable
+    pyw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
+    return '"%s" "%s" --background' % (pyw if os.path.exists(pyw) else sys.executable, os.path.join(HERE, "app.py"))
+
+
+def startup_enabled():
+    if IS_WIN:
+        try:
+            reg = _winreg()
+            with reg.OpenKey(reg.HKEY_CURRENT_USER, RUN_KEY) as k:
+                return bool(reg.QueryValueEx(k, RUN_NAME)[0])
+        except OSError:
+            return False
+    f = startup_file()
+    return bool(f and os.path.exists(f))
+
+
 def set_startup(enabled):
     f = startup_file()
+    if IS_WIN:
+        if f and os.path.exists(f):
+            os.remove(f)                          # the old script: gone either way
+        reg = _winreg()
+        with reg.CreateKeyEx(reg.HKEY_CURRENT_USER, RUN_KEY, 0, reg.KEY_SET_VALUE) as k:
+            if enabled:
+                reg.SetValueEx(k, RUN_NAME, 0, reg.REG_SZ, startup_command())
+            else:
+                try:
+                    reg.DeleteValue(k, RUN_NAME)
+                except FileNotFoundError:
+                    pass
+        return
     if not f:
         raise OSError("Start at login works on Windows and macOS.")
     script = os.path.join(HERE, "app.py")
     launch = [sys.executable, "--background"] if FROZEN else [sys.executable, script, "--background"]
-    if IS_MAC:
-        import plistlib
-        if enabled:
-            os.makedirs(os.path.dirname(f), exist_ok=True)
-            with open(f, "wb") as fh:
-                plistlib.dump({"Label": "co.kosaksi.liveactivity", "RunAtLoad": True,
-                               "ProgramArguments": launch,
-                               "WorkingDirectory": HERE}, fh)
-        elif os.path.exists(f):
-            os.remove(f)
-        return
     if enabled:
-        if FROZEN:
-            cmd = '"""%s"" --background"' % sys.executable
-        else:
-            pyw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
-            exe = pyw if os.path.exists(pyw) else sys.executable
-            cmd = '"""%s"" ""%s"" --background"' % (exe, script)
-        with open(f, "w", encoding="utf-8") as fh:
-            fh.write('CreateObject("Wscript.Shell").Run %s, 0, False\r\n' % cmd)
+        import plistlib
+        os.makedirs(os.path.dirname(f), exist_ok=True)
+        with open(f, "wb") as fh:
+            plistlib.dump({"Label": "co.kosaksi.liveactivity", "RunAtLoad": True,
+                           "ProgramArguments": launch,
+                           "WorkingDirectory": HERE}, fh)
     elif os.path.exists(f):
         os.remove(f)
 
@@ -1024,7 +1055,7 @@ class PresenceManager:
                 "error": self.last_error,
                 "activity": self.build_activity(self.game) if self.game else None,
                 "running_exes": self.running_exes,
-                "startup": bool(startup_file() and os.path.exists(startup_file())),
+                "startup": startup_enabled(),
                 "platform": "windows" if IS_WIN else "mac" if IS_MAC else "linux",
                 "version": APP_VERSION,
                 "update": (self.updates.latest or {}).get("version") if self.updates.state in ("available", "error")
