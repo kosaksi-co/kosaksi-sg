@@ -67,8 +67,16 @@ with sync_playwright() as pw:
     pg.route(re.compile(r"^https?://(?!127\.0\.0\.1|localhost|fonts\.g)"),
              lambda route: route.fulfill(status=200, content_type="image/webp", body=PNG))
 
+    # watch for the app showing through: the cover must be up from the first paint until the welcome steps end
+    pg.add_init_script("""addEventListener('DOMContentLoaded',()=>{const c=document.getElementById('sgCover');
+      window.__coverAtStart=c&&getComputedStyle(c).display; window.__peeks=[];
+      setInterval(()=>{ const gone=c.classList.contains('gone'), any=[...document.querySelectorAll('.sgo.on')].length,
+        login=document.getElementById('welcome').classList.contains('on');
+        if(gone && (any || login)) window.__peeks.push([...document.querySelectorAll('.sgo.on')].map(e=>e.id).join()); },40);});""")
+    covered = lambda: pg.evaluate("!document.getElementById('sgCover').classList.contains('gone')")
     # ---- first start ----
     pg.goto(URL)
+    check("a black cover hides the app from the very first paint", pg.evaluate("window.__coverAtStart") == "block")
     check("the page knows it's a special edition", pg.evaluate("document.documentElement.classList.contains('sg')"))
     check("the ordinary intro is hidden", not pg.is_visible("#intro svg"))
     pg.wait_for_selector("#sgIntro.on", timeout=6000)
@@ -89,6 +97,7 @@ with sync_playwright() as pw:
     check("nothing is saved before Continue", not T.read_json(app.CONFIG_PATH).get("edition_welcome_seen"))
     pg.click("#sgWGo")
     pg.wait_for_selector("#sgWelcome", state="hidden", timeout=3000)
+    check("between the message and the login the app stays hidden", covered())
     check("Continue remembers the message was read", T.read_json(app.CONFIG_PATH).get("edition_welcome_seen") is True)
 
     # ---- Discord login ----
@@ -102,6 +111,7 @@ with sync_playwright() as pw:
 
     # ---- 5 favourites ----
     pg.wait_for_selector("#sgPick.on", timeout=4000)
+    check("the app is still hidden behind the picker", covered())
     pg.wait_for_selector("#sgGrid .sgcard", timeout=4000)
     names = pg.locator("#sgGrid .sgcard b").all_inner_texts()
     check("the picker opens with 5 popular games", names == edition.POPULAR, names)
@@ -137,8 +147,10 @@ with sync_playwright() as pw:
           and "games you play and how long you play" in pg.inner_text("#sgLock"))
     check("it shows the 5 favourites", pg.locator("#sgLockFavs div").count() == 5)
     pg.wait_for_timeout(2400); shot("sg-10-dna-locked.png")
+    check("still hidden at the DNA lock", covered())
     pg.click("#sgLockGo")
     pg.wait_for_selector("#sgLock", state="hidden", timeout=3000)
+    check("the app appears only after the last step", not covered())
     check("then the main app", pg.is_visible("#p-library"))
     pg.wait_for_timeout(700); shot("sg-11-main.png")
     pg.click("[data-page=settings]"); pg.wait_for_timeout(700)
@@ -155,13 +167,16 @@ with sync_playwright() as pw:
     # ---- every later start ----
     pg.reload()
     pg.wait_for_selector("#sgIntro.on", timeout=6000)
+    check("later starts: the app is hidden during the intro", covered())
     pg.wait_for_selector("#sgBack.on", timeout=12000)
+    check("and during Welcome back", covered())
     check("later starts: intro, then 'Welcome back, Shiva.'", not pg.is_visible("#sgWelcome"))
     pg.wait_for_timeout(1500); shot("sg-14-welcome-back.png")
     check("it says Welcome back, Shiva.", pg.inner_text("#sgBackH") == "Welcome back, Shiva.", pg.inner_text("#sgBackH"))
     pg.wait_for_selector("#sgBack", state="hidden", timeout=5000)
     check("then straight into the app, no picker or login", pg.is_visible("#p-library") and not pg.is_visible("#sgPick")
           and not pg.is_visible("#welcome"))
+    check("the app never showed through between screens", pg.evaluate("window.__peeks.length") == 0, pg.evaluate("window.__peeks.slice(0,5)"))
     check("no page errors", not errors, errors[:5])
 
 ok = sum(1 for _, r in results if r)

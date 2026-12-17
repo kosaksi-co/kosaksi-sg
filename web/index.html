@@ -797,6 +797,10 @@ html.sg .right{background:#000;backdrop-filter:none}
 html.sg .sheet{background:#050505;border-radius:18px}
 html.sg .modal{background:rgba(0,0,0,.75)}
 html.sg .welcome{background:#000!important}
+#sgCover{display:none}
+html.sg #sgCover{display:block;position:fixed;inset:0;z-index:250;background:#000;transition:opacity .7s ease,visibility 0s linear .7s}
+html.sg #sgCover.gone{opacity:0;visibility:hidden}
+html.sg .welcome{z-index:260}
 html.sg .welcome .lside .demo,html.sg .welcome .perks{display:none}
 html.sg .welcome .lcard{background:none;box-shadow:none;backdrop-filter:none}
 html.sg .welcome .lhero span{background:none;color:#fff;-webkit-background-clip:initial;background-clip:initial}
@@ -807,6 +811,7 @@ html.sg .welcome .lhero span{background:none;color:#fff;-webkit-background-clip:
 </style>
 </head>
 <body>
+<div id="sgCover" aria-hidden="true"></div>
 <!-- ================= SPECIAL EDITION screens (shown only in an edition: html.sg) ================= -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <filter id="sgMb1" x="-40%" y="-10%" width="180%" height="120%"><feGaussianBlur stdDeviation="5 0"/></filter>
@@ -2889,8 +2894,9 @@ function sgNext(){
   const ed=S&&S.edition; if(!ed) return;
   if(!S.account){ if(!welcomeShown) showWelcome(); return; }        // "Continue" after logging in comes back here
   if((ed.favs||[]).length < ed.fav_count) return sgPick();
-  go("library");
+  go("library"); sgReveal();
 }
+function sgReveal(){ $("#sgCover").classList.add("gone"); }
 function sgSlots(){
   const n=S.edition.fav_count;
   $("#sgSlots").innerHTML = Array.from({length:n},(_,i)=>{ const g=SGF.pick[i];
@@ -2956,7 +2962,7 @@ async function sgLock(){
     else { const m=Math.min(d.minutes||0,d.need); $("#sgLockNum").textContent=`${m} / ${d.need} MIN`;
            setTimeout(()=>$("#sgLockBar").style.width=Math.max(2,m/d.need*100)+"%",900); } }catch(e){}
 }
-$("#sgLockGo").onclick=()=>sgClose("#sgLock", ()=>go("library"));
+$("#sgLockGo").onclick=()=>{ go("library"); sgReveal(); sgClose("#sgLock"); };
 if(SG){
   addEventListener("resize", sgFit);
   const wGo=$("#wGo").onclick; $("#wGo").onclick=()=>{ wGo(); sgNext(); };
@@ -2964,7 +2970,7 @@ if(SG){
   $("#aeIntro").onclick=()=>sgIntro(S.edition, null);
   (async()=>{
     for(let i=0;i<40 && !(S&&S.edition);i++){ await refresh(); if(!(S&&S.edition)) await new Promise(r=>setTimeout(r,150)); }
-    const ed=S&&S.edition; if(!ed) return;
+    const ed=S&&S.edition; if(!ed) return sgReveal();
     $("#aeId").textContent=ed.id; $("#aeFor").textContent=`Made for ${ed.full_name||ed.name}${ed.from?" by "+ed.from:""}.`;
     sgIntro(ed, ()=> ed.welcome_seen ? sgBack(ed, sgNext) : sgWelcome(ed, false, sgNext));
   })();
