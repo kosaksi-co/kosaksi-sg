@@ -73,7 +73,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-latest       # Apple Silicon (M1/M2/M3/M4)
+          - runner: macos-15           # Apple Silicon (M1/M2/M3/M4); pinned: macos-latest kept queuing then cancelling
             arch: apple-silicon
           - runner: macos-15-intel     # Intel Macs
             arch: intel
