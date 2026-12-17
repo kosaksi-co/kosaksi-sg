@@ -123,8 +123,8 @@ with sync_playwright() as pw:
     check("opening animation: the logo shows when the app opens", pg.locator("#intro svg").count() == 1)
     check("opening animation never blocks clicks", pg.evaluate("getComputedStyle(document.getElementById('intro')).pointerEvents") == "none")
     check("the logo's own typeface is loaded", pg.evaluate("document.fonts.check('700 40px \"Space Grotesk\"')"))
-    pg.wait_for_timeout(3500)
-    check("opening animation is gone after ~3 s", pg.locator("#intro").count() == 0)
+    pg.wait_for_timeout(3900)
+    check("opening animation is gone after ~3.5 s", pg.locator("#intro").count() == 0)
 
     # 1. first open -> welcome + Discord login
     check("first open shows the welcome screen", pg.is_visible("#welcome"))
@@ -700,7 +700,7 @@ with sync_playwright() as pw:
     m.journal.data = saved
 
     # 11y. Customize opened straight from the side menu: choose a game right there
-    pg.goto(URL); pg.wait_for_timeout(3600)
+    pg.goto(URL); pg.wait_for_timeout(3900)
     pg.evaluate("sel=null; S.current=null; go('customize')"); pg.wait_for_timeout(300)
     n = pg.evaluate("(S.library||[]).length")
     check("Customize lists your games to choose from", pg.is_visible("#custPick") and pg.locator("#custPick .cpcard").count() == n and n > 0)

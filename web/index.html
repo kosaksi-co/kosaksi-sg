@@ -563,8 +563,24 @@ html.native img, html.native a{ -webkit-user-drag:none; }
 html.native a:not([target]){ cursor:default; }
 html.native ::selection{ background:rgba(255,255,255,.28); }
 /* ---------------- Opening animation: the logo draws itself, then fades into the app ---------------- */
-#intro{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:#000;pointer-events:none;animation:introOut .5s ease 2.35s forwards}
-#intro svg{width:min(62vw,720px);height:auto;overflow:visible}
+#intro{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:#000;pointer-events:none;overflow:hidden;animation:introOut .5s ease 2.75s forwards}
+#intro svg{width:min(62vw,720px);height:auto;overflow:visible;transform:scale(1.06);animation:introPush 2.4s cubic-bezier(.2,.7,.2,1) forwards,introBloom 1.2s ease 1.9s forwards}
+#intro .flare{position:absolute;left:0;right:0;top:50%;height:0;pointer-events:none;mix-blend-mode:screen}
+#intro .flare i{position:absolute;left:-45%;top:-90px;width:90%;height:180px;opacity:0;
+  background:radial-gradient(closest-side,rgba(255,255,255,1),rgba(210,225,255,.75) 14%,rgba(150,180,255,.28) 42%,transparent 72%);
+  transform:scaleY(.16);animation:introFlare 1.05s cubic-bezier(.45,0,.2,1) 1.72s forwards}
+#intro .flare::after{content:"";position:absolute;left:0;right:0;top:-1px;height:3px;opacity:0;
+  background:linear-gradient(90deg,transparent,rgba(170,195,255,.55) 20%,#fff 50%,rgba(170,195,255,.55) 80%,transparent);
+  box-shadow:0 0 14px 2px rgba(190,210,255,.55);animation:introLine 1.1s ease-out 1.85s forwards}
+#intro .flare::before{content:"";position:absolute;left:50%;top:-180px;width:360px;height:360px;margin-left:-180px;opacity:0;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,255,255,.22),rgba(255,255,255,.06) 40%,transparent 70%);animation:introHalo 1.1s ease-out 1.95s forwards}
+#intro .glint{opacity:0;transform-box:fill-box;transform-origin:50% 50%;transform:scale(.3) rotate(-20deg);animation:introGlint .9s cubic-bezier(.2,.8,.2,1) 1.55s forwards}
+@keyframes introPush{to{transform:scale(1)}}
+@keyframes introBloom{to{filter:drop-shadow(0 0 14px rgba(255,255,255,.35)) drop-shadow(0 0 42px rgba(255,255,255,.12))}}
+@keyframes introFlare{0%{opacity:0;transform:translateX(0) scaleY(.16)}30%{opacity:1}100%{opacity:0;transform:translateX(160%) scaleY(.16)}}
+@keyframes introLine{0%{opacity:0;transform:scaleX(.2)}30%{opacity:.9;transform:scaleX(1)}100%{opacity:0;transform:scaleX(1.2)}}
+@keyframes introHalo{0%{opacity:0;transform:scale(.6)}35%{opacity:1}100%{opacity:0;transform:scale(1.5)}}
+@keyframes introGlint{0%{opacity:0;transform:scale(.3) rotate(-20deg)}35%{opacity:1;transform:scale(1.15) rotate(0)}100%{opacity:0;transform:scale(.9) rotate(8deg)}}
 #intro .mark{transform:translateX(624px);animation:introSlide .75s cubic-bezier(.7,0,.2,1) 1.35s forwards}
 #intro .bar{transform-box:fill-box;transform-origin:50% 100%;transform:scaleY(0);animation:introBar .5s cubic-bezier(.2,.8,.2,1) .1s forwards}
 #intro .bar.r{animation-delay:.22s}
@@ -579,7 +595,9 @@ html.native ::selection{ background:rgba(255,255,255,.28); }
 @keyframes introOut{to{opacity:0;visibility:hidden}}
 @media (prefers-reduced-motion: reduce){
   #intro{animation:introOut .3s ease .6s forwards}
-  #intro .mark,#intro .name,#intro .bar,#intro .dia,#intro .s{animation:none;transform:none;opacity:1;stroke-dashoffset:0}
+  #intro .mark,#intro .name,#intro .bar,#intro .dia,#intro .s,#intro svg{animation:none;transform:none;opacity:1;stroke-dashoffset:0}
+  #intro .flare,#intro .glint{display:none}
+  #intro [filter]{filter:none}
 }
 /* ---------------- Customize: choose a game right here ---------------- */
 .custtop{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:8px 0 26px}.custtop .sub{margin:0}
@@ -596,18 +614,30 @@ html.native ::selection{ background:rgba(255,255,255,.28); }
 </head>
 <body>
 <div id="intro" aria-hidden="true">
+  <div class="flare"><i></i></div>
   <svg viewBox="262 240 1760 544">
-    <defs><clipPath id="introClip"><rect x="740" y="200" width="1500" height="640"/></clipPath></defs>
-    <g class="mark">
-      <g clip-path="url(#introClip)">
+    <defs>
+      <clipPath id="introClip"><rect x="740" y="200" width="1500" height="640"/></clipPath>
+      <!-- motion blur: sideways while the mark and the name slide, upward while the bars rise -->
+      <filter id="mbSlide" x="-60%" y="-10%" width="220%" height="120%"><feGaussianBlur stdDeviation="0 0">
+        <animate attributeName="stdDeviation" values="0 0;22 0;0 0" keyTimes="0;.45;1" dur=".75s" begin="1.35s" fill="freeze"/></feGaussianBlur></filter>
+      <filter id="mbName" x="-60%" y="-10%" width="220%" height="120%"><feGaussianBlur stdDeviation="0 0">
+        <animate attributeName="stdDeviation" values="0 0;34 0;0 0" keyTimes="0;.4;1" dur=".8s" begin="1.38s" fill="freeze"/></feGaussianBlur></filter>
+      <filter id="mbRise" x="-20%" y="-30%" width="140%" height="160%"><feGaussianBlur stdDeviation="0 0">
+        <animate attributeName="stdDeviation" values="0 0;0 9;0 0" dur=".62s" begin=".1s" fill="freeze"/></feGaussianBlur></filter>
+      <radialGradient id="glintG"><stop offset="0" stop-color="#fff"/><stop offset=".25" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    </defs>
+    <g class="mark" filter="url(#mbSlide)">
+      <g clip-path="url(#introClip)" filter="url(#mbName)">
         <text class="name" x="826" y="512" dy="0.35em" font-family="Space Grotesk,Inter,sans-serif" font-weight="700" font-size="250" letter-spacing="-10" fill="#fff">kosaksi<tspan font-weight="500" letter-spacing="-7">.co</tspan></text>
       </g>
-      <g fill="none" stroke="#fff" stroke-width="40" stroke-miterlimit="10">
+      <g fill="none" stroke="#fff" stroke-width="40" stroke-miterlimit="10" filter="url(#mbRise)">
         <line class="bar" x1="318" y1="262" x2="318" y2="762" stroke-linecap="square"/>
         <line class="bar r" x1="706" y1="262" x2="706" y2="762" stroke-linecap="square"/>
         <polyline class="dia" pathLength="1" points="318,512 512,318 706,512" stroke-linecap="butt"/>
         <polyline class="dia" pathLength="1" points="318,512 512,706 706,512" stroke-linecap="butt"/>
       </g>
+      <g class="glint"><ellipse cx="512" cy="318" rx="260" ry="7" fill="url(#glintG)"/><ellipse cx="512" cy="318" rx="7" ry="150" fill="url(#glintG)"/><circle cx="512" cy="318" r="40" fill="url(#glintG)"/></g>
       <text class="s" x="512" y="512" dy="0.35em" text-anchor="middle" font-family="Space Grotesk,Inter,sans-serif" font-weight="700" font-size="210" fill="#fff">S</text>
     </g>
   </svg>
@@ -1197,7 +1227,7 @@ html.native ::selection{ background:rgba(255,255,255,.28); }
 })();
 </script>
 <script>
-setTimeout(()=>document.getElementById("intro")?.remove(), 3100);
+setTimeout(()=>document.getElementById("intro")?.remove(), 3500);
 </script>
 <script>
 // Inside kosaksi.co's own window (not a browser tab): no web-page habits
