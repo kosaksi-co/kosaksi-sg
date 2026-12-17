@@ -4,8 +4,8 @@ The ordinary app has no edition and behaves exactly as before. A special edition
 _edition.json, added by its own build (tools/bundle_edition.py, from editions/<id>.json). It brings:
 - its own intro, welcome message and first-run steps (in web/index.html, switched on by <html class="sg">),
 - 5 favourite games picked at first run,
-- its own update channel: releases tagged "<channel>-v1.2.3" (published as pre-releases, so the ordinary app,
-  which skips pre-releases, never sees them), and the edition never takes an ordinary release.
+- its own update channel: releases tagged "<channel>-v1.2.3" in its own PRIVATE repository ("repo"), read with a
+  read-only key added at build time (UPDATE_TOKEN in _bundled.py); it never takes an ordinary release.
 """
 import json
 import os
@@ -26,10 +26,12 @@ def _clean(e):
     ident = str(e.get("id") or "").strip()
     name = str(e.get("name") or "").strip()
     channel = str(e.get("channel") or "").strip().lower()
+    repo = str(e.get("repo") or "").strip()
     if not (re.fullmatch(r"[A-Z]{2,4}-\d{3}", ident) and name and re.fullmatch(r"[a-z]{2,8}", channel)):
         return None
     return {"id": ident, "name": name[:40], "full_name": str(e.get("full_name") or name)[:60],
-            "from": str(e.get("from") or "")[:40], "channel": channel}
+            "from": str(e.get("from") or "")[:40], "channel": channel,
+            "repo": repo if re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9._-]+", repo) else ""}
 
 
 def load(path=None):

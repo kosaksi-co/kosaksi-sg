@@ -1888,7 +1888,8 @@ class TestEdition(unittest.TestCase):
 
     def test_shivas_edition_file(self):
         ed = app.edition.load(self.ED)
-        self.assertEqual((ed["id"], ed["name"], ed["full_name"], ed["from"], ed["channel"]), ("SG-001", "Shiva", "Shivaguru", "Shane", "sg"))
+        self.assertEqual((ed["id"], ed["name"], ed["full_name"], ed["from"], ed["channel"], ed["repo"]),
+                         ("SG-001", "Shiva", "Shivaguru", "Shane", "sg", "shanealvin1904/kosaksi-sg"))
         self.assertIsNone(app.edition._clean({"id": "bad", "name": "x", "channel": "sg"}))
         st = app.edition.state.__wrapped__ if hasattr(app.edition.state, "__wrapped__") else None
         with mock.patch.object(app.edition, "EDITION", ed):
@@ -1942,12 +1943,39 @@ class TestEdition(unittest.TestCase):
                 mock.patch.object(updater, "_get_text", return_value="<feed></feed>"):
             self.assertEqual(updater.releases(), [])                                             # nothing yet: fine
 
+    def test_updates_come_from_its_private_repository_with_a_read_only_key(self):
+        saved = (updater.UPDATE_REPO, updater.RELEASES_API, updater.RELEASES_PAGE, updater.RAW_FILE, updater.TOKEN)
+        try:
+            updater.use_repo("shanealvin1904/kosaksi-sg", "ghp_testkey")
+            self.assertEqual(updater.RELEASES_API, "https://api.github.com/repos/shanealvin1904/kosaksi-sg/releases?per_page=15")
+            self.assertEqual(updater._headers(updater.RELEASES_API)["Authorization"], "Bearer ghp_testkey")
+            for other in ("https://github.com/x", "https://objects.githubusercontent.com/y", "https://evil.example/z"):
+                self.assertNotIn("Authorization", updater._headers(other))         # the key only goes to GitHub's API
+            api = "https://api.github.com/repos/shanealvin1904/kosaksi-sg/releases/assets/123"
+            rel = {"tag_name": "sg-v1.5.1", "assets": [{"name": "kosaksi.co.exe", "url": api, "digest": "sha256:" + "b" * 64,
+                    "browser_download_url": "https://github.com/shanealvin1904/kosaksi-sg/releases/download/sg-v1.5.1/kosaksi.co.exe"}]}
+            with mock.patch.object(updater, "CHANNEL", "sg"):
+                self.assertEqual(updater.summary(rel, "1.5.0", "windows")["asset"]["url"], api)
+            # a redirect: only to GitHub's download servers, and without the key
+            h = updater._SafeRedirect()
+            req = urllib.request.Request(api, headers=updater._headers(api, {"Accept": "application/octet-stream"}))
+            new = h.redirect_request(req, None, 302, "Found", {}, "https://objects.githubusercontent.com/file?sig=1")
+            self.assertNotIn("Authorization", dict(new.header_items()))
+            with self.assertRaises(updater.UpdateError):
+                h.redirect_request(req, None, 302, "Found", {}, "https://evil.example/file")
+            ed = app.edition.load(self.ED)
+            self.assertEqual(ed["repo"], "shanealvin1904/kosaksi-sg")
+        finally:
+            updater.UPDATE_REPO, updater.RELEASES_API, updater.RELEASES_PAGE, updater.RAW_FILE, updater.TOKEN = saved
+
     def test_the_page_turns_into_the_edition_only_with_an_edition(self):
         self.assertIn('class="sgo" id="sgIntro"', open(os.path.join(ROOT, "web", "index.html")).read())
         wf = open(os.path.join(ROOT, ".github", "workflows", "sg-edition.yml")).read()
         self.assertIn("python tools/bundle_edition.py SG-001", wf)
         self.assertIn("prerelease: true", wf)
         self.assertIn('tags: ["sg-v*"]', wf)
+        self.assertIn("SG_UPDATE_TOKEN: ${{ secrets.SG_UPDATE_TOKEN }}", wf)
+        self.assertIn("branches: [main]", wf)
 
 
 class TestMovingPosters(unittest.TestCase):

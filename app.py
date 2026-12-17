@@ -38,6 +38,12 @@ import tray
 import updater
 if edition.EDITION:
     updater.CHANNEL = edition.EDITION["channel"]
+    if edition.EDITION.get("repo"):
+        try:
+            from _bundled import UPDATE_TOKEN as _UPDATE_TOKEN   # the edition's read-only key, added by its build
+        except Exception:
+            _UPDATE_TOKEN = ""
+        updater.use_repo(edition.EDITION["repo"], _UPDATE_TOKEN)
 from discord_auth import AuthError, DiscordAuth
 from discord_ipc import DiscordIPC, DiscordIPCError
 

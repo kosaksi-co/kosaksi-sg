@@ -1,11 +1,11 @@
-# Shiva's edition (SG-001): Windows and Apple Silicon Mac, built on every push to the sg-edition branch. A tag "sg-v1.2.3" publishes it as a PRE-RELEASE, so
+# Shiva's edition (SG-001), in its own PRIVATE repository: Windows and Apple Silicon Mac, built on every push to main. A tag "sg-v1.2.3" publishes it as a PRE-RELEASE, so
 # the ordinary app (which skips pre-releases and reads plain "v" tags only) never takes it, and his copy takes
 # only "sg-v" releases. Run it by hand (workflow_dispatch) for a test build.
 name: Shiva's edition
 
 on:
   push:
-    branches: [sg-edition]
+    branches: [main]
     tags: ["sg-v*"]
   workflow_dispatch:
 
@@ -26,10 +26,15 @@ jobs:
           SGDB_API_KEY: ${{ secrets.SGDB_API_KEY }}
           IMGBB_API_KEY: ${{ secrets.IMGBB_API_KEY }}
           KLIPY_API_KEY: ${{ secrets.KLIPY_API_KEY }}
+          SG_UPDATE_TOKEN: ${{ secrets.SG_UPDATE_TOKEN }}
         run: python tools/bundle_key.py
       - name: Make this Shiva's edition (SG-001)
         shell: bash
-        run: python tools/bundle_edition.py SG-001
+        env:
+          SG_UPDATE_TOKEN: ${{ secrets.SG_UPDATE_TOKEN }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* && -z "$SG_UPDATE_TOKEN" ]]; then echo "SG_UPDATE_TOKEN secret missing: his copy couldn't update"; exit 1; fi
+          python tools/bundle_edition.py SG-001
       - name: Build kosaksi.co.exe
         env:
           # PyInstaller's ready-made launcher is shared by countless programs, some of them malware, so antivirus
@@ -95,6 +100,7 @@ jobs:
           SGDB_API_KEY: ${{ secrets.SGDB_API_KEY }}
           IMGBB_API_KEY: ${{ secrets.IMGBB_API_KEY }}
           KLIPY_API_KEY: ${{ secrets.KLIPY_API_KEY }}
+          SG_UPDATE_TOKEN: ${{ secrets.SG_UPDATE_TOKEN }}
         run: python tools/bundle_key.py
       - name: Make this Shiva's edition (SG-001)
         run: python tools/bundle_edition.py SG-001
