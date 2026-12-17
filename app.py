@@ -27,6 +27,7 @@ except ImportError:
     pass
 
 import dna
+import edition
 import finder
 import glow
 import games_db
@@ -35,6 +36,8 @@ import stats
 import appwindow
 import tray
 import updater
+if edition.EDITION:
+    updater.CHANNEL = edition.EDITION["channel"]
 from discord_auth import AuthError, DiscordAuth
 from discord_ipc import DiscordIPC, DiscordIPCError
 
@@ -1040,6 +1043,7 @@ class PresenceManager:
                 "dna_badge": self.dna_badge(),
                 "community_posters": bool(games_db.sgdb_key_for(self.cfg.get("sgdb_key", ""))),
                 "gif_search": bool(games_db.BUILT_IN_KLIPY_KEY),
+                "edition": edition.state(self.cfg),
                 "account": self.cfg.get("account") if self.logged_in else None,
                 "auth_error": self.auth_error,
                 "account_mismatch": bool(self.logged_in and self.ipc and self.ipc.user
@@ -1148,7 +1152,7 @@ class Handler(BaseHTTPRequestHandler):
     # updates work without logging in, so a fix for a login problem can always reach you
     OPEN_PATHS = {"/", "/index.html", "/api/builtin", "/api/state", "/api/auth/start", "/auth/callback", "/api/quit",
                   "/api/logout", "/api/updates", "/api/updates/check", "/api/updates/install", "/api/updates/settings",
-                  "/api/updates/seen", "/api/roadmap", "/api/show_window"}
+                  "/api/updates/seen", "/api/roadmap", "/api/show_window", "/api/edition"}
 
     def _need_login(self, path):
         if path in self.OPEN_PATHS or path in FONT_FILES or path.startswith("/posters/") or manager.logged_in:
@@ -1215,6 +1219,8 @@ class Handler(BaseHTTPRequestHandler):
         if u.path in ("/", "/index.html"):
             with open(os.path.join(RES, "web", "index.html"), "rb") as f:
                 body = f.read()
+            if edition.EDITION:                      # a special edition: its own look and first-run steps
+                body = body.replace(b'<html lang="en">', b'<html lang="en" class="sg">', 1)
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
@@ -1230,6 +1236,14 @@ class Handler(BaseHTTPRequestHandler):
             self._json(updater.roadmap(os.path.join(RES, "web", "roadmap.json")))
         elif u.path == "/api/state":
             self._json(manager.state())
+        elif u.path == "/api/edition/picks":
+            if not edition.EDITION:
+                return self._json({"error": "not found"}, 404)
+            try:
+                picked = json.loads((q.get("picked") or ["[]"])[0])
+            except ValueError:
+                picked = []
+            self._json({"games": edition.picks(picked if isinstance(picked, list) else [])})
         elif u.path == "/api/search":
             term = (q.get("q") or [""])[0].strip()
             if not term:
@@ -1306,6 +1320,27 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/show_window":
             return self._json({"ok": show_app_window()})
+        if path == "/api/edition":
+            if not edition.EDITION:
+                return self._json({"error": "not found"}, 404)
+            action = data.get("action")
+            if action == "seen":
+                with manager.lock:
+                    manager.cfg["edition_welcome_seen"] = True
+                    save_config(manager.cfg)
+                return self._json({"ok": True})
+            if action == "favs":
+                if not manager.logged_in:
+                    return self._json({"error": "Please log in with Discord first.", "login_required": True}, 401)
+                try:
+                    favs = edition.clean_favs(data.get("games"))
+                except ValueError as e:
+                    return self._json({"error": str(e)}, 400)
+                with manager.lock:
+                    manager.cfg["edition_favs"] = favs
+                    save_config(manager.cfg)
+                return self._json({"ok": True, "favs": favs})
+            return self._json({"error": "unknown action"}, 400)
         if path == "/api/auth/start":
             try:
                 url = manager.begin_login()

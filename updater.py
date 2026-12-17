@@ -131,6 +131,21 @@ def parse_version(v):
     return tuple(int(x or 0) for x in m.groups()) if m else (0, 0, 0)
 
 
+# A special edition (edition.py) has its own channel: it only takes releases tagged "<channel>-v1.2.3", and the
+# ordinary app, which reads plain "v1.2.3" tags only, never takes those.
+CHANNEL = ""
+
+
+def release_version(tag):
+    """The version of a release on this copy's channel, or (0, 0, 0) for a release that isn't for it."""
+    t = str(tag or "").strip()
+    if CHANNEL:
+        if not t.lower().startswith(CHANNEL + "-v"):
+            return (0, 0, 0)
+        t = t[len(CHANNEL) + 1:]
+    return parse_version(t)
+
+
 def _get_json(url, timeout=15):
     req = urllib.request.Request(url, headers=UA)
     with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -222,26 +237,27 @@ def releases():
     try:
         data = _get_json(RELEASES_API)
     except urllib.error.HTTPError as e:
-        if e.code not in (403, 429):
+        if e.code not in (403, 429) or CHANNEL:      # the no-API fallback only knows the ordinary latest release
             raise
         data = _latest_without_api()
     if isinstance(data, dict):
         data = [data]
-    out = [r for r in data if isinstance(r, dict) and not r.get("draft") and not r.get("prerelease")
-           and parse_version(r.get("tag_name")) > (0, 0, 0)]
-    out.sort(key=lambda r: parse_version(r.get("tag_name")), reverse=True)
+    # an edition's releases are pre-releases, so the ordinary app's "latest" never points at one
+    out = [r for r in data if isinstance(r, dict) and not r.get("draft") and (CHANNEL or not r.get("prerelease"))
+           and release_version(r.get("tag_name")) > (0, 0, 0)]
+    out.sort(key=lambda r: release_version(r.get("tag_name")), reverse=True)
     return out
 
 
 def summary(release, current, plat=None):
     asset = pick_asset(release, plat)
     return {
-        "version": str(release.get("tag_name") or "").lstrip("vV"),
+        "version": "%d.%d.%d" % release_version(release.get("tag_name")),
         "name": release.get("name") or release.get("tag_name") or "",
         "notes": (release.get("body") or "").strip()[:20000],
         "date": (release.get("published_at") or "")[:10],
         "url": release.get("html_url") or RELEASES_PAGE,
-        "newer": parse_version(release.get("tag_name")) > parse_version(current),
+        "newer": release_version(release.get("tag_name")) > parse_version(current),
         "asset": {"name": asset.get("name"), "size": asset.get("size") or 0,
                   "url": asset.get("browser_download_url"), "digest": asset.get("digest") or ""} if asset else None,
     }

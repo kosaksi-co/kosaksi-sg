@@ -1877,6 +1877,62 @@ class TestInstallerRelease(unittest.TestCase):
         self.assertIn("AppId={{", iss)
 
 
+class TestEdition(unittest.TestCase):
+    """Special editions (Shiva's SG-001): the ordinary app has none; an edition brings its own first run and channel."""
+    ED = os.path.join(ROOT, "editions", "sg-001.json")
+
+    def test_the_ordinary_app_has_no_edition(self):
+        self.assertIsNone(app.edition.EDITION)
+        self.assertIsNone(app.edition.state({}))
+        self.assertFalse(os.path.exists(os.path.join(ROOT, "_edition.json")))
+
+    def test_shivas_edition_file(self):
+        ed = app.edition.load(self.ED)
+        self.assertEqual((ed["id"], ed["name"], ed["full_name"], ed["from"], ed["channel"]), ("SG-001", "Shiva", "Shivaguru", "Shane", "sg"))
+        self.assertIsNone(app.edition._clean({"id": "bad", "name": "x", "channel": "sg"}))
+        st = app.edition.state.__wrapped__ if hasattr(app.edition.state, "__wrapped__") else None
+        with mock.patch.object(app.edition, "EDITION", ed):
+            s = app.edition.state({"edition_welcome_seen": True, "edition_favs": [{"name": "A", "poster": ""}]})
+        self.assertEqual((s["welcome_seen"], len(s["favs"]), s["fav_count"]), (True, 1, 5))
+
+    def test_the_picker_starts_with_5_popular_games_then_follows_the_picks(self):
+        first = app.edition.picks([])
+        self.assertEqual([g["name"] for g in first], app.edition.POPULAR)
+        self.assertTrue(all(g["poster"].startswith("https://") for g in first))
+        after = [g["name"] for g in app.edition.picks(["Grand Theft Auto V"])]
+        self.assertNotIn("Grand Theft Auto V", after)
+        self.assertIn("Red Dead Redemption 2", after)
+        self.assertIn("Grand Theft Auto V", [g["name"] for g in app.edition.picks(["Grand Theft Auto VI"])])
+        self.assertIn("Counter-Strike 2", [g["name"] for g in app.edition.picks(["Valorant"])])
+        self.assertTrue(app.edition.picks(["Some Indie Game Nobody Knows"]))      # never an empty list
+
+    def test_favourites_are_exactly_5_different_games(self):
+        five = [{"name": "Game %d" % i, "poster": "https://x/%d.jpg" % i} for i in range(5)]
+        self.assertEqual(len(app.edition.clean_favs(five)), 5)
+        for bad in (five[:4], five + five[:1], [dict(g, name="Same") for g in five], "nope"):
+            with self.assertRaises(ValueError):
+                app.edition.clean_favs(bad)
+        self.assertEqual(app.edition.clean_favs([dict(g, poster="javascript:alert(1)") for g in five])[0]["poster"], "")
+
+    def test_its_own_update_channel(self):
+        rels = [{"tag_name": "v1.6.0", "prerelease": False}, {"tag_name": "sg-v1.5.2", "prerelease": True},
+                {"tag_name": "sg-v1.5.1", "prerelease": True}, {"tag_name": "v1.5.0", "prerelease": False}]
+        with mock.patch.object(updater, "_get_json", return_value=rels):
+            self.assertEqual([r["tag_name"] for r in updater.releases()], ["v1.6.0", "v1.5.0"])   # ordinary app: never sg
+            with mock.patch.object(updater, "CHANNEL", "sg"):
+                got = updater.releases()
+                self.assertEqual([r["tag_name"] for r in got], ["sg-v1.5.2", "sg-v1.5.1"])        # edition: only its own
+                s = updater.summary(dict(got[0], assets=[]), "1.5.0")
+                self.assertEqual((s["version"], s["newer"]), ("1.5.2", True))
+
+    def test_the_page_turns_into_the_edition_only_with_an_edition(self):
+        self.assertIn('class="sgo" id="sgIntro"', open(os.path.join(ROOT, "web", "index.html")).read())
+        wf = open(os.path.join(ROOT, ".github", "workflows", "sg-edition.yml")).read()
+        self.assertIn("python tools/bundle_edition.py SG-001", wf)
+        self.assertIn("prerelease: true", wf)
+        self.assertIn('tags: ["sg-v*"]', wf)
+
+
 class TestMovingPosters(unittest.TestCase):
     """Item 4: GIF posters from free sources (SteamGridDB's moving posters, KLIPY's GIF library)."""
 
