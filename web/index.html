@@ -8,8 +8,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#07070b; --panel:rgba(22,22,30,.72); --panel2:rgba(32,32,44,.66); --line:rgba(255,255,255,.07);
-  --text:#ecebf3; --muted:#8d8ca3; --accent:#ff4fa3; --accent2:#ffb347; --ok:#3ba55d; --bad:#f04747;
+  --bg:#000000; --panel:rgba(18,18,18,.78); --panel2:rgba(28,28,28,.7); --line:rgba(255,255,255,.09);
+  --text:#f4f4f4; --muted:#8e8e8e; --accent:#ffffff; --accent2:#a6a6a6; --ok:#3ba55d; --bad:#f04747;
   --radius:18px; --glow:0 0 0 1px rgba(255,255,255,.04),0 20px 60px -20px rgba(0,0,0,.8);
 }
 *{box-sizing:border-box;margin:0;padding:0}
@@ -19,15 +19,15 @@ button,input,select{font:inherit;color:inherit}
 ::-webkit-scrollbar{width:10px}::-webkit-scrollbar-thumb{background:rgba(255,255,255,.08);border-radius:10px;border:3px solid transparent;background-clip:padding-box}
 
 /* ambient backdrop pulled from the selected game's art */
-#backdrop{position:fixed;inset:-80px;background-size:cover;background-position:center;filter:blur(70px) saturate(1.4);opacity:.35;transition:background-image .8s,opacity .8s;z-index:0}
-.noise{position:fixed;inset:0;z-index:0;background:radial-gradient(1200px 600px at 10% -10%,color-mix(in srgb,var(--accent) 22%,transparent),transparent 60%),radial-gradient(900px 500px at 110% 110%,color-mix(in srgb,var(--accent2) 16%,transparent),transparent 60%),linear-gradient(180deg,rgba(7,7,11,.4),rgba(7,7,11,.92))}
+#backdrop{position:fixed;inset:-80px;background-size:cover;background-position:center;filter:blur(70px) saturate(.7);opacity:.28;transition:background-image .8s,opacity .8s;z-index:0}
+.noise{position:fixed;inset:0;z-index:0;background:radial-gradient(1200px 600px at 10% -10%,color-mix(in srgb,var(--accent) 22%,transparent),transparent 60%),radial-gradient(900px 500px at 110% 110%,color-mix(in srgb,var(--accent2) 16%,transparent),transparent 60%),linear-gradient(180deg,rgba(0,0,0,.45),rgba(0,0,0,.94))}
 
 .app{position:relative;z-index:1;display:grid;grid-template-columns:240px 1fr 400px;height:100vh}
 
 /* sidebar */
-aside{padding:26px 18px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:6px;background:rgba(8,8,12,.5);backdrop-filter:blur(20px)}
+aside{padding:26px 18px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:6px;background:rgba(0,0,0,.55);backdrop-filter:blur(20px)}
 .brand{display:flex;align-items:center;gap:10px;font-family:'Space Grotesk';font-weight:700;font-size:20px;letter-spacing:-.02em;margin:0 8px 26px}
-.brand .logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;box-shadow:0 8px 30px -6px var(--accent)}
+.brand .logo{width:34px;height:34px;border-radius:10px;background:#000;border:1px solid rgba(255,255,255,.22);display:grid;place-items:center}
 .brand small{display:block;font:600 10px Inter;letter-spacing:.18em;color:var(--muted);text-transform:uppercase}
 .nav{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:12px;color:var(--muted);cursor:pointer;font-weight:600;font-size:14px;border:0;background:none;text-align:left;transition:.2s}
 .nav:hover{color:var(--text);background:rgba(255,255,255,.04)}
@@ -131,7 +131,7 @@ label.f input:focus,label.f select:focus{border-color:color-mix(in srgb,var(--ac
 .pv-rot .pst:nth-child(2){animation-delay:-2s}.pv-rot .pst:nth-child(3){animation-delay:-4s}
 .pv-rot .ar{position:absolute;right:0;bottom:2px;width:18px;height:18px;color:var(--accent2);animation:soonSpin 3s linear infinite}
 /* shareable card */
-.pv-share .story{width:84px;height:130px;border-radius:12px;padding:9px 8px;display:flex;flex-direction:column;gap:4px;color:#fff;background:linear-gradient(160deg,var(--accent),#6b2bd9 70%,#1b0f2e);box-shadow:0 16px 30px -10px #000;animation:soonFloat 3.6s ease-in-out infinite;transform:rotate(-4deg)}
+.pv-share .story{width:84px;height:130px;border-radius:12px;padding:9px 8px;display:flex;flex-direction:column;gap:4px;color:#000;background:linear-gradient(160deg,#ffffff,#6a6a6a 60%,#111111);box-shadow:0 16px 30px -10px #000;animation:soonFloat 3.6s ease-in-out infinite;transform:rotate(-4deg)}
 .pv-share .story small{font:800 7px Inter,sans-serif;letter-spacing:.14em;opacity:.8}.pv-share .story b{font:900 20px Inter,sans-serif;line-height:1}
 .pv-share .story .mini{margin-top:auto;display:flex;gap:4px;align-items:center;font:700 7.5px Inter,sans-serif}.pv-share .story .mini i{width:16px;height:22px;border-radius:3px;background-size:cover}
 .pv-share .send{position:absolute;left:calc(50% + 40px);top:calc(50% - 50px);width:22px;height:22px;color:var(--accent2);animation:soonFloat 2.4s ease-in-out infinite reverse}
@@ -143,7 +143,7 @@ label.f input:focus,label.f select:focus{border-color:color-mix(in srgb,var(--ac
 @media (prefers-reduced-motion:reduce){.soon *,.soon *:after,.soonhero:after{animation:none!important}}
 .soonstrip{position:relative;overflow:hidden;display:flex;align-items:center;gap:14px;margin:0 0 16px;padding:10px 12px 10px 14px;border-radius:14px;border:1px solid color-mix(in srgb,var(--accent) 22%,var(--line));background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 16%,transparent),transparent 65%),var(--panel);font-size:13px}
 .soonstrip:before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 40%,rgba(255,255,255,.06) 50%,transparent 60%);transform:translateX(-100%);animation:soonSweep 5s ease-in-out infinite;pointer-events:none}
-.soonstrip .sicons{display:flex}.soonstrip .sicons span{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;margin-left:-7px;color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2));border:2px solid #15131c;box-shadow:0 4px 12px -4px var(--accent)}
+.soonstrip .sicons{display:flex}.soonstrip .sicons span{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;margin-left:-7px;color:#000;background:linear-gradient(135deg,var(--accent),var(--accent2));border:2px solid #15131c;box-shadow:0 4px 12px -4px var(--accent)}
 .soonstrip .sicons span:first-child{margin-left:0}.soonstrip .sicons svg{width:14px;height:14px}
 .soonstrip .t{flex:1;display:flex;flex-direction:column;gap:1px;min-width:0}
 .soonstrip .lbl{display:flex;align-items:center;gap:7px;font:800 9.5px Inter,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
@@ -153,7 +153,7 @@ label.f input:focus,label.f select:focus{border-color:color-mix(in srgb,var(--ac
 .soonstrip .tick em{font-style:normal;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
 .soonstrip .tick small{color:var(--muted);font-weight:500;font-size:12.5px}
 .soonstrip .x{background:none;border:0;color:var(--muted);cursor:pointer;padding:4px;display:grid;place-items:center;border-radius:8px}.soonstrip .x:hover{color:var(--text);background:rgba(255,255,255,.06)}
-.soon .ic{width:26px;height:26px;flex:none;border-radius:8px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2))}.soon .ic svg{width:15px;height:15px}
+.soon .ic{width:26px;height:26px;flex:none;border-radius:8px;display:grid;place-items:center;color:#000;background:linear-gradient(135deg,var(--accent),var(--accent2))}.soon .ic svg{width:15px;height:15px}
 .soon .sb.res{background:transparent;color:var(--accent2);border:1px solid color-mix(in srgb,var(--accent2) 60%,transparent)}
 .soon.wide{grid-column:1/-1}.soon.wide .pv{height:190px}
 .pv svg.g{width:12px;height:12px;vertical-align:-2px;margin-right:4px}
@@ -177,7 +177,7 @@ label.f input:focus,label.f select:focus{border-color:color-mix(in srgb,var(--ac
 @keyframes soonSweep{0%,40%{transform:translateX(-100%)}80%,100%{transform:translateX(100%)}}
 @media (prefers-reduced-motion:reduce){.soonstrip:before,.soonstrip .lbl i{animation:none!important}}
 .ubadge{font:700 10px Inter,sans-serif;letter-spacing:.04em;padding:3px 8px;border-radius:99px;background:rgba(59,165,93,.18);color:#5fd48a;margin-left:8px;vertical-align:middle}
-.ubanner{display:none;align-items:center;gap:12px;margin:-4px 0 18px;padding:12px 16px;border-radius:14px;background:linear-gradient(135deg,rgba(255,79,163,.16),rgba(255,179,71,.12));border:1px solid rgba(255,79,163,.35);font-size:13.5px}.ubanner.on{display:flex}.ubanner b{color:#fff}.ubanner .btn{margin-left:auto}
+.ubanner{display:none;align-items:center;gap:12px;margin:-4px 0 18px;padding:12px 16px;border-radius:14px;background:linear-gradient(135deg,rgba(255,255,255,.16),rgba(166,166,166,.12));border:1px solid rgba(255,255,255,.35);font-size:13.5px}.ubanner.on{display:flex}.ubanner b{color:#fff}.ubanner .btn{margin-left:auto}
 .switch{position:relative;width:46px;height:26px;border-radius:99px;background:rgba(255,255,255,.12);cursor:pointer;flex:none;transition:.2s;border:0}
 .switch::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s}
 .switch.on{background:var(--accent)}.switch.on::after{left:23px}
@@ -223,7 +223,7 @@ label.f input:focus,label.f select:focus{border-color:color-mix(in srgb,var(--ac
 .demo{width:340px;background:#2b2d31;border-radius:12px;padding:14px;box-shadow:0 30px 70px -25px #000,0 0 0 1px rgba(255,255,255,.05);transform:rotate(-2deg);animation:float 6s ease-in-out infinite}
 @keyframes float{50%{transform:rotate(-2deg) translateY(-8px)}}
 a.btn{text-decoration:none;color:inherit}
-.dc-img .big.demoart{background:linear-gradient(135deg,#ff4fa3,#7b2ff7 55%,#ffb347);position:relative;overflow:hidden}
+.dc-img .big.demoart{background:linear-gradient(135deg,#ffffff,#4a4a4a 55%,#9a9a9a);position:relative;overflow:hidden}
 .demoart::after{content:"VI";position:absolute;inset:0;display:grid;place-items:center;font:800 34px 'Space Grotesk';color:rgba(255,255,255,.92);text-shadow:0 4px 18px rgba(0,0,0,.4)}
 .perks{list-style:none;margin-top:30px;display:grid;gap:10px;color:#c9c8d8;font-size:14px}
 .perks li::before{content:"✓";color:var(--ok);font-weight:700;margin-right:10px}
@@ -238,7 +238,7 @@ a.btn{text-decoration:none;color:inherit}
 @keyframes ring{0%{box-shadow:0 0 0 0 rgba(88,101,242,.6)}100%{box-shadow:0 0 0 26px rgba(88,101,242,0)}}
 @media(max-width:900px){.login{grid-template-columns:1fr}.lside{display:none}}
 .wbox{width:min(460px,100%);text-align:center}
-.wlogo{width:88px;height:88px;margin:0 auto 26px;border-radius:26px;display:grid;place-items:center;background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 20px 60px -15px var(--accent)}
+.wlogo{width:88px;height:88px;margin:0 auto 26px;border-radius:26px;display:grid;place-items:center;background:#000;border:1px solid rgba(255,255,255,.22)}
 .btn.dsc{width:100%;padding:15px;font-size:15px;background:#5865f2;color:#fff;box-shadow:0 12px 34px -12px #5865f2}
 .btn.dsc:hover{background:#4752c4}
 .wme{display:flex;align-items:center;gap:16px;padding:18px;border-radius:18px;background:var(--panel);border:1px solid var(--line)}
@@ -554,14 +554,14 @@ html.native, html.native body{ -webkit-user-select:none; user-select:none; overs
 html.native input, html.native textarea, html.native [contenteditable], html.native .selectable{ -webkit-user-select:text; user-select:text; }
 html.native img, html.native a{ -webkit-user-drag:none; }
 html.native a:not([target]){ cursor:default; }
-html.native ::selection{ background:rgba(255,79,163,.35); }
+html.native ::selection{ background:rgba(255,255,255,.28); }
 </style>
 </head>
 <body>
 <div id="backdrop"></div><div class="noise"></div>
 <div class="app">
   <aside>
-    <div class="brand"><div class="logo"><svg width="18" height="18" viewBox="0 0 24 24" fill="#120a10"><path d="M7 6h10a5 5 0 0 1 4.9 6l-1 5a3 3 0 0 1-5.2 1.4L14 16h-4l-1.7 2.4A3 3 0 0 1 3.1 17l-1-5A5 5 0 0 1 7 6Zm1 3v2H6v2h2v2h2v-2h2v-2h-2V9H8Zm8 1a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm2 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/></svg></div><div>kosaksi<span style="color:var(--accent)">.co</span><small>Live activity for Discord</small></div></div>
+    <div class="brand"><div class="logo"><svg viewBox="250 250 524 524" aria-hidden="true" style="width:72%;height:72%"><g fill="none" stroke="#fff" stroke-width="44" stroke-linecap="square" stroke-miterlimit="10"><line x1="318" y1="282" x2="318" y2="742"/><line x1="706" y1="282" x2="706" y2="742"/><polyline points="318,512 512,318 706,512" stroke-linecap="butt"/><polyline points="318,512 512,706 706,512" stroke-linecap="butt"/></g><text x="512" y="512" dy=".35em" text-anchor="middle" font-family="Space Grotesk,Inter,sans-serif" font-weight="700" font-size="210" fill="#fff">S</text></svg></div><div>kosaksi<span style="color:var(--accent)">.co</span><small>Live activity for Discord</small></div></div>
     <button class="nav on" data-page="library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>My Games</span></button>
     <button class="nav" data-page="discover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Discover</span></button>
     <button class="nav" data-page="customize"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Customize</span></button>
@@ -811,7 +811,7 @@ html.native ::selection{ background:rgba(255,79,163,.35); }
 <div class="welcome" id="welcome">
   <div class="login">
     <section class="lside">
-      <div class="lbrand"><div class="wlogo sm"><svg width="22" height="22" viewBox="0 0 24 24" fill="#120a10"><path d="M7 6h10a5 5 0 0 1 4.9 6l-1 5a3 3 0 0 1-5.2 1.4L14 16h-4l-1.7 2.4A3 3 0 0 1 3.1 17l-1-5A5 5 0 0 1 7 6Zm1 3v2H6v2h2v2h2v-2h2v-2h-2V9H8Zm8 1a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm2 2a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/></svg></div><div>kosaksi<span>.co</span></div></div>
+      <div class="lbrand"><div class="wlogo sm"><svg viewBox="250 250 524 524" aria-hidden="true" style="width:72%;height:72%"><g fill="none" stroke="#fff" stroke-width="44" stroke-linecap="square" stroke-miterlimit="10"><line x1="318" y1="282" x2="318" y2="742"/><line x1="706" y1="282" x2="706" y2="742"/><polyline points="318,512 512,318 706,512" stroke-linecap="butt"/><polyline points="318,512 512,706 706,512" stroke-linecap="butt"/></g><text x="512" y="512" dy=".35em" text-anchor="middle" font-family="Space Grotesk,Inter,sans-serif" font-weight="700" font-size="210" fill="#fff">S</text></svg></div><div>kosaksi<span>.co</span></div></div>
       <h1 class="lhero">Your game.<br>On your <span>Discord.</span></h1>
       <p class="sub">Link any game once. Every time you play, your profile shows its poster and a live timer, automatically.</p>
       <div class="demo">
@@ -829,9 +829,9 @@ html.native ::selection{ background:rgba(255,79,163,.35); }
         <button class="btn dsc" id="wLogin"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19.6 5.3A17 17 0 0 0 15.4 4l-.5 1.1a15.6 15.6 0 0 0-5.8 0L8.6 4a17 17 0 0 0-4.2 1.3C1.7 9.3 1 13.2 1.3 17a17.2 17.2 0 0 0 5.2 2.6l1.1-1.8a11 11 0 0 1-1.7-.8l.4-.3a12.2 12.2 0 0 0 11.4 0l.4.3c-.5.3-1.1.6-1.7.8l1.1 1.8a17.1 17.1 0 0 0 5.2-2.6c.4-4.4-.7-8.3-2.9-11.7ZM8.5 14.7c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1Zm7 0c-1 0-1.9-1-1.9-2.1s.8-2.1 1.9-2.1 1.9 1 1.9 2.1-.8 2.1-1.9 2.1Z"/></svg><span>Continue with Discord</span></button>
         <p class="hint" id="wErr" style="color:#ff8a8a;margin-top:14px;min-height:18px"></p>
         <div class="trust">
-          <div>🔒 You log in on <b>discord.com</b>. kosaksi.co never sees your password.</div>
-          <div>👤 kosaksi.co only gets your name and profile picture.</div>
-          <div>↩︎ You can log out or remove access any time.</div>
+          <div><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:6px"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>You log in on <b>discord.com</b>. kosaksi.co never sees your password.</div>
+          <div><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:6px"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>kosaksi.co only gets your name and profile picture.</div>
+          <div><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:6px"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>You can log out or remove access any time.</div>
         </div>
       </div>
       <div id="wWait" style="display:none;text-align:center">
@@ -938,7 +938,7 @@ html.native ::selection{ background:rgba(255,79,163,.35); }
   <div class="actions" style="margin-top:20px"><button class="btn primary" id="cgSave">Add game</button></div>
 </div></div>
 <div class="menu" id="menu"></div>
-<div class="modal" id="wn"><div class="sheet"><div class="uhero"><div class="ico">🎉</div><div><h2 id="wnTitle">What's new</h2><div class="uver" id="wnSub"></div></div></div>
+<div class="modal" id="wn"><div class="sheet"><div class="uhero"><div class="ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.6L20 9.3l-4 4 1 5.7-5-2.8-5 2.8 1-5.7-4-4 5.4-.7z"/></svg></div><div><h2 id="wnTitle">What's new</h2><div class="uver" id="wnSub"></div></div></div>
   <div class="notes" id="wnNotes"></div><div style="display:flex;justify-content:flex-end;margin-top:18px"><button class="btn primary" id="wnOk">Got it</button></div></div></div>
 <div class="toast" id="toast"></div>
 
@@ -1163,7 +1163,7 @@ let selFromLive = false;
 let S = {}, sel = null, results = [], tick = null, liveStart = null;
 
 const THEMES = {
-  "Vice City": ["#ff4fa3","#ffb347"], "Blurple": ["#5865f2","#9b84ff"], "Toxic": ["#39ff88","#00d4ff"],
+  "kosaksi": ["#ffffff","#a6a6a6"], "Vice City": ["#ff4fa3","#ffb347"], "Blurple": ["#5865f2","#9b84ff"], "Toxic": ["#39ff88","#00d4ff"],
   "Crimson": ["#ff3b3b","#ff9a3c"], "Gold": ["#f5c451","#fff0a8"], "Ice": ["#5ee7ff","#b28dff"], "Mono": ["#e6e6e6","#8a8a8a"]
 };
 const STATUS_PRESETS = ["Story Mode","Online · Free Roam","Ranked","Exploring the map","Chilling","Speedrunning","With the squad","Grinding"];
@@ -1186,10 +1186,12 @@ function nextImg(img){ const l=(img.dataset.fb||"").split("|").filter(Boolean); 
 function esc(s){return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
 
 /* ---------- theme ---------- */
-function applyTheme(name){const [a,b]=THEMES[name]||THEMES["Vice City"];document.documentElement.style.setProperty("--accent",a);document.documentElement.style.setProperty("--accent2",b);store("theme",name);
+function applyTheme(name){const [a,b]=THEMES[name]||THEMES["kosaksi"];document.documentElement.style.setProperty("--accent",a);document.documentElement.style.setProperty("--accent2",b);store("theme",name);
   $("#themes").innerHTML=Object.entries(THEMES).map(([n,[x,y]])=>`<div class="sw ${n===name?"on":""}" title="${n}" data-t="${n}" style="background:linear-gradient(135deg,${x},${y})"></div>`).join("");}
 $("#themes").onclick=e=>{const t=e.target.dataset.t;if(t)applyTheme(t)};
-applyTheme(store("theme")||"Vice City");
+// the new black-and-white look (from the logo) replaces the old default once; a theme someone chose on purpose stays
+if(!store("themeV2")){ if(!store("theme") || store("theme")==="Vice City") store("theme","kosaksi"); store("themeV2","1"); }
+applyTheme(store("theme")||"kosaksi");
 
 /* ---------- nav ---------- */
 function go(p){if(p==="dna")loadDNA();if(p==="stats")loadStats();$$(".nav").forEach(n=>n.classList.toggle("on",n.dataset.page===p));$$(".page").forEach(x=>x.classList.toggle("on",x.id==="p-"+p));if(p==="library")renderLib()}
@@ -2130,9 +2132,9 @@ function fitText(ctx, text, font, size, maxW){ let s=size; do{ ctx.font = font.r
 async function drawCard(d, fmt){
   try{ await document.fonts.ready; }catch(e){}
   const W = 1080, H = fmt==="story" ? 1920 : 1080, cv = document.createElement("canvas"); cv.width=W; cv.height=H;
-  const x = cv.getContext("2d"), A = "#ff4fa3", B = "#ffb347";
+  const x = cv.getContext("2d"), A = "#ffffff", B = "#a6a6a6";
   x.fillStyle = "#07070b"; x.fillRect(0,0,W,H);
-  let g = x.createRadialGradient(0,0,0,0,0,W); g.addColorStop(0,"rgba(255,79,163,.35)"); g.addColorStop(1,"rgba(255,79,163,0)"); x.fillStyle=g; x.fillRect(0,0,W,H);
+  let g = x.createRadialGradient(0,0,0,0,0,W); g.addColorStop(0,"rgba(255,255,255,.22)"); g.addColorStop(1,"rgba(255,255,255,0)"); x.fillStyle=g; x.fillRect(0,0,W,H);
   g = x.createRadialGradient(W,H,0,W,H,W); g.addColorStop(0,"rgba(255,179,71,.25)"); g.addColorStop(1,"rgba(255,179,71,0)"); x.fillStyle=g; x.fillRect(0,0,W,H);
   const c = d.character, story = fmt==="story";
   const em = await svgImage(emblem(c.id));
