@@ -1104,6 +1104,14 @@ class TestAPI(unittest.TestCase):
             _, j = self.call("/api/link_exe")
         self.assertTrue(j["cancelled"])
 
+    def test_06f_logo_font_is_served_and_nothing_else(self):
+        r = urllib.request.urlopen(self.base + "/fonts/space-grotesk-700.woff2")
+        self.assertEqual(r.headers["Content-Type"], "font/woff2")
+        self.assertEqual(r.read(4), b"wOF2")
+        for bad in ("/fonts/../app.py", "/fonts/OFL-space-grotesk.txt", "/fonts/x.woff2"):
+            with self.assertRaises(urllib.error.HTTPError):
+                urllib.request.urlopen(self.base + bad)
+
     def test_06s_security_headers(self):
         for path in ("/", "/api/state"):
             r = urllib.request.urlopen(self.base + path)

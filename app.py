@@ -1029,6 +1029,9 @@ def _auth_page(ok, message):
 
 
 # ---------------------------------------------------------------- web server
+FONT_FILES = {"/fonts/space-grotesk-500.woff2": "space-grotesk-500.woff2",   # a fixed list: nothing else is served
+              "/fonts/space-grotesk-700.woff2": "space-grotesk-700.woff2"}
+
 # the panel's content policy: data only goes back to kosaksi.co itself; Google Fonts; game pictures over https;
 # no plugins; nothing may frame it
 CSP = ("connect-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
@@ -1096,7 +1099,7 @@ class Handler(BaseHTTPRequestHandler):
                   "/api/updates/seen", "/api/roadmap", "/api/show_window"}
 
     def _need_login(self, path):
-        if path in self.OPEN_PATHS or path.startswith("/posters/") or manager.logged_in:
+        if path in self.OPEN_PATHS or path in FONT_FILES or path.startswith("/posters/") or manager.logged_in:
             return False
         self._json({"error": "Please log in with Discord first.", "login_required": True}, 401)
         return True
@@ -1118,6 +1121,16 @@ class Handler(BaseHTTPRequestHandler):
             return
         if u.path == "/auth/callback":
             return self._callback(q)
+        if u.path in FONT_FILES:                     # the logo's typeface, packed inside the app
+            with open(os.path.join(RES, "web", "fonts", FONT_FILES[u.path]), "rb") as f:
+                body = f.read()
+            self.send_response(200)
+            self.send_header("Content-Type", "font/woff2")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "max-age=31536000")
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if u.path.startswith("/posters/"):
             name = os.path.basename(u.path)
             ids = {p["id"] for p in builtin_posters()}

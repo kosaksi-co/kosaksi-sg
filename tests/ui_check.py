@@ -122,8 +122,9 @@ with sync_playwright() as pw:
     pg.goto(URL)
     check("opening animation: the logo shows when the app opens", pg.locator("#intro svg").count() == 1)
     check("opening animation never blocks clicks", pg.evaluate("getComputedStyle(document.getElementById('intro')).pointerEvents") == "none")
-    pg.wait_for_timeout(3000)
-    check("opening animation is gone after ~2.5 s", pg.locator("#intro").count() == 0)
+    check("the logo's own typeface is loaded", pg.evaluate("document.fonts.check('700 40px \"Space Grotesk\"')"))
+    pg.wait_for_timeout(3500)
+    check("opening animation is gone after ~3 s", pg.locator("#intro").count() == 0)
 
     # 1. first open -> welcome + Discord login
     check("first open shows the welcome screen", pg.is_visible("#welcome"))
