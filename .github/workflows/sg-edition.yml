@@ -33,7 +33,7 @@ jobs:
         env:
           SG_UPDATE_TOKEN: ${{ secrets.SG_UPDATE_TOKEN }}
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/* && -z "$SG_UPDATE_TOKEN" ]]; then echo "SG_UPDATE_TOKEN secret missing: his copy couldn't update"; exit 1; fi
+          if [[ -z "$SG_UPDATE_TOKEN" ]]; then echo "::warning::No SG_UPDATE_TOKEN: his copy can update only while this repository is public"; fi
           python tools/bundle_edition.py SG-001
       - name: Build kosaksi.co.exe
         env:
