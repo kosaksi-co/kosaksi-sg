@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/icon.png" width="120"></p>
+<p align="center"><img src="assets/logo.png" width="140" alt="kosaksi.co logo"></p>
 
 # kosaksi.co: live activity for Discord
 
