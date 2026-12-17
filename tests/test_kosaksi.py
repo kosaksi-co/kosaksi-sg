@@ -1925,6 +1925,23 @@ class TestEdition(unittest.TestCase):
                 s = updater.summary(dict(got[0], assets=[]), "1.5.0")
                 self.assertEqual((s["version"], s["newer"]), ("1.5.2", True))
 
+    def test_its_channel_works_when_githubs_api_is_rate_limited(self):
+        feed = ('<feed><entry><link href="https://github.com/shanealvin1904/kosaksi.co/releases/tag/v1.6.0"/></entry>'
+                '<entry><link href="https://github.com/shanealvin1904/kosaksi.co/releases/tag/sg-v1.5.3"/></entry>'
+                '<entry><link href="https://github.com/shanealvin1904/kosaksi.co/releases/tag/sg-v1.5.10"/></entry></feed>')
+        limited = urllib.error.HTTPError("https://api.github.com", 403, "rate limit exceeded", {}, None)
+        sums = {"kosaksi.co.exe": "a" * 64}
+        with mock.patch.object(updater, "CHANNEL", "sg"), mock.patch.object(updater, "_get_json", side_effect=limited), \
+                mock.patch.object(updater, "_get_text", return_value=feed), mock.patch.object(updater, "_checksums", return_value=sums):
+            got = updater.releases()
+            self.assertEqual([r["tag_name"] for r in got], ["sg-v1.5.10"])                    # newest on its channel only
+            exe = updater.pick_asset(got[0], "windows")
+            self.assertEqual(exe["browser_download_url"], "https://github.com/shanealvin1904/kosaksi.co/releases/download/sg-v1.5.10/kosaksi.co.exe")
+            self.assertEqual(exe["digest"], "sha256:" + "a" * 64)
+        with mock.patch.object(updater, "CHANNEL", "sg"), mock.patch.object(updater, "_get_json", side_effect=limited), \
+                mock.patch.object(updater, "_get_text", return_value="<feed></feed>"):
+            self.assertEqual(updater.releases(), [])                                             # nothing yet: fine
+
     def test_the_page_turns_into_the_edition_only_with_an_edition(self):
         self.assertIn('class="sgo" id="sgIntro"', open(os.path.join(ROOT, "web", "index.html")).read())
         wf = open(os.path.join(ROOT, ".github", "workflows", "sg-edition.yml")).read()

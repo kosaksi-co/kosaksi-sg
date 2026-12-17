@@ -216,6 +216,31 @@ def _latest_without_api():
                          "digest": ("sha256:" + sums[n]) if n in sums else ""} for n in ASSET_NAMES]}]
 
 
+RELEASES_FEED = os.environ.get("KOSAKSI_RELEASES_FEED") or "https://github.com/%s/releases.atom" % UPDATE_REPO
+
+
+def _get_text(url, limit=500000):
+    req = urllib.request.Request(url, headers={"User-Agent": UA["User-Agent"]})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        return r.read(limit).decode("utf-8", "replace")
+
+
+def _channel_without_api():
+    """A special edition's newest release from GitHub's public releases feed (no API limit; it lists
+    pre-releases too): the newest tag on this copy's channel, and its installer files by their fixed names."""
+    tags = re.findall(r"/releases/tag/([^\"'<>/?#\s]+)", _get_text(RELEASES_FEED))
+    tags = [urllib.request.unquote(t) for t in dict.fromkeys(tags) if release_version(urllib.request.unquote(t)) > (0, 0, 0)]
+    if not tags:
+        return []                                  # nothing published on this channel yet
+    tag = max(tags, key=release_version)
+    base = "https://github.com/%s/releases/download/%s/" % (UPDATE_REPO, urllib.request.quote(tag))
+    sums = _checksums(base + "SHA256SUMS.txt")       # without them the updater refuses the download
+    return [{"tag_name": tag, "name": "kosaksi.co " + tag, "body": "", "draft": False, "prerelease": True,
+             "published_at": "", "html_url": "https://github.com/%s/releases/tag/%s" % (UPDATE_REPO, urllib.request.quote(tag)),
+             "assets": [{"name": n, "browser_download_url": base + n, "size": 0,
+                         "digest": ("sha256:" + sums[n]) if n in sums else ""} for n in ASSET_NAMES]}]
+
+
 def _checksums(url):
     """{file name: sha256} from a release's SHA256SUMS.txt ("<hash>  <name>" lines); {} if it can't be read."""
     try:
@@ -237,9 +262,9 @@ def releases():
     try:
         data = _get_json(RELEASES_API)
     except urllib.error.HTTPError as e:
-        if e.code not in (403, 429) or CHANNEL:      # the no-API fallback only knows the ordinary latest release
+        if e.code not in (403, 429):
             raise
-        data = _latest_without_api()
+        data = _channel_without_api() if CHANNEL else _latest_without_api()
     if isinstance(data, dict):
         data = [data]
     # an edition's releases are pre-releases, so the ordinary app's "latest" never points at one
