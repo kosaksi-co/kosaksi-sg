@@ -555,9 +555,38 @@ html.native input, html.native textarea, html.native [contenteditable], html.nat
 html.native img, html.native a{ -webkit-user-drag:none; }
 html.native a:not([target]){ cursor:default; }
 html.native ::selection{ background:rgba(255,255,255,.28); }
+/* ---------------- Opening animation: the logo draws itself, then fades into the app ---------------- */
+#intro{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:#000;pointer-events:none;animation:introOut .5s ease 1.75s forwards}
+#intro svg{width:min(34vmin,260px);height:auto;overflow:visible}
+#intro .bar{transform-box:fill-box;transform-origin:50% 100%;transform:scaleY(0);animation:introBar .5s cubic-bezier(.2,.8,.2,1) .1s forwards}
+#intro .bar.r{animation-delay:.22s}
+#intro .dia{stroke-dasharray:1;stroke-dashoffset:1;animation:introDraw .7s cubic-bezier(.6,0,.2,1) .55s forwards}
+#intro .s{opacity:0;transform-box:fill-box;transform-origin:50% 50%;transform:scale(.6);animation:introS .45s cubic-bezier(.2,.9,.3,1.3) 1.05s forwards}
+#intro .co{opacity:0;transform:translateX(-26px);animation:introCo .4s ease-out 1.3s forwards}
+@keyframes introBar{to{transform:scaleY(1)}}
+@keyframes introDraw{to{stroke-dashoffset:0}}
+@keyframes introS{to{opacity:1;transform:scale(1)}}
+@keyframes introCo{to{opacity:1;transform:none}}
+@keyframes introOut{to{opacity:0;visibility:hidden}}
+@media (prefers-reduced-motion: reduce){
+  #intro{animation:introOut .3s ease .6s forwards}
+  #intro .bar,#intro .dia,#intro .s,#intro .co{animation:none;transform:none;opacity:1;stroke-dashoffset:0}
+}
 </style>
 </head>
 <body>
+<div id="intro" aria-hidden="true">
+  <svg viewBox="262 250 700 524">
+    <g fill="none" stroke="#fff" stroke-width="40" stroke-miterlimit="10">
+      <line class="bar" x1="318" y1="262" x2="318" y2="762" stroke-linecap="square"/>
+      <line class="bar r" x1="706" y1="262" x2="706" y2="762" stroke-linecap="square"/>
+      <polyline class="dia" pathLength="1" points="318,512 512,318 706,512" stroke-linecap="butt"/>
+      <polyline class="dia" pathLength="1" points="318,512 512,706 706,512" stroke-linecap="butt"/>
+    </g>
+    <text class="s" x="512" y="512" dy="0.35em" text-anchor="middle" font-family="Space Grotesk,Inter,sans-serif" font-weight="700" font-size="210" fill="#fff">S</text>
+    <g class="co"><circle cx="768" cy="767" r="15" fill="#fff"/><text x="790" y="782" font-family="Space Grotesk,Inter,sans-serif" font-weight="500" font-size="124" letter-spacing="-3" fill="#fff">co</text></g>
+  </svg>
+</div>
 <div id="backdrop"></div><div class="noise"></div>
 <div class="app">
   <aside>
@@ -1139,6 +1168,9 @@ html.native ::selection{ background:rgba(255,255,255,.28); }
   window.EMBLEMS = E;
   window.emblem = id => E[id] || frame("#ff4fa3", "#ffb347", `<circle cx="60" cy="60" r="20" stroke="var(--c)" stroke-width="2"/>`);
 })();
+</script>
+<script>
+setTimeout(()=>document.getElementById("intro")?.remove(), 2600);
 </script>
 <script>
 // Inside kosaksi.co's own window (not a browser tab): no web-page habits

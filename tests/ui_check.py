@@ -120,7 +120,10 @@ with sync_playwright() as pw:
     pg.route(re.compile(r"^https?://(?!127\.0\.0\.1|localhost|fonts\.g)"),
              lambda route: route.fulfill(status=200, content_type="image/png", body=PNG_BYTES))
     pg.goto(URL)
-    pg.wait_for_timeout(1200)
+    check("opening animation: the logo shows when the app opens", pg.locator("#intro svg").count() == 1)
+    check("opening animation never blocks clicks", pg.evaluate("getComputedStyle(document.getElementById('intro')).pointerEvents") == "none")
+    pg.wait_for_timeout(3000)
+    check("opening animation is gone after ~2.5 s", pg.locator("#intro").count() == 0)
 
     # 1. first open -> welcome + Discord login
     check("first open shows the welcome screen", pg.is_visible("#welcome"))
