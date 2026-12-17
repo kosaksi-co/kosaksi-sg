@@ -13,7 +13,7 @@ PY=$(command -v python3)
 echo "Using $PY ($($PY --version))"
 $PY -m venv venv
 source venv/bin/activate
-pip install --quiet --upgrade pip pyinstaller certifi pystray pillow pywebview
+pip install --quiet --upgrade pip && pip install --quiet -r "$HERE/requirements-build.txt"
 pyinstaller --noconfirm --windowed --name kosaksi.co --icon assets/icon.icns \
   --add-data "web:web" --add-data "assets/posters:assets/posters" --add-data "assets/emblems:assets/emblems" --add-data "assets/icon.png:assets" --add-data "assets/tray.png:assets" --hidden-import pystray._darwin \
   --collect-data webview --hidden-import webview.platforms.cocoa --hidden-import WebKit --hidden-import Quartz \

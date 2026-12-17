@@ -21,6 +21,7 @@ import tempfile
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 UPDATE_REPO = "shanealvin1904/kosaksi.co"
@@ -192,9 +193,27 @@ def _latest_without_api():
     except Exception:
         pass
     base = "https://github.com/%s/releases/download/%s/" % (UPDATE_REPO, urllib.request.quote(tag))
+    sums = _checksums(base + "SHA256SUMS.txt")       # without them the updater refuses the download
     return [{"tag_name": tag, "name": "kosaksi.co " + tag, "body": notes, "draft": False, "prerelease": False,
              "published_at": "", "html_url": final,
-             "assets": [{"name": n, "browser_download_url": base + n, "size": 0} for n in ASSET_NAMES]}]
+             "assets": [{"name": n, "browser_download_url": base + n, "size": 0,
+                         "digest": ("sha256:" + sums[n]) if n in sums else ""} for n in ASSET_NAMES]}]
+
+
+def _checksums(url):
+    """{file name: sha256} from a release's SHA256SUMS.txt ("<hash>  <name>" lines); {} if it can't be read."""
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": UA["User-Agent"]})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            text = r.read(20000).decode("utf-8", "replace")
+    except Exception:
+        return {}
+    out = {}
+    for line in text.splitlines():
+        m = re.fullmatch(r"\s*([0-9a-fA-F]{64})\s+\*?(\S+)\s*", line)
+        if m:
+            out[m.group(2)] = m.group(1).lower()
+    return out
 
 
 def releases():
@@ -233,11 +252,20 @@ def can_self_install(frozen, plat=None):
 
 
 # ---------------------------------------------------------------- download
+# updates come only from GitHub (the release page link redirects to its download servers)
+UPDATE_HOSTS = {"github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"}
+
 def download(asset, folder, progress=None):
     """Download a release file and check it. Returns its path."""
     url = asset.get("url") or ""
     if not url.startswith("https://"):
         raise UpdateError("The update link isn't secure (https).")
+    host = (urllib.parse.urlsplit(url).hostname or "").lower()
+    if host not in UPDATE_HOSTS:
+        raise UpdateError("The update isn't from kosaksi.co's GitHub releases.")
+    want_digest = (asset.get("digest") or "").lower()
+    if not re.fullmatch(r"sha256:[0-9a-f]{64}", want_digest):
+        raise UpdateError("The update has no checksum to check it against, so it wasn't installed.")
     size = int(asset.get("size") or 0)
     if size > MAX_DOWNLOAD:
         raise UpdateError("The update file is too big.")
@@ -261,8 +289,7 @@ def download(asset, folder, progress=None):
                 progress(got, total)
     if size and got != size:
         raise UpdateError("The download was cut off (%d of %d bytes). Try again." % (got, size))
-    want = (asset.get("digest") or "").lower()
-    if want.startswith("sha256:") and want[7:] != digest.hexdigest():
+    if want_digest[7:] != digest.hexdigest():
         raise UpdateError("The downloaded file doesn't match the release (checksum). Try again.")
     return path
 

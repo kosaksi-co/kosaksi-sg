@@ -1029,9 +1029,35 @@ def _auth_page(ok, message):
 
 
 # ---------------------------------------------------------------- web server
+# the panel's content policy: data only goes back to kosaksi.co itself; Google Fonts; game pictures over https;
+# no plugins; nothing may frame it
+CSP = ("connect-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+       "font-src 'self' https://fonts.gstatic.com data:; img-src 'self' https: data: blob:; media-src 'self' https: blob: data:; "
+       "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+SECURITY_HEADERS = {
+    "Content-Security-Policy": CSP,
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+}
+
+
 class Handler(BaseHTTPRequestHandler):
+    server_version = "kosaksi.co"          # don't advertise the Python version
+    sys_version = ""
+
     def log_message(self, *a):
         pass
+
+    def end_headers(self):
+        for k, v in SECURITY_HEADERS.items():
+            self.send_header(k, v)
+        if self.path.startswith("/api/"):
+            self.send_header("Cache-Control", "no-store")     # your login and library never sit in a cache
+        super().end_headers()
 
     def _json(self, obj, code=200):
         body = json.dumps(obj).encode("utf-8")

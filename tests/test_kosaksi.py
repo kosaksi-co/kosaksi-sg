@@ -1104,6 +1104,18 @@ class TestAPI(unittest.TestCase):
             _, j = self.call("/api/link_exe")
         self.assertTrue(j["cancelled"])
 
+    def test_06s_security_headers(self):
+        for path in ("/", "/api/state"):
+            r = urllib.request.urlopen(self.base + path)
+            h = r.headers
+            self.assertIn("frame-ancestors 'none'", h["Content-Security-Policy"])
+            self.assertIn("connect-src 'self'", h["Content-Security-Policy"])
+            self.assertEqual(h["X-Content-Type-Options"], "nosniff")
+            self.assertEqual(h["X-Frame-Options"], "DENY")
+            self.assertEqual(h["Referrer-Policy"], "no-referrer")
+            self.assertNotIn("Python", h.get("Server", ""))
+        self.assertEqual(h["Cache-Control"], "no-store")                      # the API is never cached
+
     def test_06p_auto_start_program_is_chosen_from_your_folders(self):
         with mock.patch.object(app, "pick_exe_dialog", return_value="C:/Games/GTA6/GTA6.exe") as pick, \
                 mock.patch.object(app.games_db, "search") as search, \
@@ -2376,11 +2388,12 @@ def _rel(tag, body="", assets=None, draft=False, pre=False, date="2027-01-10T10:
     return {"tag_name": tag, "name": "kosaksi.co " + tag, "body": body, "draft": draft, "prerelease": pre,
             "published_at": date, "html_url": "https://github.com/x/releases/tag/" + tag,
             "assets": assets if assets is not None else [
-                {"name": "kosaksi.co.exe", "size": len(UPD_BYTES), "browser_download_url": "https://dl.example/kosaksi.co.exe",
+                {"name": "kosaksi.co.exe", "size": len(UPD_BYTES), "browser_download_url": "https://github.com/x/releases/download/v/kosaksi.co.exe",
                  "digest": "sha256:" + _hashlib.sha256(UPD_BYTES).hexdigest()},
-                {"name": "kosaksi.co-mac-apple-silicon.dmg", "size": len(UPD_BYTES), "browser_download_url": "https://dl.example/arm.dmg",
+                {"name": "kosaksi.co-mac-apple-silicon.dmg", "size": len(UPD_BYTES), "browser_download_url": "https://github.com/x/releases/download/v/arm.dmg",
                  "digest": "sha256:" + _hashlib.sha256(UPD_BYTES).hexdigest()},
-                {"name": "kosaksi.co-mac-intel.dmg", "size": len(UPD_BYTES), "browser_download_url": "https://dl.example/intel.dmg"}]}
+                {"name": "kosaksi.co-mac-intel.dmg", "size": len(UPD_BYTES), "browser_download_url": "https://github.com/x/releases/download/v/intel.dmg",
+                 "digest": "sha256:" + _hashlib.sha256(UPD_BYTES).hexdigest()}]}
 
 
 RELEASES = [_rel("v1.1.2", "- Search finds every game"), _rel("v1.3.0-beta", pre=True), _rel("v1.2.0", "## New\n- **Updates** page\n- Faster search"),
@@ -2463,6 +2476,11 @@ class TestUpdater(unittest.TestCase):
                 updater.download(asset, d)
         with self.assertRaisesRegex(updater.UpdateError, "https"):
             updater.download({"url": "http://plain/x.dmg", "name": "x.dmg"}, d)
+        good = "sha256:" + _hashlib.sha256(UPD_BYTES).hexdigest()
+        with self.assertRaisesRegex(updater.UpdateError, "GitHub releases"):        # only from GitHub
+            updater.download({"url": "https://evil.example/kosaksi.co.exe", "name": "kosaksi.co.exe", "digest": good}, d)
+        with self.assertRaisesRegex(updater.UpdateError, "no checksum"):           # no fingerprint: refused
+            updater.download({"url": "https://github.com/x/releases/download/v/kosaksi.co.exe", "name": "kosaksi.co.exe"}, d)
 
     def test_install_downloads_installs_and_restarts(self):
         u = updater.Updater("1.1.2", frozen=True)
@@ -2705,8 +2723,18 @@ class TestUpdatesWithoutAPI(unittest.TestCase):
         d = tempfile.mkdtemp()
         with mock.patch.object(updater.urllib.request, "urlopen", lambda req, timeout=60: _FakeResp(UPD_BYTES)):
             path = updater.download({"url": "https://github.com/x/releases/download/v1.3.0/kosaksi.co.exe",
-                                     "name": "kosaksi.co.exe", "size": 0}, d)
+                                     "name": "kosaksi.co.exe", "size": 0,
+                                     "digest": "sha256:" + _hashlib.sha256(UPD_BYTES).hexdigest()}, d)
         self.assertEqual(open_bytes(path), UPD_BYTES)
+
+    def test_without_the_api_the_checksums_come_from_SHA256SUMS(self):
+        h = _hashlib.sha256(UPD_BYTES).hexdigest()
+        sums = ("%s  kosaksi.co.exe\n%s *kosaksi.co-mac-intel.dmg\njunk line\n" % (h, "b" * 64)).encode()
+        with mock.patch.object(updater.urllib.request, "urlopen", lambda req, timeout=15: _FakeResp(sums)):
+            got = updater._checksums("https://github.com/x/releases/download/v1.5.0/SHA256SUMS.txt")
+        self.assertEqual(got, {"kosaksi.co.exe": h, "kosaksi.co-mac-intel.dmg": "b" * 64})
+        with mock.patch.object(updater.urllib.request, "urlopen", side_effect=OSError("offline")):
+            self.assertEqual(updater._checksums("https://github.com/x/SHA256SUMS.txt"), {})
 
 
 # ---------------------------------------------------------------- about the game + covers from other countries

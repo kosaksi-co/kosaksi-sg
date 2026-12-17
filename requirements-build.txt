@@ -1,0 +1,7 @@
+# Packages the installers are built with, pinned to exact versions so a bad new release can't slip into a build.
+# Dependabot (.github/dependabot.yml) opens a pull request when one of these has an update or a security fix.
+pyinstaller==6.22.3
+certifi==2026.11.20
+pystray==0.19.5
+pillow==13.0.0
+pywebview==6.2.1
