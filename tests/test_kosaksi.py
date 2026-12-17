@@ -1060,7 +1060,7 @@ class TestAPI(unittest.TestCase):
         self.assertIsNone(st["account"])
 
     def test_03b_features_locked_until_login(self):
-        for path, body in (("/api/search?q=gta", None), ("/api/link_exe", None), ("/api/processes", None),
+        for path, body in (("/api/search?q=gta", None), ("/api/link_exe", None), ("/api/pick_program", None), ("/api/processes", None),
                            ("/api/art", {"game": {"name": "x"}}), ("/api/upload", {"data": ""}), ("/api/poster", {"uid": "x"}),
                            ("/api/backdrop", {"uid": "x"}),
                            ("/api/library", {"game": {"uid": "x"}}), ("/api/start", {"game": {"uid": "x"}}),
@@ -1102,6 +1102,19 @@ class TestAPI(unittest.TestCase):
         self.assertTrue(j["results"])
         with mock.patch.object(app, "pick_exe_dialog", return_value=""):
             _, j = self.call("/api/link_exe")
+        self.assertTrue(j["cancelled"])
+
+    def test_06p_auto_start_program_is_chosen_from_your_folders(self):
+        with mock.patch.object(app, "pick_exe_dialog", return_value="C:/Games/GTA6/GTA6.exe") as pick, \
+                mock.patch.object(app.games_db, "search") as search, \
+                mock.patch.object(app, "running_processes") as running:
+            _, j = self.call("/api/pick_program")
+        pick.assert_called_once()
+        search.assert_not_called()            # no game search: just the program
+        running.assert_not_called()           # and no list of running programs
+        self.assertEqual(j, {"path": "C:/Games/GTA6/GTA6.exe", "exe": "GTA6.exe"})
+        with mock.patch.object(app, "pick_exe_dialog", return_value=""):
+            _, j = self.call("/api/pick_program")
         self.assertTrue(j["cancelled"])
 
     def test_06g_glowing_poster_through_the_real_route(self):

@@ -1163,6 +1163,16 @@ class Handler(BaseHTTPRequestHandler):
             results, errors = games_db.search(name, manager.cfg.get("rawg_key", ""))
             self._json({"path": path, "exe": exe, "guess": name,
                         "results": results, "errors": errors})
+        elif u.path == "/api/pick_program":
+            # the game's settings: choose its program from your folders (no game search, no list of running programs)
+            try:
+                path = pick_exe_dialog()
+            except Exception as e:
+                return self._json({"error": "Couldn't open the file picker: %s" % e}, 500)
+            if not path:
+                return self._json({"cancelled": True})
+            exe, _ = link_target(path)
+            self._json({"path": path, "exe": exe})
         elif u.path == "/api/finder/installed":
             try:
                 self._json({"games": finder.installed(running_processes())})

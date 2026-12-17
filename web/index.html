@@ -649,11 +649,10 @@ html.native ::selection{ background:rgba(255,255,255,.28); }
         <div class="box">
           <label class="f" style="margin:0 0 4px">Advanced</label>
           <div class="row">
-            <label class="f">Auto-start when this program runs<input id="c_exe" placeholder="GTA6.exe" list="procList"></label>
-            <div style="display:flex;align-items:flex-end;padding-bottom:14px"><button class="btn" id="loadProcs" type="button" style="width:100%">Show running programs</button></div>
+            <label class="f">Auto-start when this program runs<input id="c_exe" placeholder="GTA6.exe"><small class="hint" id="c_exePath" style="display:block;margin-top:6px;color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></small></label>
+            <div style="display:flex;align-items:flex-start;padding-top:22px"><button class="btn" id="pickProgram" type="button" style="width:100%"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:6px"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Choose file…</button></div>
           </div>
           <label class="f">Use a different Discord Application for this game (optional)<input id="c_appid" placeholder="leave empty to use kosaksi.co"></label>
-          <datalist id="procList"></datalist>
         </div>
       </div>
     </section>
@@ -1278,7 +1277,7 @@ function fillForm(){
   $("#c_small").value=sel.small_image||""; $("#c_smalltext").value=sel.small_text||""; $("#c_sess").value=sel.session_minutes||60;
   $("#c_slide").value=sel.slide_seconds||30; $("#slideVal").textContent=$("#c_slide").value;
   rotUI();
-  $("#c_exe").value=sel.exe||""; $("#c_appid").value=sel.client_id||"";
+  $("#c_exe").value=sel.exe||""; $("#c_exePath").textContent=sel.path||""; $("#c_exePath").title=sel.path||""; $("#c_appid").value=sel.client_id||"";
   $("#c_keep").classList.toggle("on", sel.keep_timer!==false);
   const b=sel.buttons||[]; ["1","2"].forEach((n,i)=>{$("#b"+n+"l").value=b[i]?.label||"";$("#b"+n+"u").value=b[i]?.url||"";});
   segSet("#styleSeg", sel.style||"poster"); segSet("#timerSeg", sel.timer);
@@ -1321,7 +1320,20 @@ $("#frames").onclick=e=>{if(e.target.tagName!=="IMG")return;const src=e.target.g
   // move chosen frame to the front so it's the main image
   if(src!==sel.poster){sel.screenshots=[sel.poster,...(sel.screenshots||[])].filter(x=>x&&x!==src);sel.poster=src;}
   $$("#frames img").forEach(i=>i.classList.toggle("on",i===e.target));readForm()};
-$("#loadProcs").onclick=async()=>{const j=await api("/api/processes");$("#procList").innerHTML=j.processes.map(p=>`<option value="${esc(p)}">`).join("");$("#c_exe").focus();toast(j.processes.length+" running programs loaded. Start typing in the box.")};
+// pick the game's program from your folders with the computer's own file picker
+$("#pickProgram").onclick=async()=>{
+  if(!sel) return;
+  const b=$("#pickProgram"), was=b.innerHTML;
+  b.innerHTML='<span class="spin"></span> Choose it in the window that opened…'; b.disabled=true;
+  try{
+    const j=await api("/api/pick_program");
+    if(j.cancelled) return;
+    $("#c_exe").value=j.exe; sel.path=j.path; $("#c_exePath").textContent=j.path; $("#c_exePath").title=j.path;
+    readForm();
+    if((S.library||[]).some(g=>g.uid===sel.uid)){ const r=await api("/api/library",{game:sel}); S.library=r.library; }
+    toast("Linked "+j.exe+". It goes live by itself when you open it.");
+  }catch(e){ toast(e.message,true); } finally{ b.innerHTML=was; b.disabled=false; }
+};
 
 /* ---------- preview ---------- */
 let pvFrame=0; const APP_NAMES={};

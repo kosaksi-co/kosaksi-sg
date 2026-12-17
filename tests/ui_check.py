@@ -709,6 +709,11 @@ with sync_playwright() as pw:
     st = pg.evaluate("fetch('/api/library', {method:'POST', headers:{'Content-Type':'application/json'}, body:'{}'}).then(r => r.status)")
     check("features locked again after logout", st == 401, st)
 
+    # 11z. Auto-start program: chosen from your folders, not from running programs
+    pg.goto(URL); pg.wait_for_timeout(500)
+    check("no 'Show running programs' button", pg.locator("text=Show running programs").count() == 0)
+    check("a 'Choose file…' button for the auto-start program", pg.locator("#pickProgram").count() == 1)
+
     # 12. Inside kosaksi.co's own window (?app=1): an app, not a web page
     pg.goto(URL + "/?app=1")
     pg.wait_for_timeout(600)
