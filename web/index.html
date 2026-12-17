@@ -581,6 +581,17 @@ html.native ::selection{ background:rgba(255,255,255,.28); }
   #intro{animation:introOut .3s ease .6s forwards}
   #intro .mark,#intro .name,#intro .bar,#intro .dia,#intro .s{animation:none;transform:none;opacity:1;stroke-dashoffset:0}
 }
+/* ---------------- Customize: choose a game right here ---------------- */
+.custtop{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:8px 0 26px}.custtop .sub{margin:0}
+.custswitch{display:flex;align-items:center;gap:10px;font:600 12px Inter,sans-serif;color:var(--muted)}
+.custswitch select{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:8px 12px;font:600 13px Inter,sans-serif;max-width:260px}
+.cpgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px}
+.cpcard{display:flex;flex-direction:column;gap:8px;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden;cursor:pointer;text-align:left;transition:transform .15s,border-color .15s}
+.cpcard:hover,.cpcard:focus-visible{transform:translateY(-2px);border-color:rgba(255,255,255,.35);outline:none}
+.cpcard .cpimg{aspect-ratio:2/3;background:#111 center/cover no-repeat;display:grid;place-items:center;font:800 34px 'Space Grotesk',sans-serif;color:#555}
+.cpcard b{padding:0 12px;font-size:13px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cpcard small{padding:0 12px 12px;color:var(--muted);font-size:11px}
+.cpempty{padding:34px;border:1px dashed var(--line);border-radius:16px;text-align:center;color:var(--muted)}.cpempty .row{display:flex;gap:10px;justify-content:center;margin-top:16px}
 </style>
 </head>
 <body>
@@ -630,7 +641,9 @@ html.native ::selection{ background:rgba(255,255,255,.28); }
     <!-- CUSTOMIZE -->
     <section class="page" id="p-customize">
       <h1>Make it <span>yours</span></h1>
-      <p class="sub" id="custSub">Pick a game in Discover first.</p>
+      <div class="custtop"><p class="sub" id="custSub">Choose a game to change how it looks on your Discord profile.</p>
+        <label class="custswitch" id="custSwitchWrap" style="display:none">Switch game <select id="custSwitch" aria-label="Switch game"></select></label></div>
+      <div id="custPick"></div>
       <div id="custForm" style="display:none">
         <div class="gpage" id="gpage"><div class="gfade"></div>
           <div class="ginfo"><div class="gposter" id="gPoster" title="Change poster"></div>
@@ -1239,7 +1252,7 @@ if(!store("themeV2")){ if(!store("theme") || store("theme")==="Vice City") store
 applyTheme(store("theme")||"kosaksi");
 
 /* ---------- nav ---------- */
-function go(p){if(p==="dna")loadDNA();if(p==="stats")loadStats();$$(".nav").forEach(n=>n.classList.toggle("on",n.dataset.page===p));$$(".page").forEach(x=>x.classList.toggle("on",x.id==="p-"+p));if(p==="library")renderLib()}
+function go(p){if(p==="dna")loadDNA();if(p==="stats")loadStats();if(p==="customize")custOpen();$$(".nav").forEach(n=>n.classList.toggle("on",n.dataset.page===p));$$(".page").forEach(x=>x.classList.toggle("on",x.id==="p-"+p));if(p==="library")renderLib()}
 $$(".nav").forEach(n=>n.onclick=()=>go(n.dataset.page));
 
 /* ---------- state polling ---------- */
@@ -1313,11 +1326,40 @@ async function pick(g, fromLib){
   }
 }
 
+
+/* ---------- Customize: pick the game right here ---------- */
+function custOpen(){
+  if(!sel){
+    const live = S.current && (S.library||[]).find(g=>g.uid===S.current.uid);
+    if(live){ pick(live,true); return; }
+  }
+  custRender();
+}
+function custRender(){
+  const lib = S.library||[], has = !!sel;
+  $("#custForm").style.display = has ? "" : "none";
+  $("#custPick").style.display = has ? "none" : "";
+  $("#custSwitchWrap").style.display = has && lib.length > 1 ? "" : "none";
+  if(has){
+    $("#custSwitch").innerHTML = lib.map(g=>`<option value="${esc(g.uid)}" ${g.uid===sel.uid?"selected":""}>${esc(g.name)}</option>`).join("")
+      + (lib.some(g=>g.uid===sel.uid) ? "" : `<option value="" selected>${esc(sel.name)} (not saved)</option>`);
+    return;
+  }
+  $("#custSub").textContent = "Choose a game to change how it looks on your Discord profile.";
+  $("#custPick").innerHTML = lib.length
+    ? `<div class="cpgrid">${lib.map(g=>{const img=g.custom_image||g.poster||g.header||"";
+        return `<button class="cpcard" type="button" data-uid="${esc(g.uid)}"><span class="cpimg" style="${img?`background-image:url('${esc(img)}')`:""}">${img?"":esc((g.name||"?").trim().slice(0,1).toUpperCase())}</span><b>${esc(g.name)}</b><small>${esc([g.year,g.source].filter(Boolean).join(" · "))}</small></button>`;}).join("")}</div>`
+    : `<div class="cpempty">You haven't added any games yet.<div class="row"><button class="btn primary" type="button" id="cpDiscover">Find a game</button><button class="btn" type="button" id="cpAdd">Add from your computer</button></div></div>`;
+  $("#cpDiscover")?.addEventListener("click",()=>go("discover"));
+  $("#cpAdd")?.addEventListener("click",()=>agOpen());
+}
+$("#custPick").addEventListener("click",e=>{const c=e.target.closest(".cpcard"); if(!c) return; const g=(S.library||[]).find(x=>x.uid===c.dataset.uid); if(g) pick(g,true);});
+$("#custSwitch").addEventListener("change",e=>{const g=(S.library||[]).find(x=>x.uid===e.target.value); if(g) pick(g,true);});
 /* ---------- customize form ---------- */
 function frameList(){ return [sel.poster, sel.artwork, ...(sel.screenshots||[])].filter((v,i,a)=>v&&a.indexOf(v)===i); }
 function fillForm(){
   if(!sel) return;
-  $("#custForm").style.display=""; $("#custSub").textContent = "Changes show in the preview right away.";
+  $("#custSub").textContent = "Changes show in the preview right away."; custRender();
   gpage();
   $("#c_name").value=sel.name||""; $("#c_status").value=sel.status||"";
   $("#c_small").value=sel.small_image||""; $("#c_smalltext").value=sel.small_text||""; $("#c_sess").value=sel.session_minutes||60;

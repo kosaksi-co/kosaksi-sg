@@ -699,6 +699,18 @@ with sync_playwright() as pw:
         pg.screenshot(path=os.path.join(shots, "15-character-dna.png"), full_page=True)
     m.journal.data = saved
 
+    # 11y. Customize opened straight from the side menu: choose a game right there
+    pg.goto(URL); pg.wait_for_timeout(3600)
+    pg.evaluate("sel=null; S.current=null; go('customize')"); pg.wait_for_timeout(300)
+    n = pg.evaluate("(S.library||[]).length")
+    check("Customize lists your games to choose from", pg.is_visible("#custPick") and pg.locator("#custPick .cpcard").count() == n and n > 0)
+    pg.locator("#custPick .cpcard").first.click(); pg.wait_for_timeout(400)
+    check("choosing one opens its settings", pg.is_visible("#custForm") and not pg.is_visible("#custPick"))
+    if n > 1:
+        check("Switch game menu lists your games", pg.locator("#custSwitch option").count() >= n)
+    if shots:
+        pg.screenshot(path=os.path.join(shots, "18-customize.png"))
+
     # 10. settings + logout
     pg.click("[data-page=settings]")
     pg.wait_for_timeout(300)
