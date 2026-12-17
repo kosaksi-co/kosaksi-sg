@@ -1847,11 +1847,13 @@ class TestInstallerRelease(unittest.TestCase):
             self.assertEqual(updater.pick_asset(mk(*order, "kosaksi.co-mac-intel.dmg"), "windows")["name"], "kosaksi.co.exe")
         self.assertIsNone(updater.pick_asset(mk("kosaksi.co-Setup.exe"), "windows"))
 
+    @unittest.skipUnless(os.path.exists(os.path.join(ROOT, ".github", "workflows", "build.yml")), "public build only")
     def test_the_release_ships_the_installer_with_a_checksum(self):
         wf = open(os.path.join(ROOT, ".github", "workflows", "build.yml")).read()
         self.assertIn("kosaksi.co-Setup.exe", wf.split("sha256sum", 1)[1].split("\n", 1)[0])
         self.assertIn("out/kosaksi.co-Setup.exe", wf)
 
+    @unittest.skipUnless(os.path.exists(os.path.join(ROOT, ".github", "workflows", "build.yml")), "public build only")
     def test_windows_build_avoids_antivirus_false_alarms(self):
         wf = open(os.path.join(ROOT, ".github", "workflows", "build.yml")).read()
         self.assertIn("PYINSTALLER_COMPILE_BOOTLOADER", wf)                  # its own launcher, not the shared one
@@ -2096,6 +2098,7 @@ class TestMovingPosters(unittest.TestCase):
             items, errors = games_db.art_for({"name": "Grand Theft Auto VI", "poster": "https://x/p.png", "source": "Custom"})
         self.assertFalse([e for e in errors if "KLIPY" in e])
 
+    @unittest.skipUnless(os.path.exists(os.path.join(ROOT, ".github", "workflows", "build.yml")), "public build only")
     def test_the_build_adds_the_klipy_key_but_never_needs_it(self):
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         env = {k: v for k, v in os.environ.items() if k not in ("SGDB_API_KEY", "IMGBB_API_KEY", "KLIPY_API_KEY")}
