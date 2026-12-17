@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import re
 import time
 import types
 import unittest
@@ -1419,6 +1420,60 @@ def play(games, days=30, night=False, seed=1):
         secs = int(hrs * 3600 * random.uniform(.7, 1.3))
         out.append({"uid": name, "name": name, "genres": genres, "start": st, "end": st + secs, "secs": secs})
     return out
+
+
+# What Steam's store answered for every app id in game_catalog (checked 17 Dec 2026), so a wrong poster can't slip in
+STEAM_NAMES = {271590:"Grand Theft Auto V Legacy",1174180:"Red Dead Redemption 2",1091500:"Cyberpunk 2077",1030840:"Mafia: Definitive Edition",307690:"Sleeping Dogs: Definitive Edition",447040:"Watch_Dogs® 2",1259420:"Days Gone",225540:"Just Cause™ 3",534380:"Dying Light 2 Stay Human: Reloaded Edition",292030:"The Witcher 3: Wild Hunt — Remastered",489830:"The Elder Scrolls V: Skyrim Special Edition",990080:"Hogwarts Legacy",377160:"Fallout 4",1716740:"Starfield",1245620:"ELDEN RING",1086940:"Baldur's Gate 3",1687950:"Persona 5 Royal",1328670:"Mass Effect™ Legendary Edition",582010:"Monster Hunter: World",374320:"DARK SOULS™ III",814380:"Sekiro™: Shadows Die Twice - GOTY Edition",1593500:"God of War",2215430:"Ghost of Tsushima DIRECTOR'S CUT",1817070:"Marvel’s Spider-Man Remastered",208650:"Batman™: Arkham Knight",1659420:"UNCHARTED™: Legacy of Thieves Collection",2358720:"Black Myth: Wukong",1151640:"Horizon Zero Dawn™ Complete Edition",750920:"Shadow of the Tomb Raider: Definitive Edition",1659040:"HITMAN World of Assassination",1850570:"DEATH STRANDING DIRECTOR'S CUT",287700:"METAL GEAR SOLID V: THE PHANTOM PAIN",205100:"Dishonored",730:"Counter-Strike 2",1172470:"Apex Legends™",359550:"Tom Clancy's Rainbow Six Siege",578080:"PUBG: BATTLEGROUNDS",1085660:"Destiny 2",2357570:"Overwatch®",976730:"Halo: The Master Chief Collection",782330:"DOOM Eternal",553850:"HELLDIVERS™ 2",2050650:"Resident Evil 4",1196590:"Resident Evil Village",1888930:"The Last of Us™ Part I",381210:"Dead by Daylight",238320:"Outlast",739630:"Phasmophobia",1966720:"Lethal Company",1326470:"Sons Of The Forest",892970:"Valheim",264710:"Subnautica",252490:"Rust",1623730:"Palworld",105600:"Terraria",413150:"Stardew Valley",1551360:"Forza Horizon 5",1222680:"Need for Speed™ Heat",244210:"Assetto Corsa",252950:"Rocket League®",1665460:"eFootball™",813780:"Age of Empires II: Definitive Edition",281990:"Stellaris",289070:"Sid Meier’s Civilization® VI",1778820:"TEKKEN 8",1971870:"Mortal Kombat 1",1364780:"Street Fighter™ 6",367520:"Hollow Knight",268500:"XCOM® 2",504230:"Celeste",268910:"Cuphead",1057090:"Ori and the Will of the Wisps",588650:"Dead Cells",1145360:"Hades",1426210:"It Takes Two",620:"Portal 2",1332010:"Stray",945360:"Among Us",1097150:"Fall Guys"}
+
+
+class TestGameCatalog(unittest.TestCase):
+    def test_every_steam_id_is_the_game_it_says(self):
+        import game_catalog
+        norm = lambda t: re.sub(r"[^a-z0-9]+", " ", t.lower().replace("_", " ")).strip()
+        for name, kinds, series, app in game_catalog.CATALOG:
+            self.assertTrue(set(kinds) <= set(dna.GENRE_NAMES), name)
+            if not app:
+                continue
+            self.assertIn(app, STEAM_NAMES, name)
+            first = norm(name).split()[0]
+            self.assertIn(first, norm(STEAM_NAMES[app]), "%s is %s on Steam" % (name, STEAM_NAMES[app]))
+
+    def _sessions(self, items):
+        now = time.time()
+        out = []
+        for i, (name, genres, secs) in enumerate(items):
+            out.append({"uid": "x:" + name, "name": name, "genres": genres, "start": now - 86400 * i - 3600 * 3, "secs": secs})
+        return out
+
+    def test_a_gta_vi_player_gets_gta_v_and_games_like_it(self):
+        d = dna.character_dna(self._sessions([("Grand Theft Auto VI", "Action-adventure game, Third-person shooter", 5400)] * 4))
+        names = [g["name"] for g in d["for_you"]]
+        self.assertIn("Grand Theft Auto V", names)                      # GTA VI doesn't count as having played GTA V
+        gta5 = next(g for g in d["for_you"] if g["name"] == "Grand Theft Auto V")
+        self.assertIn("series", gta5["why"])
+        self.assertTrue(gta5["poster"].endswith("/271590/library_600x900.jpg"))
+        self.assertTrue(all(g["why"] and 0 < g["match"] <= 98 for g in d["for_you"] + d["predicted"]))
+        self.assertFalse({g["name"] for g in d["for_you"]} & {g["name"] for g in d["predicted"]})
+
+    def test_a_valorant_player_gets_shooters_first(self):
+        d = dna.character_dna(self._sessions([("Valorant", "", 7200)] * 3 + [("Minecraft", "", 3600)]))
+        self.assertIn("Counter-Strike 2", [g["name"] for g in d["for_you"][:3]])
+        self.assertNotIn("Valorant", [g["name"] for g in d["for_you"] + d["predicted"]])
+        self.assertNotIn("Minecraft", [g["name"] for g in d["for_you"] + d["predicted"]])
+        for g in d["for_you"]:
+            if g["why"].startswith("Because you play Valorant"):
+                self.assertNotIn("sandbox", g["why"])                   # the reason is about Valorant itself
+
+    def test_gamer_profile(self):
+        d = dna.character_dna(self._sessions([("Grand Theft Auto VI", "Action-adventure game, Third-person shooter", 3 * 3600)] * 5))
+        p = d["profile"]
+        self.assertEqual(p["days"], 5)
+        self.assertEqual(p["streak"], 5)
+        self.assertEqual(sum(t["share"] for t in p["times"]), 100)
+        tags = [t["tag"] for t in p["tags"]]
+        self.assertIn("Marathoner", tags)
+        self.assertIn("Loyalist", tags)
+        self.assertIn("On a streak", tags)
 
 
 class TestCharacterDNA(unittest.TestCase):

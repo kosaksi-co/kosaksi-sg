@@ -44,7 +44,7 @@ GENRE_WORDS = [
 ]
 GENRE_NAMES = {"open": "open-world", "sandbox": "sandbox", "rpg": "role-playing", "shooter": "shooter",
                "sports": "sports", "racing": "racing", "strategy": "strategy", "stealth": "stealth",
-               "survival": "survival", "adventure": "adventure", "action": "action", "platform": "platform",
+               "survival": "survival", "adventure": "adventure", "action": "action", "platform": "platformer",
                "fighting": "fighting", "puzzle": "arcade and puzzle"}
 # games people often add without genres (custom games, mobile titles)
 KNOWN = [
@@ -491,13 +491,15 @@ def fmt_time(secs):
 def profile(sessions, local=time.localtime):
     """Numbers and traits from the journal."""
     total = sum(s["secs"] for s in sessions)
-    per_game, kinds, nights, names = {}, {}, 0.0, {}
+    per_game, kinds, nights, names, name_kinds = {}, {}, 0.0, {}, {}
     longest = None
     for s in sessions:
         key = s.get("uid") or s.get("name")
         per_game[key] = per_game.get(key, 0) + s["secs"]
         names[key] = s.get("name") or key
         ks = kinds_of(s.get("name"), s.get("genres"))
+        if ks:
+            name_kinds.setdefault(s.get("name") or "", ks)
         for k in ks:
             kinds[k] = kinds.get(k, 0) + s["secs"] / len(ks)
         # time played between 10 pm and 5 am, counted in 15-minute steps
@@ -525,7 +527,7 @@ def profile(sessions, local=time.localtime):
     for s_ in sessions:
         per_name[s_.get("name") or ""] = per_name.get(s_.get("name") or "", 0) + s_["secs"]
     return {
-        "per_name": per_name,
+        "per_name": per_name, "name_kinds": name_kinds,
         "total": total, "sessions": len(sessions), "games": len(per_game), "avg": avg,
         "longest": {"name": longest.get("name"), "secs": longest["secs"]},
         "top": {"name": names[top_key], "secs": per_game[top_key], "share": per_game[top_key] / total},
@@ -618,6 +620,7 @@ def character_dna(sessions, local=time.localtime):
     ranked = sorted(CHARACTERS, key=lambda c: -score(c, prof))
     best = ranked[0]
     show = sorted(TRAITS, key=lambda k: -best["traits"][k])[:3]
+    for_you, predicted = suggestions(prof, best)
     return {
         "ready": True,
         "character": {"id": best["id"], "name": best["name"], "game": best["game"], "story": best["story"],
@@ -630,4 +633,186 @@ def character_dna(sessions, local=time.localtime):
                   for c in ranked[1:3]],
         "stats": {"total": fmt_time(prof["total"]), "sessions": prof["sessions"], "games": prof["games"],
                   "top": prof["top"]["name"]},
+        "profile": gamer_profile(sessions, prof, local),
+        "for_you": for_you,
+        "predicted": predicted,
     }
+
+
+# -------------------------------------------------------------------------------------------------------------
+# A closer look at how you play, and games to play next.
+import game_catalog                                              # noqa: E402
+
+DAYPARTS = [("morning", 5, 12), ("afternoon", 12, 17), ("evening", 17, 22), ("late night", 22, 29)]
+# what each trait leans towards, for the games kosaksi.co predicts you'd like next
+TRAIT_KINDS = {
+    "night": {"survival": 1.0, "stealth": 0.6},
+    "grit": {"rpg": 0.7, "action": 0.6, "fighting": 0.5},
+    "curiosity": {"adventure": 0.8, "open": 0.6, "sandbox": 0.6, "puzzle": 0.4},
+    "dedication": {"rpg": 0.7, "strategy": 0.7, "sports": 0.4},
+    "loyalty": {},
+}
+
+
+def _daypart(hour):
+    for name, a, b in DAYPARTS:
+        if a <= hour < b or a <= hour + 24 < b:
+            return name
+    return "late night"
+
+
+def gamer_profile(sessions, prof, local=time.localtime):
+    """The detailed picture: what you play, when, how long, and the tags that describe it."""
+    parts, weekend, days = {}, 0.0, set()
+    for s in sessions:
+        t = s["start"]
+        while t < s["start"] + s["secs"]:
+            step = min(900, s["start"] + s["secs"] - t)
+            lt = local(t)
+            parts[_daypart(lt.tm_hour)] = parts.get(_daypart(lt.tm_hour), 0) + step
+            if lt.tm_wday >= 5:
+                weekend += step
+            days.add((lt.tm_year, lt.tm_yday))
+            t += step
+    total = prof["total"]
+    kinds = sorted(prof["kinds"].items(), key=lambda kv: -kv[1])[:5]
+    # longest run of days in a row with play
+    ordinal = sorted(time.mktime((y, 1, 1, 12, 0, 0, 0, 0, -1)) // 86400 + d for y, d in days)
+    streak = best = 0
+    prev = None
+    for o in ordinal:
+        streak = streak + 1 if prev is not None and o - prev == 1 else 1
+        best = max(best, streak)
+        prev = o
+    tr = prof["traits"]
+    tags = []
+    if prof["night_share"] >= 0.35:
+        tags.append(("Night owl", "%d%% of your play is after 10 pm" % round(prof["night_share"] * 100)))
+    if prof["avg"] >= 2 * 3600:
+        tags.append(("Marathoner", "your sessions average %s" % fmt_time(prof["avg"])))
+    elif prof["avg"] <= 40 * 60:
+        tags.append(("Quick hitter", "short sessions, %s on average" % fmt_time(prof["avg"])))
+    if prof["top"]["share"] >= 0.7:
+        tags.append(("Loyalist", "%d%% of your time goes to %s" % (round(prof["top"]["share"] * 100), prof["top"]["name"])))
+    if prof["games"] >= 5:
+        tags.append(("Explorer", "%d different games played" % prof["games"]))
+    if total and weekend / total >= 0.6:
+        tags.append(("Weekend warrior", "%d%% of your play is on weekends" % round(weekend / total * 100)))
+    if best >= 4:
+        tags.append(("On a streak", "%d days in a row" % best))
+    if tr["dedication"] >= 70:
+        tags.append(("Veteran", "%s played in total" % fmt_time(total)))
+    fav = max(parts, key=parts.get) if parts else None
+    return {
+        "kinds": [{"kind": k, "label": GENRE_NAMES.get(k, k), "share": round(v * 100)} for k, v in kinds],
+        "favourite_time": fav,
+        "times": [{"part": p, "share": round(parts.get(p, 0) / total * 100) if total else 0} for p, _, _ in DAYPARTS],
+        "weekend_share": round(weekend / total * 100) if total else 0,
+        "average": fmt_time(prof["avg"]),
+        "longest": {"name": prof["longest"]["name"], "time": fmt_time(prof["longest"]["secs"])},
+        "streak": best,
+        "days": len(days),
+        "tags": [{"tag": t, "why": w} for t, w in tags],
+    }
+
+
+def _played(prof):
+    return [n for n in prof["per_name"] if n]
+
+
+def _norm(name):
+    return re.sub(r"[^a-z0-9]+", " ", (name or "").lower()).strip()
+
+
+def _already(game, played):
+    """Is this game one you play? Whole-name match, so GTA VI doesn't count as GTA V."""
+    n = _norm(game[0])
+    for p in played:
+        q = _norm(p)
+        if q and (n == q or re.search(r"\b%s\b" % re.escape(q), n) or re.search(r"\b%s\b" % re.escape(n), q)):
+            return True
+    return False
+
+
+def _card(game, reason, match):
+    name, kinds, _, app = game
+    out = {"name": name, "kinds": [GENRE_NAMES.get(k, k) for k in kinds], "why": reason, "match": int(match)}
+    if app:
+        out["poster"] = game_catalog.STEAM_POSTER % app
+        out["store"] = game_catalog.STEAM_PAGE % app
+    return out
+
+
+def suggestions(prof, char, n_for_you=6, n_next=4):
+    """Games like the ones you play ("for you") and games your character's kind of player moves on to ("next")."""
+    played = _played(prof)
+    by_name = {p: prof.get("name_kinds", {}).get(p) or kinds_of(p, None) for p in played}
+    mine = prof["kinds"]
+    scored = []
+    for g in game_catalog.CATALOG:
+        if _already(g, played):
+            continue
+        name, kinds, series, _ = g
+        # how much it plays like each game you play, weighted by how much you play that game
+        best_p, best_sim, best_common = None, 0.0, []
+        for p, pk in by_name.items():
+            if not pk:
+                continue
+            common = [k for k in kinds if k in pk]
+            sim = len(common) / float(len(set(kinds) | set(pk)))
+            weighted = sim * (prof["per_name"].get(p, 0) / prof["total"]) ** 0.5
+            if weighted > best_sim:
+                best_p, best_sim, best_common = p, weighted, common
+        fit = 1.4 * best_sim + 0.4 * sum(mine.get(k, 0) for k in kinds)
+        same_series = [p for p in played if series and re.search(series, p.lower())]
+        own = bool(char.get("plays") and re.search(char["plays"], name.lower()))
+        if same_series:
+            fit += 1.0
+            reason = "More from the series you play: %s." % same_series[0]
+        elif own:
+            fit += 0.4
+            reason = "%s's own game, and it plays a lot like %s." % (short(char), best_p or (played[0] if played else "yours"))
+        elif best_p and best_common:
+            reason = "Because you play %s: both are %s." % (best_p, " and ".join(GENRE_NAMES.get(k, k) for k in best_common[:2]))
+        else:
+            top = sorted(mine, key=lambda k: -mine[k])[:1]
+            reason = ("Fits the %s games you play most." % GENRE_NAMES.get(top[0], top[0])) if top else "Popular with players like you."
+        scored.append((fit, g, reason))
+    scored.sort(key=lambda x: -x[0])
+    for_you = [_card(g, r, min(98, 40 + f * 40)) for f, g, r in scored[:n_for_you] if f > 0]
+    taken = {c["name"] for c in for_you}
+    # predicted next: the character's own kinds of game and the kinds your traits lean towards, a step away
+    lean = dict(char["genres"])
+    for t, kinds in TRAIT_KINDS.items():
+        if prof["traits"].get(t, 0) >= 55:
+            for k, w in kinds.items():
+                lean[k] = lean.get(k, 0) + w * prof["traits"][t] / 100.0
+    nxt = []
+    for g in game_catalog.CATALOG:
+        name, kinds, series, _ = g
+        if name in taken or _already(g, played):
+            continue
+        own = bool(char.get("plays") and re.search(char["plays"], name.lower()))
+        f = sum(lean.get(k, 0) for k in kinds) / max(1, len(kinds)) + (1.0 if own else 0)
+        if own:
+            reason = "%s's own game: the natural next step for a %s." % (short(char), char["name"])
+        else:
+            ks = sorted(kinds, key=lambda k: -lean.get(k, 0))
+            k = ks[0]
+            hot = [t for t, kk in TRAIT_KINDS.items() if k in kk and prof["traits"].get(t, 0) >= 55]
+            new = [x for x in ks if x not in mine]
+            if hot:
+                reason = "Your %s leans towards %s games." % (TRAITS[hot[0]].lower(), GENRE_NAMES.get(k, k))
+            elif new:
+                reason = "A step into %s, the side of %s you haven't played yet." % (
+                    GENRE_NAMES.get(new[0], new[0]), short(char))
+            elif len(ks) > 1:
+                edge = GENRE_NAMES.get(ks[1], ks[1])
+                reason = "%s with %s %s edge, the way %s plays." % (
+                    GENRE_NAMES.get(k, k).capitalize(), "an" if edge[0] in "aeiou" else "a", edge, short(char))
+            else:
+                reason = "Pure %s, %s's home turf." % (GENRE_NAMES.get(k, k), short(char))
+        nxt.append((f, g, reason))
+    nxt.sort(key=lambda x: -x[0])
+    predicted = [_card(g, r, min(95, 35 + f * 40)) for f, g, r in nxt[:n_next]]
+    return for_you, predicted

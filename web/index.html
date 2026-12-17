@@ -610,6 +610,27 @@ html.native ::selection{ background:rgba(255,255,255,.28); }
 .cpcard b{padding:0 12px;font-size:13px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cpcard small{padding:0 12px 12px;color:var(--muted);font-size:11px}
 .cpempty{padding:34px;border:1px dashed var(--line);border-radius:16px;text-align:center;color:var(--muted)}.cpempty .row{display:flex;gap:10px;justify-content:center;margin-top:16px}
+/* ---------------- Character DNA: gamer profile and game suggestions ---------------- */
+.gp-tags{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.gp-tag{display:flex;flex-direction:column;gap:2px;padding:9px 13px;border-radius:12px;border:1px solid var(--line);background:var(--panel2)}
+.gp-tag b{font:700 13px 'Space Grotesk',Inter,sans-serif}.gp-tag small{color:var(--muted);font-size:11.5px}
+.gp-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:22px}
+.gp-k{font:700 10.5px Inter,sans-serif;letter-spacing:.14em;color:var(--muted);margin-bottom:10px}
+.gp-bars{display:flex;flex-direction:column;gap:9px}
+.gp-bar{display:grid;grid-template-columns:110px 1fr 40px;align-items:center;gap:10px;font-size:12.5px}
+.gp-bar .t{height:7px;border-radius:9px;background:rgba(255,255,255,.08);overflow:hidden}.gp-bar .t i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--accent),var(--accent2));width:0;transition:width .9s cubic-bezier(.2,.8,.2,1)}
+.gp-bar em{font-style:normal;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.gp-nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:20px}
+.gp-nums div{padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid var(--line)}
+.gp-nums b{display:block;font:700 18px 'Space Grotesk',Inter,sans-serif}.gp-nums small{color:var(--muted);font-size:11.5px}
+.gs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:14px}
+.gs-card{position:relative;display:flex;flex-direction:column;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--panel)}
+.gs-card .pic{aspect-ratio:2/3;background:#111 center/cover no-repeat;display:grid;place-items:center;font:800 40px 'Space Grotesk',sans-serif;color:#444}
+.gs-card .m{position:absolute;top:8px;right:8px;font:800 11px Inter,sans-serif;padding:4px 8px;border-radius:99px;background:rgba(0,0,0,.75);border:1px solid rgba(255,255,255,.25)}
+.gs-card .bd{padding:11px 12px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
+.gs-card b{font-size:13px;line-height:1.25}.gs-card p{margin:0;color:var(--muted);font-size:11.5px;line-height:1.4;flex:1}
+.gs-card .ks{display:flex;flex-wrap:wrap;gap:4px}.gs-card .ks span{font-size:10px;padding:2px 7px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+.gs-card .acts{display:flex;flex-direction:column;gap:5px;margin-top:4px}.gs-card .acts .btn{flex:1;padding:7px 8px;font-size:11.5px;text-align:center;text-decoration:none}
 </style>
 </head>
 <body>
@@ -792,6 +813,17 @@ html.native ::selection{ background:rgba(255,255,255,.28); }
             <div class="dna-share"><button class="btn sm primary" id="dnaShare">Share my DNA</button></div>
             <div class="toggle" style="margin-top:12px"><div><b style="font-size:13.5px">Show on my Discord profile</b><div class="hint">Adds your character's emblem to the corner of your game poster. Hover it to see who you are.</div></div><button class="switch" id="s_dnabadge"></button></div></div></div></div>
         <div class="box"><label class="f" style="margin:0 0 10px" id="dnaWhyT"></label><div class="dna-why" id="dnaWhy"></div></div>
+        <div class="box"><label class="f" style="margin:0 0 12px">Your gamer profile</label>
+          <div class="gp-tags" id="gpTags"></div>
+          <div class="gp-cols">
+            <div><div class="gp-k">WHAT YOU PLAY</div><div class="gp-bars" id="gpKinds"></div></div>
+            <div><div class="gp-k">WHEN YOU PLAY</div><div class="gp-bars" id="gpTimes"></div></div>
+          </div>
+          <div class="gp-nums" id="gpNums"></div></div>
+        <div class="box"><label class="f" style="margin:0">Because you play…</label><p class="hint" style="margin:4px 0 14px">Games like the ones you already play.</p>
+          <div class="gs-grid" id="gsForYou"></div></div>
+        <div class="box"><label class="f" style="margin:0">Predicted next</label><p class="hint" style="margin:4px 0 14px" id="gsNextSub">Where your DNA is heading: games players like you move on to.</p>
+          <div class="gs-grid" id="gsNext"></div></div>
         <div class="box"><label class="f" style="margin:0" id="dnaArcT">Your arc</label><p class="hint" id="dnaBegan" style="margin:4px 0 0"></p>
           <div class="dna-arc" id="dnaArc"></div><div class="dna-prog" id="dnaArcProg"></div></div>
         <div class="box"><label class="f" style="margin:0">Also in your DNA</label><div class="dna-close" id="dnaClose"></div>
@@ -2420,6 +2452,32 @@ async function loadStats(){
 $("#s_dnabadge").onclick=async e=>{ const on=!e.currentTarget.classList.contains("on");
   try{ await api("/api/config",{dna_badge:on}); e.currentTarget.classList.toggle("on",on);
     toast(on?"Your Character DNA now shows on your Discord profile.":"Character DNA is no longer on your profile."); refresh(); }catch(err){ toast(err.message,true) } };
+
+const PART_NAMES = {"morning":"Morning","afternoon":"Afternoon","evening":"Evening","late night":"Late night"};
+function dnaProfile(p){
+  if(!p) return;
+  $("#gpTags").innerHTML = (p.tags||[]).map(t=>`<div class="gp-tag"><b>${esc(t.tag)}</b><small>${esc(t.why)}</small></div>`).join("")
+    || `<div class="gp-tag"><b>Just getting started</b><small>Play a few more sessions and your play style shows up here</small></div>`;
+  const bar = (label, v)=>`<div class="gp-bar"><span>${esc(label)}</span><div class="t"><i data-w="${v}"></i></div><em>${v}%</em></div>`;
+  $("#gpKinds").innerHTML = (p.kinds||[]).map(k=>bar(k.label.charAt(0).toUpperCase()+k.label.slice(1), k.share)).join("") || `<p class="hint">Add genres to your games to see this.</p>`;
+  $("#gpTimes").innerHTML = (p.times||[]).map(t=>bar(PART_NAMES[t.part]||t.part, t.share)).join("");
+  $("#gpNums").innerHTML = [
+    [p.average, "average session"], [p.longest?.time, "longest: "+(p.longest?.name||"")],
+    [p.streak+" day"+(p.streak===1?"":"s"), "longest streak"], [p.weekend_share+"%", "on weekends"],
+    [PART_NAMES[p.favourite_time]||"·", "your favourite time"]].map(([b,sm])=>`<div><b>${esc(String(b))}</b><small>${esc(sm)}</small></div>`).join("");
+  requestAnimationFrame(()=>requestAnimationFrame(()=>$$("#gpKinds i,#gpTimes i").forEach(i=>i.style.width=i.dataset.w+"%")));
+}
+function dnaGames(sel, list){
+  $(sel).innerHTML = (list||[]).map(g=>`<div class="gs-card">
+    <div class="pic" style="${g.poster?`background-image:url('${esc(g.poster)}')`:""}">${g.poster?"":esc(g.name.trim().charAt(0))}</div>
+    <span class="m">${g.match}% match</span>
+    <div class="bd"><b>${esc(g.name)}</b><p>${esc(g.why)}</p>
+      <div class="ks">${(g.kinds||[]).map(k=>`<span>${esc(k)}</span>`).join("")}</div>
+      <div class="acts"><button class="btn sm" type="button" data-find="${esc(g.name)}">Add to my games</button>${g.store?`<a class="btn sm" href="${esc(g.store)}" target="_blank" rel="noopener noreferrer">Steam</a>`:""}</div></div></div>`).join("")
+    || `<p class="hint">Play a few more games and suggestions show up here.</p>`;
+}
+document.addEventListener("click", e=>{ const b=e.target.closest("[data-find]"); if(!b) return;
+  go("discover"); $("#q").value=b.dataset.find; runSearch(b.dataset.find, true); });
 async function loadDNA(){
   let d; try{ d = await (await fetch("/api/dna")).json(); }catch(e){ return; }
   if(d.error) return;
@@ -2448,6 +2506,8 @@ async function loadDNA(){
   $("#dnaArc").innerHTML = a.chapters.map(ch=>`<div class="dna-ch ${ch.state}"><small>${ch.state==="done"?"COMPLETED":ch.state==="now"?"YOU ARE HERE":"FROM "+ch.from_hours+" H"}</small><b>${esc(ch.title)}</b><p>${esc(ch.text)}</p></div>`).join("");
   $("#dnaArcProg").innerHTML = a.next_in ? `<span>Next chapter</span><div class="bar"><i style="width:${Math.round(a.progress*100)}%"></i></div><span>${esc(a.next_in)} to go</span>`
     : `<span>Final chapter reached. Your legend keeps growing as you play.</span>`;
+  dnaProfile(d.profile); dnaGames("#gsForYou", d.for_you); dnaGames("#gsNext", d.predicted);
+  $("#gsNextSub").textContent = `Where your DNA is heading: games ${c.short||first}'s kind of player moves on to next.`;
   $("#dnaClose").innerHTML = d.close.map(x=>`<div><span class="em">${emblem(x.id)}</span><span><b>${esc(x.name)}</b><small>${esc(x.game)}</small></span><em>${x.match}%</em></div>`).join("");
   $("#dnaFoot").textContent = `From ${d.stats.sessions} session${d.stats.sessions===1?"":"s"} across ${d.stats.games} game${d.stats.games===1?"":"s"} (${d.stats.total}). Your DNA updates as you play.`;
 }
