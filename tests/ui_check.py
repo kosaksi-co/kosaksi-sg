@@ -1,5 +1,6 @@
 """Clicks through the real control panel in a browser (needs: pip install playwright; playwright install chromium).
 Run:  python tests/ui_check.py [screenshot-folder]"""
+import json
 import os
 import re
 import sys
@@ -24,6 +25,10 @@ open(GTA_EXE, "wb").write(b"MZ")
 opened = []                                   # pages kosaksi.co asked the system browser to open
 shots = sys.argv[1] if len(sys.argv) > 1 else None
 T.wipe_config()
+# this check is about the main app: the welcome message and the 5 favourites are done already (sg_check covers them)
+os.makedirs(os.path.dirname(app.CONFIG_PATH), exist_ok=True)
+json.dump({"edition_welcome_seen": True, "edition_favs": [
+    {"name": n, "poster": "https://x/%d.png" % i} for i, n in enumerate(app.edition.POPULAR)]}, open(app.CONFIG_PATH, "w"))
 discord = T.FakeDiscord(T.TMP)
 procs = set()
 patches = [mock.patch.object(games_db, "_get_json", T.fake_get_json),
@@ -109,6 +114,15 @@ def wait(cond, t=4):
     return False
 
 
+def reopen(url=None):
+    """Start the app again: the intro plays, then Welcome back (skipped here), then the app."""
+    pg.goto(url) if url else pg.reload()
+    pg.wait_for_selector("#sgBack.on", timeout=12000)
+    pg.click("#sgBackSkip")
+    pg.wait_for_selector("#sgBack", state="hidden", timeout=4000)
+    pg.wait_for_timeout(300)
+
+
 with sync_playwright() as pw:
     b = pw.chromium.launch()
     pg = b.new_page(viewport={"width": 1440, "height": 900})
@@ -121,11 +135,13 @@ with sync_playwright() as pw:
     pg.route(re.compile(r"^https?://(?!127\.0\.0\.1|localhost|fonts\.g)"),
              lambda route: route.fulfill(status=200, content_type="image/png", body=PNG_BYTES))
     pg.goto(URL)
-    check("opening animation: the logo shows when the app opens", pg.locator("#intro svg").count() == 1)
-    check("opening animation never blocks clicks", pg.evaluate("getComputedStyle(document.getElementById('intro')).pointerEvents") == "none")
+    check("opening animation: the Player One intro plays when the app opens", pg.is_visible("#sgIntro") or
+          pg.wait_for_selector("#sgIntro.on", timeout=6000) is not None)
     check("the logo's own typeface is loaded", pg.evaluate("document.fonts.check('700 40px \"Space Grotesk\"')"))
-    pg.wait_for_timeout(3900)
-    check("opening animation is gone after ~3.5 s", pg.locator("#intro").count() == 0)
+    pg.wait_for_selector("#sgBack.on", timeout=12000)
+    pg.click("#sgBackSkip")
+    pg.wait_for_selector("#sgBack", state="hidden", timeout=4000)
+    check("the intro and welcome back are gone, nothing blocks clicks", pg.locator(".sgo.on").count() == 0)
 
     # 1. first open -> welcome + Discord login
     check("first open shows the welcome screen", pg.is_visible("#welcome"))
@@ -159,8 +175,7 @@ with sync_playwright() as pw:
     check("account is saved", T.read_json(app.CONFIG_PATH)["account"]["username"] == "shane")
 
     # 2. reload: no welcome again
-    pg.reload()
-    pg.wait_for_timeout(1200)
+    reopen()
     check("welcome does not show again after login", not pg.is_visible("#welcome"))
 
     # 3. add a game: the Add game window lists installed games, running programs and folders
@@ -440,8 +455,8 @@ with sync_playwright() as pw:
     n_up = len(uploads)
     pg.click("#ppSave")
     pg.wait_for_selector("#pp.on", state="hidden", timeout=4000)
-    check("plain theme uses its public link, nothing uploaded", len(uploads) == n_up and
-          "raw.githubusercontent.com" in pg.eval_on_selector("#cgPoster", "e => e.style.backgroundImage"))
+    check("plain theme goes up once as the bundled image, never as a GitHub link", len(uploads) == n_up + 1 and
+          "githubusercontent" not in pg.eval_on_selector("#cgPoster", "e => e.style.backgroundImage"))
     pg.click("#cgPoster")
     pg.wait_for_selector("#pp.on", timeout=4000)
     pg.click("#ppTabs button[data-k=yours]")
@@ -517,26 +532,19 @@ with sync_playwright() as pw:
         check("from source code it offers the download page", pg.inner_text("#uAction") == "Download")
         pg.wait_for_selector("#soonBox .soon", timeout=12000)
         soon = pg.inner_text("#soonList")
-        check("Coming soon lists the four planned features",
-              pg.locator("#soonList .soon").count() == 4 and all(t in soon for t in ("Character DNA", "Playtime stats", "Poster rotation", "Shareable card")) and "Animated posters" not in soon)
+        check("Coming soon lists the planned features (Character DNA shipped in 1.5.0)",
+              pg.locator("#soonList .soon").count() == 3 and all(t in soon for t in ("Playtime stats", "Poster rotation", "Shareable card"))
+              and "Character DNA" not in soon)
         if shots:
             pg.screenshot(path=os.path.join(shots, "12-updates.png"))
             pg.wait_for_timeout(1200)
             pg.locator("#soonBox").screenshot(path=os.path.join(shots, "12b-coming-soon.png"))
-        pg.wait_for_selector("#cdBox", state="visible", timeout=5000)
-        check("Coming soon counts down to the next update", pg.inner_text("#cdTitle") and len(pg.inner_text("#cdD")) == 2
-              and "Character DNA" in pg.inner_text("#cdItems") and "December" in pg.inner_text("#cdWhen"))
-        s1 = pg.inner_text("#cdS"); pg.wait_for_timeout(1300)
-        check("the countdown ticks", pg.inner_text("#cdS") != s1)
-        if shots:
-            pg.locator("#soonBox .soonhero").screenshot(path=os.path.join(shots, "12d-countdown.png"))
+        check("no countdown until the next launch is set", not pg.is_visible("#cdBox"))
         check("each planned feature has its own moving preview",
-              all(pg.locator("#soonList " + c).count() == 1 for c in (".pv-dna", ".pv-stats", ".pv-rot", ".pv-share")))
-        check("Character DNA names a video game character and their game",
-              pg.inner_text("#sdName") and pg.inner_text("#sdGame") and pg.inner_text("#sdMatch").endswith("%"))
+              all(pg.locator("#soonList " + c).count() == 1 for c in (".pv-stats", ".pv-rot", ".pv-share")))
         check("no emojis anywhere in Coming soon", not __import__("re").search("[\U0001F000-\U0001FAFF\u2600-\u27BF]", pg.inner_text("#soonBox") + pg.inner_text("#soonStrip")))
         pg.click("[data-page=library]")
-        check("My Games tells you features are coming", pg.is_visible("#soonStrip") and "coming soon" in pg.inner_text("#soonStrip").lower() and "Next update in" in pg.inner_text("#soonStrip"))
+        check("My Games tells you features are coming", pg.is_visible("#soonStrip") and "coming soon" in pg.inner_text("#soonStrip").lower() and "Next update in" not in pg.inner_text("#soonStrip"))
         if shots:
             pg.wait_for_timeout(600)
             pg.locator("#soonStrip").screenshot(path=os.path.join(shots, "12c-coming-soon-strip.png"))
@@ -544,7 +552,7 @@ with sync_playwright() as pw:
         check("the teaser opens the Coming soon list", pg.is_visible("#p-updates") and pg.is_visible("#soonBox"))
         pg.click("[data-page=library]")
         pg.click("#soonStripX")
-        pg.reload(); pg.wait_for_timeout(1500)
+        reopen()
         check("hiding the teaser keeps it hidden", not pg.is_visible("#soonStrip"))
         pg.click("[data-page=updates]")
         pg.click("[data-page=library]")
@@ -715,7 +723,7 @@ with sync_playwright() as pw:
     m.journal.data = saved
 
     # 11y. Customize opened straight from the side menu: choose a game right there
-    pg.goto(URL); pg.wait_for_timeout(3900)
+    reopen(URL)
     pg.evaluate("sel=null; S.current=null; go('customize')"); pg.wait_for_timeout(300)
     n = pg.evaluate("(S.library||[]).length")
     check("Customize lists your games to choose from", pg.is_visible("#custPick") and pg.locator("#custPick .cpcard").count() == n and n > 0)

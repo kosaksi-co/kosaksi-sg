@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="sg">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -756,15 +756,15 @@ html.sg .sgo.on{display:block}
 .sgfavs div{width:64px;aspect-ratio:2/3;border-radius:8px;overflow:hidden;background:#111 center/cover;border:1px solid rgba(255,255,255,.15)}
 .sglock .sgbtn{animation:sgRise .7s .9s both}
 #aboutEd{display:none}
-html.sg #aboutEd{display:block}
+html.ed #aboutEd{display:block}
 
 /* ---- the main app, minimal: black, white, hairlines, quiet motion ---- */
 html.sg{--panel:transparent;--panel2:rgba(255,255,255,.02);--line:rgba(255,255,255,.08);--radius:14px;--glow:none;--muted:#8a8a8a}
-html.sg .noise,html.sg #backdrop,html.sg #soonStrip{display:none!important}
+html.sg .noise,html.sg #backdrop,html.ed #soonStrip{display:none!important}
 html.sg body{background:#000}
 html.sg aside{background:#000;backdrop-filter:none;padding:30px 20px}
 html.sg .brand{font-size:19px}
-html.sg .brand small::after{content:" · SG-001"}
+html.ed .brand small::after{content:" · " attr(data-ed)}
 html.sg .nav{border-radius:0;padding:10px 12px 10px 22px;font-weight:500;position:relative}
 html.sg .nav:hover{background:none;color:#fff}
 html.sg .nav.on{background:none;color:#fff}
@@ -852,7 +852,7 @@ html.sg .welcome .lhero span{background:none;color:#fff;-webkit-background-clip:
 </div>
 <div class="sgo" id="sgPick">
   <div class="sgpage">
-    <div class="sglabel"><div class="sgdot"></div><span>YOUR FAVOURITES · SG-001</span></div>
+    <div class="sglabel"><div class="sgdot"></div><span id="sgPickLbl">YOUR FAVOURITES</span></div>
     <h2>Pick your 5 favourite games.</h2>
     <p class="lead">They start shaping your Character DNA. Choose from the list, or search for any game.</p>
     <div class="sgslots" id="sgSlots"></div>
@@ -1824,6 +1824,7 @@ function avatarCSS(u){ return u&&u.avatar ? `url(https://cdn.discordapp.com/avat
 function setAv(el,u){ el.style.backgroundImage=avatarCSS(u); el.textContent = u&&!u.avatar ? (u.global_name||u.username||"?")[0].toUpperCase() : ""; }
 let welcomeShown=false, waitingLogin=false;
 function wShow(step){ for(const id of ["wStep1","wWait","wStep2"]) $("#"+id).style.display = id===step ? "" : "none"; }
+let sgHold=document.documentElement.classList.contains("sg");      // true until the intro and message are done
 function showWelcome(msg){
   welcomeShown=true; waitingLogin=false; $("#welcome").classList.add("on"); wShow("wStep1");
   $("#wErr").textContent = msg || "";
@@ -1859,7 +1860,7 @@ function renderAccount(){
     if(a) loginDone(a);
     else if(S.auth_error){ waitingLogin=false; wShow("wStep1"); $("#wErr").textContent=S.auth_error; }
   }
-  if(!a && !welcomeShown) showWelcome(S.auth_error);
+  if(!a && !welcomeShown && !sgHold) showWelcome(S.auth_error);   // the first-run steps open the login in their turn
 }
 
 /* ---------- link an .exe ---------- */
@@ -2841,7 +2842,9 @@ function sgDecode(units, extra){
 
 /* 1. the cinematic intro, every time the app opens */
 function sgIntro(ed, done){
-  const el=$("#sgIntro"), words=[["PLAYER ONE","dim"],[" · ","sep"],[(ed.name||"Player").toUpperCase(),"you"],[" · ","sep"],["CONNECTED","ok"]];
+  const who=(ed.name||"").toUpperCase();
+  const el=$("#sgIntro"), words=who ? [["PLAYER ONE","dim"],[" · ","sep"],[who,"you"],[" · ","sep"],["CONNECTED","ok"]]
+                                    : [["PLAYER ONE","dim"],[" · ","sep"],["CONNECTED","ok"]];
   let i=0; const start=3.7, step=.045;
   $("#sgTxt").innerHTML = words.map(([t,c])=>[...t].map(ch=>`<span class="ch ${c}" style="animation-delay:${(start+(i++)*step).toFixed(3)}s">${ch===" "?"&nbsp;":esc(ch)}</span>`).join("")).join("");
   const end=start+i*step;
@@ -2856,7 +2859,16 @@ function sgIntro(ed, done){
 }
 
 /* 2a. the first time: the special message */
+/* the standard app's welcome message (a special edition writes its own below) */
+const SG_STD_WELCOME = {
+  label: "WELCOME · KOSAKSI.CO",
+  title: "Welcome to kosaksi.co.",
+  lead: "Your games, on your Discord.",
+  body: ["kosaksi.co shows the game you're playing on your Discord profile, with its poster and a live timer.",
+         "Pick your favourite games next and we'll start building your Character DNA: the video game character you play like."]
+};
 function sgWelcome(ed, again, done){
+  if(ed.standard) return sgWelcomeStd(again, done);
   const from=ed.from?`<div class="sig">— ${esc(ed.from.toUpperCase())} <span>· MADE THIS FOR YOU</span></div>`:"";
   $("#sgWBox").innerHTML = `<div class="mk"><div class="sgdot"></div><span>SPECIAL EDITION · ${esc(ed.id)}</span></div>
     <h2>Welcome, ${esc(ed.name)}.</h2><div class="rule"></div>
@@ -2879,9 +2891,29 @@ function sgWelcome(ed, again, done){
   };
 }
 
+function sgWelcomeStd(again, done){
+  const W=SG_STD_WELCOME;
+  $("#sgWBox").innerHTML = `<div class="mk"><div class="sgdot"></div><span>${esc(W.label)}</span></div>
+    <h2>${esc(W.title)}</h2><div class="rule"></div><p class="sglead">${esc(W.lead)}</p>
+    ${W.body.map(t=>`<p>${esc(t)}</p>`).join("")}
+    <div style="height:26px"></div><button class="sgbtn" id="sgWGo" type="button"><span>CONTINUE</span>${sgArrow}</button>`;
+  $("#sgWSmall").textContent = "KOSAKSI.CO";
+  const el=$("#sgWelcome"); el.classList.remove("out"); el.classList.add("on"); sgFit();
+  const box=$("#sgWBox"), q=s=>box.querySelector(s), ps=box.querySelectorAll("p:not(.sglead)");
+  const rule=q(".rule"), btn=q("#sgWGo");
+  const stop=sgDecode([[q(".mk span"),.25,.95],[q("h2"),.6,1.5],[q(".sglead"),1.6,2.2],[ps[0],2.1,3.1],[ps[1],2.9,3.9],[btn.querySelector("span"),4.0,4.35],[$("#sgWSmall"),4.15,4.6]],
+    t=>{ rule.style.transform=`scaleX(${Math.min(1,Math.max(0,(t-1.5)/.35))})`; btn.style.opacity=Math.min(1,Math.max(0,(t-3.95)/.25)); });
+  btn.onclick=async()=>{
+    stop();
+    if(!again){ try{ await api("/api/edition",{action:"seen"}); }catch(e){} if(S.edition) S.edition.welcome_seen=true; }
+    sgClose("#sgWelcome", done);
+  };
+}
+
 /* 2b. every other time: welcome back */
 function sgBack(ed, done){
-  $("#sgBackLbl").textContent=`SPECIAL EDITION · ${ed.id}`; $("#sgBackH").textContent=`Welcome back, ${ed.name}.`;
+  $("#sgBackLbl").textContent = ed.standard ? "KOSAKSI.CO" : `SPECIAL EDITION · ${ed.id}`;
+  $("#sgBackH").textContent = ed.name ? `Welcome back, ${ed.name}.` : "Welcome back.";
   const el=$("#sgBack"); el.classList.remove("out"); el.classList.add("on"); sgFit();
   const stop=sgDecode([[$("#sgBackLbl"),.1,.7],[$("#sgBackH"),.35,1.3]]);
   let over=false; const finish=()=>{ if(over) return; over=true; stop(); clearTimeout(tm); sgClose("#sgBack", done); };
@@ -2891,6 +2923,7 @@ function sgBack(ed, done){
 
 /* 3. then: Discord login (the normal one), the 5 favourites, the DNA lock, and the app */
 function sgNext(){
+  sgHold=false;
   const ed=S&&S.edition; if(!ed) return;
   if(!S.account){ if(!welcomeShown) showWelcome(); return; }        // "Continue" after logging in comes back here
   if((ed.favs||[]).length < ed.fav_count) return sgPick();
@@ -2970,7 +3003,8 @@ if(SG){
   $("#aeIntro").onclick=()=>sgIntro(S.edition, null);
   (async()=>{
     for(let i=0;i<40 && !(S&&S.edition);i++){ await refresh(); if(!(S&&S.edition)) await new Promise(r=>setTimeout(r,150)); }
-    const ed=S&&S.edition; if(!ed) return sgReveal();
+    const ed=S&&S.edition; if(!ed){ sgHold=false; if(S&&!S.account) showWelcome(); return sgReveal(); }
+    if(!ed.standard){ $("#sgPickLbl").textContent=`YOUR FAVOURITES · ${ed.id}`; $(".brand small").dataset.ed=ed.id; }
     $("#aeId").textContent=ed.id; $("#aeFor").textContent=`Made for ${ed.full_name||ed.name}${ed.from?" by "+ed.from:""}.`;
     sgIntro(ed, ()=> ed.welcome_seen ? sgBack(ed, sgNext) : sgWelcome(ed, false, sgNext));
   })();

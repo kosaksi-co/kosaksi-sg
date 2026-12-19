@@ -1,5 +1,6 @@
-"""Clicks through a special edition's first run and its later starts in a real browser.
-Run:  python tests/sg_check.py [screenshot-folder]"""
+"""Clicks through the first run and the later starts in a real browser: the standard app by default, or a
+special edition (an example one written here) with --edition.
+Run:  python tests/sg_check.py [--edition] [screenshot-folder]"""
 import json
 import os
 import re
@@ -19,13 +20,22 @@ from http.server import ThreadingHTTPServer  # noqa: E402
 app, games_db, updater = T.app, T.games_db, T.updater
 edition = app.edition
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ED = edition.load(os.path.join(ROOT, "editions", "sg-001.json"))
+EDMODE = "--edition" in sys.argv
+ARGS = [a for a in sys.argv[1:] if a != "--edition"]
+ED = None
+if EDMODE:
+    _f = os.path.join(T.TMP, "example-edition.json")
+    with open(_f, "w") as f:
+        json.dump({"id": "SG-001", "name": "Shiva", "full_name": "Shivaguru", "from": "Shane", "channel": "sg",
+                   "repo": "kosaksi-co/kosaksi-sg"}, f)
+    ED = edition.load(_f)
+NAME = "Shiva" if EDMODE else "Shane"               # the edition's name, or the Discord name once logged in
 login = T.FakeDiscordLogin()
 opened = []
-shots = sys.argv[1] if len(sys.argv) > 1 else None
+shots = ARGS[0] if ARGS else None
 T.wipe_config()
 discord = T.FakeDiscord(T.TMP)
-patches = [mock.patch.object(edition, "EDITION", ED), mock.patch.object(updater, "CHANNEL", "sg"),
+patches = [mock.patch.object(edition, "EDITION", ED), mock.patch.object(updater, "CHANNEL", "sg" if EDMODE else ""),
            mock.patch.object(games_db, "_get_json", T.fake_get_json),
            mock.patch.object(games_db, "url_exists", return_value=True),
            mock.patch.object(app, "running_processes", lambda: set()),
@@ -77,23 +87,30 @@ with sync_playwright() as pw:
     # ---- first start ----
     pg.goto(URL)
     check("a black cover hides the app from the very first paint", pg.evaluate("window.__coverAtStart") == "block")
-    check("the page knows it's a special edition", pg.evaluate("document.documentElement.classList.contains('sg')"))
+    check("the page has the new first-run look", pg.evaluate("document.documentElement.classList.contains('sg')"))
+    check("marked as an edition only in an edition", pg.evaluate("document.documentElement.classList.contains('ed')") == EDMODE)
     check("the ordinary intro is hidden", not pg.is_visible("#intro svg"))
     pg.wait_for_selector("#sgIntro.on", timeout=6000)
     check("the special intro plays", pg.is_visible("#sgIntro"))
+    check("the login waits for its turn: not behind the intro", not pg.evaluate("document.getElementById('welcome').classList.contains('on')"))
     pg.wait_for_timeout(1700); shot("sg-01-intro-lock.png")
     pg.wait_for_timeout(1900); shot("sg-02-intro-slide.png")
     pg.wait_for_timeout(2700); shot("sg-03-intro-connected.png")
-    check("it says PLAYER ONE · SHIVA · CONNECTED", re.sub(r"\s+", " ", pg.inner_text("#sgTxt").replace("\xa0", " ")) == "PLAYER ONE · SHIVA · CONNECTED",
-          pg.inner_text("#sgTxt"))
+    want = "PLAYER ONE · SHIVA · CONNECTED" if EDMODE else "PLAYER ONE · CONNECTED"     # no name before the login
+    check("it says " + want, re.sub(r"\s+", " ", pg.inner_text("#sgTxt").replace("\xa0", " ")) == want, pg.inner_text("#sgTxt"))
     pg.wait_for_selector("#sgWelcome.on", timeout=6000)
+    check("nor behind the message", not pg.evaluate("document.getElementById('welcome').classList.contains('on')"))
     check("then the special message", pg.is_visible("#sgWelcome") and not pg.is_visible("#sgIntro"))
     pg.wait_for_timeout(1000); shot("sg-04-welcome-decoding.png")
     pg.wait_for_timeout(5600); shot("sg-05-welcome.png")
     txt = pg.inner_text("#sgWBox")
-    check("the message: welcome, made for you, special edition, updates, edition number, Settings, signed by Shane",
-          all(s in txt for s in ("Welcome, Shiva.", "made for you, and only you", "special edition", "updated often",
-                                 "SG-001 is your edition number", "Settings → About this edition", "SHANE")), txt)
+    if EDMODE:
+        check("the message: welcome, made for you, special edition, updates, edition number, Settings, signed by Shane",
+              all(s in txt for s in ("Welcome, Shiva.", "made for you, and only you", "special edition", "updated often",
+                                     "SG-001 is your edition number", "Settings → About this edition", "SHANE")), txt)
+    else:
+        check("the standard message, nothing from a special edition", "Welcome to kosaksi.co." in txt
+              and not any(s in txt for s in ("special edition", "SG-001", "only you")), txt)
     check("nothing is saved before Continue", not T.read_json(app.CONFIG_PATH).get("edition_welcome_seen"))
     pg.click("#sgWGo")
     pg.wait_for_selector("#sgWelcome", state="hidden", timeout=3000)
@@ -154,14 +171,17 @@ with sync_playwright() as pw:
     check("then the main app", pg.is_visible("#p-library"))
     pg.wait_for_timeout(700); shot("sg-11-main.png")
     pg.click("[data-page=settings]"); pg.wait_for_timeout(700)
-    check("Settings has About this edition", pg.is_visible("#aboutEd") and "SG-001" in pg.inner_text("#aboutEd")
-          and "Shivaguru" in pg.inner_text("#aboutEd"))
     shot("sg-12-settings.png")
-    pg.click("#aeWelcome")
-    pg.wait_for_selector("#sgWelcome.on", timeout=3000)
-    pg.wait_for_timeout(6200)
-    pg.click("#sgWGo"); pg.wait_for_selector("#sgWelcome", state="hidden", timeout=3000)
-    check("the message can be read again from Settings", pg.is_visible("#p-settings"))
+    if EDMODE:
+        check("Settings has About this edition", pg.is_visible("#aboutEd") and "SG-001" in pg.inner_text("#aboutEd")
+              and "Shivaguru" in pg.inner_text("#aboutEd"))
+        pg.click("#aeWelcome")
+        pg.wait_for_selector("#sgWelcome.on", timeout=3000)
+        pg.wait_for_timeout(6200)
+        pg.click("#sgWGo"); pg.wait_for_selector("#sgWelcome", state="hidden", timeout=3000)
+        check("the message can be read again from Settings", pg.is_visible("#p-settings"))
+    else:
+        check("no About this edition in the standard app", not pg.is_visible("#aboutEd"))
     pg.click("[data-page=dna]"); pg.wait_for_timeout(800); shot("sg-13-dna-page.png")
 
     # ---- every later start ----
@@ -170,9 +190,9 @@ with sync_playwright() as pw:
     check("later starts: the app is hidden during the intro", covered())
     pg.wait_for_selector("#sgBack.on", timeout=12000)
     check("and during Welcome back", covered())
-    check("later starts: intro, then 'Welcome back, Shiva.'", not pg.is_visible("#sgWelcome"))
+    check("later starts: intro, then 'Welcome back, %s.'" % NAME, not pg.is_visible("#sgWelcome"))
     pg.wait_for_timeout(1500); shot("sg-14-welcome-back.png")
-    check("it says Welcome back, Shiva.", pg.inner_text("#sgBackH") == "Welcome back, Shiva.", pg.inner_text("#sgBackH"))
+    check("it says Welcome back, %s." % NAME, pg.inner_text("#sgBackH") == "Welcome back, %s." % NAME, pg.inner_text("#sgBackH"))
     pg.wait_for_selector("#sgBack", state="hidden", timeout=5000)
     check("then straight into the app, no picker or login", pg.is_visible("#p-library") and not pg.is_visible("#sgPick")
           and not pg.is_visible("#welcome"))

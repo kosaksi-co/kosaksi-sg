@@ -1,6 +1,7 @@
-"""Special editions of kosaksi.co: a copy made for one person (SG-001 is Shiva's).
+"""First-run steps for everyone, and special editions of kosaksi.co (a copy made for one person).
 
-The ordinary app has no edition and behaves exactly as before. A special edition is the same app plus a small
+Everyone gets the intro, a welcome message, 5 favourite games and the Character DNA lock (state()). A special
+edition is the same app plus a small
 _edition.json, added by its own build (tools/bundle_edition.py, from editions/<id>.json). It brings:
 - its own intro, welcome message and first-run steps (in web/index.html, switched on by <html class="sg">),
 - 5 favourite games picked at first run,
@@ -111,7 +112,12 @@ def clean_favs(games):
 
 
 def state(cfg):
+    """The first-run steps everyone gets (intro, a welcome message, 5 favourites, the DNA lock). A special
+    edition adds its own name, message and number; the standard app uses the Discord name once logged in."""
+    acc = cfg.get("account") or {}
+    me = str(acc.get("global_name") or acc.get("username") or "").strip()[:40]
+    base = {"welcome_seen": bool(cfg.get("edition_welcome_seen")), "favs": list(cfg.get("edition_favs") or []),
+            "fav_count": FAV_COUNT}
     if not EDITION:
-        return None
-    return dict(EDITION, welcome_seen=bool(cfg.get("edition_welcome_seen")),
-                favs=list(cfg.get("edition_favs") or []), fav_count=FAV_COUNT)
+        return dict(base, id="", name=me, full_name=me, standard=True)
+    return dict(EDITION, standard=False, **base)

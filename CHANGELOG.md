@@ -3,6 +3,37 @@
 Each version's notes appear in the app's **Updates** page and in the "What's new" note after updating.
 Write them for your users: short lines, what they can do now.
 
+## 1.6.1
+- **No more "GitHub" on your profile.** After a long session your Discord card could turn into "GitHub". Fixed.
+- **Moving posters load properly.** They're now small GIFs that Discord plays every time.
+- **Uploads are steadier.** If ImgBB has a hiccup, kosaksi.co tries again, and tells you if it really couldn't.
+- **Your game's name stays on the card,** even after a brief problem talking to Discord.
+
+## 1.6.0
+- **A new first start.** kosaksi.co opens with a Player One intro and a short welcome, then you log in with
+  Discord and pick your 5 favourite games (popular picks first, or search; suggestions change as you pick).
+- **Character DNA starts with you.** Your favourites begin your Character DNA, which unlocks as you play: the
+  games you play and how long you play them.
+- **Welcome back.** Every later start greets you by your Discord name, then opens straight into the app.
+- **Cleaner and calmer.** A more minimal, animated look throughout the app.
+
+## 1.5.0
+- **A new look.** kosaksi.co has a new logo and a clean black-and-white design, and opens with a short
+  cinematic intro of the logo.
+- **Character DNA is here.** kosaksi.co matches you with a video game character from the games you play and
+  how you play them, with their story arc and a neon emblem on your Discord card.
+- **Your gamer profile.** See your play style, what and when you play, plus games picked for you
+  ("Because you play…") and the games you're likely to play next.
+- **Play journal** and **more accurate playtime**: every session is logged, and time stops when your computer
+  sleeps. If you leave a game open, kosaksi.co asks "Still playing?".
+- **More moving posters.** Many more animated posters from SteamGridDB, turned into GIFs Discord can play.
+- **Customize works properly.** It opens on the game you're playing, or lets you pick one.
+- **Auto-start, simpler.** Choose the program to start with a normal file picker.
+- **New Windows installer.** Download kosaksi.co-Setup.exe: it installs for you (no admin prompt), adds
+  kosaksi.co to the Start menu and uninstalls from Settings → Apps.
+- **Safer and lighter on Windows.** Fewer false antivirus alarms, start-with-Windows the standard way, and
+  every update is checked against its checksum before it installs.
+
 ## 1.4.7
 - **Glowing posters work.** Picking a glow in Change poster, GIFs, Glowing failed without making the GIF. Fixed.
 

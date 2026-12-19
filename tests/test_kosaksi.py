@@ -332,6 +332,15 @@ class TestRobust(Base):
         self.m._push()                                 # next time it goes straight to the classic card
         self.assertEqual(len(self.discord.frames), n + 1)
 
+    def test_one_hiccup_doesnt_strip_the_game_name_for_good(self):
+        self.discord.reject_fields = {"name", "status_display_type"}
+        self.m.start(self.game())
+        self.assertNotIn("name", self.discord.activity)
+        self.discord.reject_fields = set()                     # it was a one-off
+        with mock.patch.object(app.time, "time", return_value=time.time() + app.COMPAT_RETRY + 1):
+            self.m._push()
+        self.assertEqual(self.discord.activity["name"], self.game()["name"])   # the full card again
+
     def test_discord_restart_card_comes_back(self):
         self.m.start(self.game())
         self.discord.restart()
@@ -797,18 +806,22 @@ class TestBuiltInPosters(Base):
             self.assertLess(len(data), 1024 * 1024, "small enough to load fast")
             self.assertTrue(p["name"] and p["tags"])
 
-    def test_link_from_public_repo(self):
-        with mock.patch.object(games_db, "url_exists", return_value=True), \
-                mock.patch.object(games_db, "upload_image") as up:
-            url = self.m.builtin_link("synthwave")
-        self.assertEqual(url, app.POSTER_BASE_URL + "synthwave.png")
-        up.assert_not_called()
+    def test_link_is_never_github(self):
+        # a GitHub link on the card could show the activity as "GitHub": built-in posters go to ImgBB
+        with mock.patch.object(games_db, "upload_image", return_value="https://i.ibb.co/s/syn.png") as up:
+            self.assertEqual(self.m.builtin_link("synthwave"), "https://i.ibb.co/s/syn.png")
+        up.assert_called_once()
+        self.m.cfg["poster_links"]["aurora"] = "https://raw.githubusercontent.com/x/y/main/assets/posters/aurora.png"
+        with mock.patch.object(games_db, "upload_image", return_value="https://i.ibb.co/s/aur.png"):
+            self.assertEqual(self.m.builtin_link("aurora"), "https://i.ibb.co/s/aur.png")   # an old saved GitHub link is replaced
+        self.assertTrue(games_db.discord_cant_show("https://raw.githubusercontent.com/a/b/c.png"))
+        self.assertTrue(games_db.discord_cant_show("https://github.com/a/b/raw/c.png"))
+        self.assertFalse(games_db.discord_cant_show("https://notgithub.com/c.png"))
 
-    def test_link_uploads_once_when_repo_unreachable(self):
-        with mock.patch.object(games_db, "url_exists", return_value=False), \
-                mock.patch.object(games_db, "upload_image", return_value="https://files.catbox.moe/syn.png") as up:
-            self.assertEqual(self.m.builtin_link("nebula"), "https://files.catbox.moe/syn.png")
-            self.assertEqual(self.m.builtin_link("nebula"), "https://files.catbox.moe/syn.png")
+    def test_link_uploads_once(self):
+        with mock.patch.object(games_db, "upload_image", return_value="https://i.ibb.co/n/neb.png") as up:
+            self.assertEqual(self.m.builtin_link("nebula"), "https://i.ibb.co/n/neb.png")
+            self.assertEqual(self.m.builtin_link("nebula"), "https://i.ibb.co/n/neb.png")
         self.assertEqual(up.call_count, 1, "remembered after the first upload")
         self.assertTrue(up.call_args[0][0].startswith(b"\x89PNG"))
 
@@ -1247,8 +1260,9 @@ class TestAPI(unittest.TestCase):
         for bad in ("/posters/../app.py", "/posters/app.py", "/posters/nope.png", "/posters/%2e%2e%2fapp.py"):
             code, _ = self.call(bad)
             self.assertEqual(code, 404, bad)
-        code, j = self.call("/api/builtin/use", {"id": "aurora"})
-        self.assertEqual((code, j["url"]), (200, app.POSTER_BASE_URL + "aurora.png"))
+        with mock.patch.object(games_db, "upload_image", return_value="https://i.ibb.co/a/aurora.png"):
+            code, j = self.call("/api/builtin/use", {"id": "aurora"})
+        self.assertEqual((code, j["url"]), (200, "https://i.ibb.co/a/aurora.png"))
         code, _ = self.call("/api/builtin/use", {"id": "nope"})
         self.assertEqual(code, 404)
 
@@ -1278,12 +1292,11 @@ class TestComingSoon(unittest.TestCase):
         updater._roadmap_cache.update(at=0.0, data=None)
         self.addCleanup(updater._roadmap_cache.update, at=0.0, data=None)
 
-    def test_bundled_list_has_the_four_planned_features(self):
+    def test_bundled_list_has_the_planned_features(self):
         with open(self.BUNDLED, encoding="utf-8") as f:
             r = updater.clean_roadmap(json.load(f))
         self.assertEqual([i["title"] for i in r["items"]],
-                         ["Character DNA", "Playtime stats", "Poster rotation", "Shareable card"])
-        self.assertTrue(r["items"][0]["wide"] and r["items"][0]["status"] == "In research")
+                         ["Playtime stats", "Poster rotation", "Shareable card"])   # Character DNA shipped in 1.5.0
 
     def test_online_copy_wins_and_is_cached(self):
         calls = []
@@ -1304,7 +1317,7 @@ class TestComingSoon(unittest.TestCase):
             updater._roadmap_cache.update(at=0.0, data=None)
             r = updater.roadmap(self.BUNDLED, fetch=fetch, now=5)
             self.assertEqual(r["source"], "built-in")
-            self.assertEqual(len(r["items"]), 4)
+            self.assertEqual(len(r["items"]), 3)
 
     def test_nothing_anywhere_gives_an_empty_list(self):
         r = updater.roadmap("/nonexistent/roadmap.json", fetch=lambda url: b"{}", now=5)
@@ -1331,7 +1344,7 @@ class TestComingSoon(unittest.TestCase):
             with mock.patch.object(updater, "ROADMAP_URL", "http://127.0.0.1:9/none"):
                 code, j = TestAPI.call(self, "/api/roadmap")
             self.assertEqual(code, 200)
-            self.assertEqual(j["items"][0]["title"], "Character DNA")
+            self.assertEqual(j["items"][0]["title"], "Playtime stats")
         finally:
             TestAPI.tearDownClass.__func__(TestComingSoon)
 
@@ -1348,10 +1361,10 @@ class TestLaunchCountdown(unittest.TestCase):
         for n in (None, {}, {"at": "tomorrow"}, {"at": "2026-12-17T20:00:00"}, {"at": 5}):
             self.assertIsNone(updater.clean_next(n))
 
-    def test_bundled_list_counts_down_to_17_december_8pm_india(self):
+    def test_after_the_launch_there_is_no_countdown_until_a_new_one_is_set(self):
         with open(TestComingSoon.BUNDLED, encoding="utf-8") as f:
             r = updater.clean_roadmap(json.load(f))
-        self.assertEqual(time.strftime("%Y-%m-%d %H:%M", time.gmtime(r["next"]["ts"])), "2026-12-17 14:30")
+        self.assertIsNone(r.get("next"))
 
     def test_the_updater_checks_right_after_launch(self):
         u = updater.Updater("1.4.4", True, {})
@@ -1728,10 +1741,19 @@ class TestDNABadge(unittest.TestCase):
         self.m.cfg["dna_badge"] = True
         with mock.patch.object(self.m, "_host_emblem") as host:
             a = self.m.build_activity({"name": "Halo Infinite", "poster": "https://x/p.png"})["assets"]
-        self.assertEqual(a["small_image"], app.EMBLEM_URL % "chief")         # until its ImgBB copy is ready...
+        self.assertNotIn("small_image", a)                                  # nothing until its ImgBB copy is ready...
         host.assert_called_once_with("chief")                                # ...which is being made
+        self.m.cfg["emblem_links"] = {"chief": "https://i.ibb.co/e/chief.png"}
+        a = self.m.build_activity({"name": "Halo Infinite", "poster": "https://x/p.png"})["assets"]
         self.assertTrue(a["small_text"].startswith("Character DNA: Master Chief · "))
-        self.assertTrue(a["small_image"].startswith("https://"))
+
+    def test_the_card_never_points_discord_at_github(self):
+        # found by a user: after a long session (Character DNA unlocking) the profile showed "GitHub"
+        self.m.cfg["dna_badge"] = True
+        with mock.patch.object(self.m, "_host_emblem"):
+            a = self.m.build_activity({"name": "Halo Infinite", "poster": "https://x/p.png"})
+        self.assertNotIn("github", json.dumps(a).lower())
+        self.assertNotIn("githubusercontent", open(os.path.join(ROOT, "app.py")).read())
 
     def test_badge_uses_the_hosted_emblem(self):
         self.m.cfg["dna_badge"] = True
@@ -1847,13 +1869,11 @@ class TestInstallerRelease(unittest.TestCase):
             self.assertEqual(updater.pick_asset(mk(*order, "kosaksi.co-mac-intel.dmg"), "windows")["name"], "kosaksi.co.exe")
         self.assertIsNone(updater.pick_asset(mk("kosaksi.co-Setup.exe"), "windows"))
 
-    @unittest.skipUnless(os.path.exists(os.path.join(ROOT, ".github", "workflows", "build.yml")), "public build only")
     def test_the_release_ships_the_installer_with_a_checksum(self):
         wf = open(os.path.join(ROOT, ".github", "workflows", "build.yml")).read()
         self.assertIn("kosaksi.co-Setup.exe", wf.split("sha256sum", 1)[1].split("\n", 1)[0])
         self.assertIn("out/kosaksi.co-Setup.exe", wf)
 
-    @unittest.skipUnless(os.path.exists(os.path.join(ROOT, ".github", "workflows", "build.yml")), "public build only")
     def test_windows_build_avoids_antivirus_false_alarms(self):
         wf = open(os.path.join(ROOT, ".github", "workflows", "build.yml")).read()
         self.assertIn("PYINSTALLER_COMPILE_BOOTLOADER", wf)                  # its own launcher, not the shared one
@@ -1881,17 +1901,29 @@ class TestInstallerRelease(unittest.TestCase):
 
 class TestEdition(unittest.TestCase):
     """Special editions (Shiva's SG-001): the ordinary app has none; an edition brings its own first run and channel."""
-    ED = os.path.join(ROOT, "editions", "sg-001.json")
+    ED = os.path.join(TMP, "edition-test.json")
 
-    def test_the_ordinary_app_has_no_edition(self):
+    @classmethod
+    def setUpClass(cls):
+        with open(cls.ED, "w") as f:
+            json.dump({"id": "SG-001", "name": "Shiva", "full_name": "Shivaguru", "from": "Shane", "channel": "sg",
+                       "repo": "kosaksi-co/kosaksi-sg"}, f)
+
+    def test_the_ordinary_app_has_the_first_run_steps_but_no_edition(self):
         self.assertIsNone(app.edition.EDITION)
-        self.assertIsNone(app.edition.state({}))
         self.assertFalse(os.path.exists(os.path.join(ROOT, "_edition.json")))
+        self.assertFalse(os.path.exists(os.path.join(ROOT, "editions")))          # nobody's edition is public
+        st = app.edition.state({})
+        self.assertEqual((st["standard"], st["id"], st["name"], st["welcome_seen"], st["favs"], st["fav_count"]),
+                         (True, "", "", False, [], 5))
+        st = app.edition.state({"account": {"username": "player1", "global_name": "Player One"},
+                                "edition_welcome_seen": True})
+        self.assertEqual((st["name"], st["welcome_seen"]), ("Player One", True))      # their Discord name once logged in
 
     def test_shivas_edition_file(self):
         ed = app.edition.load(self.ED)
         self.assertEqual((ed["id"], ed["name"], ed["full_name"], ed["from"], ed["channel"], ed["repo"]),
-                         ("SG-001", "Shiva", "Shivaguru", "Shane", "sg", "shanealvin1904/kosaksi-sg"))
+                         ("SG-001", "Shiva", "Shivaguru", "Shane", "sg", "kosaksi-co/kosaksi-sg"))
         self.assertIsNone(app.edition._clean({"id": "bad", "name": "x", "channel": "sg"}))
         st = app.edition.state.__wrapped__ if hasattr(app.edition.state, "__wrapped__") else None
         with mock.patch.object(app.edition, "EDITION", ed):
@@ -1948,14 +1980,14 @@ class TestEdition(unittest.TestCase):
     def test_updates_come_from_its_private_repository_with_a_read_only_key(self):
         saved = (updater.UPDATE_REPO, updater.RELEASES_API, updater.RELEASES_PAGE, updater.RAW_FILE, updater.TOKEN)
         try:
-            updater.use_repo("shanealvin1904/kosaksi-sg", "ghp_testkey")
-            self.assertEqual(updater.RELEASES_API, "https://api.github.com/repos/shanealvin1904/kosaksi-sg/releases?per_page=15")
+            updater.use_repo("kosaksi-co/kosaksi-sg", "ghp_testkey")
+            self.assertEqual(updater.RELEASES_API, "https://api.github.com/repos/kosaksi-co/kosaksi-sg/releases?per_page=15")
             self.assertEqual(updater._headers(updater.RELEASES_API)["Authorization"], "Bearer ghp_testkey")
             for other in ("https://github.com/x", "https://objects.githubusercontent.com/y", "https://evil.example/z"):
                 self.assertNotIn("Authorization", updater._headers(other))         # the key only goes to GitHub's API
-            api = "https://api.github.com/repos/shanealvin1904/kosaksi-sg/releases/assets/123"
+            api = "https://api.github.com/repos/kosaksi-co/kosaksi-sg/releases/assets/123"
             rel = {"tag_name": "sg-v1.5.1", "assets": [{"name": "kosaksi.co.exe", "url": api, "digest": "sha256:" + "b" * 64,
-                    "browser_download_url": "https://github.com/shanealvin1904/kosaksi-sg/releases/download/sg-v1.5.1/kosaksi.co.exe"}]}
+                    "browser_download_url": "https://github.com/kosaksi-co/kosaksi-sg/releases/download/sg-v1.5.1/kosaksi.co.exe"}]}
             with mock.patch.object(updater, "CHANNEL", "sg"):
                 self.assertEqual(updater.summary(rel, "1.5.0", "windows")["asset"]["url"], api)
             # a redirect: only to GitHub's download servers, and without the key
@@ -1966,18 +1998,17 @@ class TestEdition(unittest.TestCase):
             with self.assertRaises(updater.UpdateError):
                 h.redirect_request(req, None, 302, "Found", {}, "https://evil.example/file")
             ed = app.edition.load(self.ED)
-            self.assertEqual(ed["repo"], "shanealvin1904/kosaksi-sg")
+            self.assertEqual(ed["repo"], "kosaksi-co/kosaksi-sg")
         finally:
             updater.UPDATE_REPO, updater.RELEASES_API, updater.RELEASES_PAGE, updater.RAW_FILE, updater.TOKEN = saved
 
-    def test_the_page_turns_into_the_edition_only_with_an_edition(self):
-        self.assertIn('class="sgo" id="sgIntro"', open(os.path.join(ROOT, "web", "index.html")).read())
-        wf = open(os.path.join(ROOT, ".github", "workflows", "sg-edition.yml")).read()
-        self.assertIn("python tools/bundle_edition.py SG-001", wf)
-        self.assertIn("prerelease: true", wf)
-        self.assertIn('tags: ["sg-v*"]', wf)
-        self.assertIn("SG_UPDATE_TOKEN: ${{ secrets.SG_UPDATE_TOKEN }}", wf)
-        self.assertIn("branches: [main]", wf)
+    def test_the_page_is_the_new_experience_for_everyone_and_marks_editions(self):
+        html = open(os.path.join(ROOT, "web", "index.html")).read()
+        self.assertIn('<html lang="en" class="sg">', html)
+        self.assertIn('class="sgo" id="sgIntro"', html)
+        self.assertIn("SG_STD_WELCOME", html)
+        self.assertNotIn("Shiva", html)                                             # no one's personal text
+        self.assertFalse(os.path.exists(os.path.join(ROOT, ".github", "workflows", "sg-edition.yml")))
 
 
 class TestMovingPosters(unittest.TestCase):
@@ -1997,10 +2028,45 @@ class TestMovingPosters(unittest.TestCase):
         gif = glow.to_gif(self.webp(alpha=True))
         im = Image.open(io.BytesIO(gif))
         self.assertEqual((im.format, im.n_frames, im.info.get("loop")), ("GIF", 4, 0))
-        self.assertEqual(im.size, (300, 450))                                   # the poster's shape is kept
+        self.assertEqual(im.size, (267, 400))         # the poster's shape is kept, at most 400 px: small loads every time
         self.assertEqual(im.convert("RGB").getpixel((5, 5)), (0, 0, 0))        # see-through parts go black
         im.seek(2)
         self.assertEqual(im.info.get("duration"), 120)                          # and so is its timing
+
+    def test_a_moving_poster_stays_small_enough_for_discord(self):
+        from PIL import Image as I
+        noisy = [I.effect_noise((600, 900), 60 + i).convert("RGB") for i in range(40)]
+        out = io.BytesIO()
+        noisy[0].save(out, "WEBP", save_all=True, append_images=noisy[1:], duration=60, loop=0, quality=80)
+        gif = glow.to_gif(out.getvalue())
+        self.assertLessEqual(len(gif), glow.MAX_BYTES)
+        self.assertLessEqual(glow.MAX_BYTES, 3 * 1024 * 1024)
+
+    def test_imgbb_hiccup_is_retried_and_failures_are_logged(self):
+        import urllib.error
+        calls = []
+
+        class R:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def read(self): return b'{"data": {"url": "https://i.ibb.co/x/g.gif"}}'
+
+        def flaky(req, timeout=None):
+            calls.append(1)
+            if len(calls) == 1:
+                raise urllib.error.URLError("connection reset")
+            return R()
+        log = os.path.join(tempfile.mkdtemp(), "problems.log")
+        with mock.patch.object(games_db, "BUILT_IN_IMGBB_KEY", "k"), mock.patch.object(games_db, "PROBLEM_LOG", log), \
+                mock.patch.object(games_db.time, "sleep"), mock.patch.object(games_db.urllib.request, "urlopen", flaky):
+            self.assertEqual(games_db.upload_image(b"GIF89a" + b"0" * 20), "https://i.ibb.co/x/g.gif")
+            self.assertEqual(len(calls), 2)                                     # one hiccup, then it went up
+            with mock.patch.object(games_db.urllib.request, "urlopen", side_effect=urllib.error.URLError("down")):
+                with self.assertRaises(ValueError):
+                    games_db.upload_image(b"GIF89a" + b"0" * 20)
+        text = open(log).read()
+        self.assertIn("ImgBB upload: down", text)
+        self.assertNotIn("key=k", text)
 
     def test_a_still_picture_is_left_alone(self):
         self.assertIsNone(glow.to_gif(self.webp(frames=1)))
@@ -2098,7 +2164,6 @@ class TestMovingPosters(unittest.TestCase):
             items, errors = games_db.art_for({"name": "Grand Theft Auto VI", "poster": "https://x/p.png", "source": "Custom"})
         self.assertFalse([e for e in errors if "KLIPY" in e])
 
-    @unittest.skipUnless(os.path.exists(os.path.join(ROOT, ".github", "workflows", "build.yml")), "public build only")
     def test_the_build_adds_the_klipy_key_but_never_needs_it(self):
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         env = {k: v for k, v in os.environ.items() if k not in ("SGDB_API_KEY", "IMGBB_API_KEY", "KLIPY_API_KEY")}
